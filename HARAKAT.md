@@ -158,6 +158,11 @@
 - فایل‌ها (git نادیده می‌گیرد، چون خام و سنگین‌اند؛ هر کدام حدود ۳ مگابایت): `.claude/harakat/` در همین پوشه: `design3.png`، `mesh.glb`،
   `rigged.glb`، `rigged.fbx`، `walking.glb`، `running.glb`. لینک‌های Meshy موقتی‌اند؛ اگر این‌ها گم شد، با task_id دوباره بگیر.
 - Blender این مک (`/Applications/Blender.app`) موتور `BLENDER_EEVEE` دارد، نه `BLENDER_EEVEE_NEXT`.
+- **رنگ لباس خنثی (تصمیم کاربر، ۲۰۲۶-۱۱-۳۰):** «لباسشون سبزه اما تم‌های اپ زیادن، پس یه رنگ خنثی بده». سبز نعنایی رکابی و کف کفش
+  روی خود بافت عوض شد، بی کردیت و بی ریگ دوباره: [tools/harakat-recolor.py](tools/harakat-recolor.py) (Blender + numpy، رنگ‌مایه‌ی
+  ۱۳۰ تا ۱۹۰ درجه، سایه‌ها می‌مانند). **رنگ انتخابی Claude: خاکی-طوسی گرم** (sRGB ۰٫۵۶، ۰٫۵۱، ۰٫۴۶)؛ طوسی روشن (۰٫۷۱، ۰٫۶۹، ۰٫۶۵) روی
+  صحنه‌ی روشن کم‌رنگ دیده می‌شد. بافت‌ها در `.claude/harakat/` (`texture-original.png`، `texture-taupe.png`، `texture-stone.png`).
+  حرکت‌هایی که Meshy می‌دهد هنوز بافت سبز دارند؛ در فایل نهایی اپ (در Blender) بافت با `texture-taupe.png` عوض می‌شود.
 - خرج تا این‌جا: ۲۷ + ۱۵ + ۵ = ۴۷ کردیت. موجودی بعدش: ۷۲۵ (۷۰۵ ماهانه، ۲۰ دائمی).
 
 ## منبع‌ها
