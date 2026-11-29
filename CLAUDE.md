@@ -211,6 +211,8 @@ exist side by side. When a new decision replaces an old one, change or mark the 
   `tests/energy.test.js` fails if it falls behind the old way or its ± stops holding the truth.
 - `LABS.md`: the lab-results tool («آزمایش خون» in «بیشتر», from 2026-11-17): PDF upload, the original kept for download,
   trends per test, condition suggestions. The user's decisions and where the work stands.
+- `HARAKAT.md`: «حرکت», a few exercise moves right now with a 3D figure made with Meshy (from 2026-11-30): the user's
+  decisions, what Meshy's motion library has, and where the work stands. Mockups in `art/harakat/mockups.html`.
 - `IDEAS.md`: ideas for daily "hooks" that bring members back, with the ones the user picked. When one gets built,
   mark it there.
 - `PFEFFERDINGER.md`: the second mascot «پِفِردینگر», a little chef girl earned as a reward (from 2026-11-20), and the chat losing

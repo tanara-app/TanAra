@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حرکت: طرح‌ها</title>
+<!-- Mockups only (2026-11-30): three ways to remind members to move, and the move screen. Not used by the app.
+     The grey figure is Meshy's own preview of each library motion; the app would use our own character. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0f1315; --surface: #171d20; --surface-2: #1f272b; --text: #e9eef0; --muted: #95a3a9; --line: #2a3438;
+    --accent: #5fd3a8; --accent-ink: #062018; --accent-soft: rgba(95,211,168,.14); --stage: #eef1ef; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #070809; color: var(--text); font-family: Vazirmatn, Tahoma, sans-serif; padding: 24px 12px 60px; }
+  h1.top { text-align: center; font-size: 20px; margin-bottom: 6px; }
+  p.top { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; margin-bottom: 44px; }
+  .opt { width: 375px; }
+  .opt > h2 { font-size: 15px; font-weight: 800; margin: 0 4px 4px; }
+  .opt > p { font-size: 12.5px; color: var(--muted); margin: 0 4px 10px; line-height: 1.7; }
+  .phone { position: relative; width: 375px; height: 700px; background: var(--bg); border-radius: 30px; overflow: hidden; border: 1px solid #1c2326; }
+  .scroll { padding: 14px 16px 0; }
+  svg { display: block; }
+
+  /* today, as it is */
+  .head { text-align: center; padding: 4px 0 12px; } .head b { font-size: 21px; } .head small { display: block; color: var(--muted); font-size: 12px; }
+  .card { background: var(--surface); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .rings { display: flex; align-items: center; gap: 14px; }
+  .ring { width: 116px; height: 116px; border-radius: 50%; border: 9px solid var(--surface-2); display: grid; place-items: center; text-align: center; flex: none; }
+  .ring b { font-size: 26px; } .ring small { display: block; font-size: 11px; color: var(--muted); }
+  .bars { flex: 1; display: grid; gap: 14px; font-size: 12.5px; }
+  .bars div { display: flex; justify-content: space-between; } .bars i { display: block; height: 5px; border-radius: 4px; background: var(--surface-2); margin-top: 6px; }
+  .meal { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .plus { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; }
+  .nav { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; background: rgba(15,19,21,.96); border-top: 1px solid var(--line);
+    display: flex; justify-content: space-around; align-items: center; font-size: 11px; color: var(--muted); }
+  .nav span { display: grid; justify-items: center; gap: 4px; } .nav span.on { color: var(--accent); }
+  .nav i { width: 20px; height: 20px; border-radius: 6px; border: 2px solid currentColor; display: block; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+
+  /* the figure on its little stage */
+  .stage { background: radial-gradient(120% 90% at 50% 85%, #dfe6e2 0 38%, var(--stage) 39%); overflow: hidden; position: relative; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: multiply;
+    transform: scale(var(--z, 1.15)); transform-origin: 50% var(--oy, 55%); }
+
+  /* A: a card on «امروز» */
+  .move-card { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 8px; }
+  .move-card .stage { width: 66px; height: 66px; border-radius: 16px; flex: none; }
+  .move-card .t { flex: 1; } .move-card .k { color: var(--accent); font-size: 11.5px; font-weight: 800; }
+  .move-card .t b { display: block; font-size: 16px; margin-top: 2px; white-space: nowrap; }
+  .btn { border: 0; border-radius: 999px; font: inherit; font-weight: 800; cursor: pointer; }
+  .btn.go { background: var(--accent); color: var(--accent-ink); height: 40px; padding: 0 18px; font-size: 14px; }
+  .btn.soft { background: var(--surface-2); color: var(--text); height: 40px; padding: 0 16px; font-size: 14px; }
+  .x { width: 28px; height: 28px; display: grid; place-items: center; color: var(--muted); }
+
+  /* B: a sheet when the app opens */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 8px 18px 22px; }
+  .grip { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 2px auto 14px; }
+  .sheet .stage { height: 230px; border-radius: 20px; }
+  .sheet h3 { font-size: 20px; text-align: center; margin: 16px 0 12px; }
+  .trio { display: flex; justify-content: center; gap: 10px; margin-bottom: 18px; }
+  .trio div { width: 92px; text-align: center; font-size: 12px; color: var(--muted); }
+  .trio .stage { width: 92px; height: 70px; border-radius: 14px; margin-bottom: 6px; --z: 1.3; }
+  .sheet .acts { display: flex; gap: 10px; } .sheet .acts .btn { flex: 1; height: 50px; font-size: 16px; }
+  .sheet .acts .go { flex: 2; }
+
+  /* C: the figure waits by the nav */
+  .peek { position: absolute; left: 14px; bottom: 64px; width: 96px; height: 116px; }
+  .peek .stage { width: 96px; height: 116px; border-radius: 22px 22px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.35); }
+  .bubble { position: absolute; left: 92px; bottom: 150px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px;
+    padding: 9px 14px; border-radius: 16px 16px 16px 4px; white-space: nowrap; }
+  .bubble::after { content: ''; position: absolute; left: -2px; bottom: -8px; border: 8px solid transparent; border-top-color: var(--accent); border-left-color: var(--accent); }
+
+  /* the move screen */
+  .play { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 16px 18px 22px; }
+  .segs { display: flex; gap: 6px; align-items: center; } .segs i { flex: 1; height: 5px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .segs i.done { background: var(--accent); } .segs i.now { background: linear-gradient(to left, var(--accent) 60%, var(--surface-2) 60%); }
+  .segs .x { margin-inline-start: 6px; }
+  .play .stage { flex: 1; margin: 16px -4px 0; border-radius: 26px; position: relative; }
+  .turn { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; color: #5d6c72;
+    background: rgba(255,255,255,.75); border-radius: 999px; padding: 6px 12px; }
+  .name { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 4px 14px; }
+  .name b { font-size: 26px; } .count { font-size: 44px; font-weight: 900; color: var(--accent); line-height: 1; } .count small { font-size: 16px; color: var(--muted); font-weight: 700; }
+  .ctrl { display: flex; gap: 10px; align-items: center; }
+  .round { width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; flex: none; }
+  .next { flex: 1; height: 56px; border-radius: 999px; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; font-size: 13px; color: var(--muted); }
+  .next b { color: var(--text); font-size: 14.5px; display: block; }
+  .next .stage { width: 42px; height: 42px; border-radius: 50%; flex: none; --z: 1.5; }
+  .next .t { flex: 1; }
+
+  /* the end */
+  .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 50px 22px 26px; }
+  .end .stage { width: 260px; height: 260px; border-radius: 50%; }
+  .end h3 { font-size: 26px; margin: 22px 0 10px; }
+  .chip { background: var(--accent-soft); color: var(--accent); font-weight: 800; border-radius: 999px; padding: 8px 16px; font-size: 14px; }
+  .end .btn { margin-top: auto; width: 100%; height: 52px; font-size: 16px; }
+  .note { max-width: 800px; margin: 0 auto; color: var(--muted); font-size: 13px; line-height: 1.9; text-align: center; }
+</style>
+</head>
+<body>
+<h1 class="top">حرکت: سه راه یادآوری</h1>
+<p class="top">آدمک خاکستری فقط پیش‌نمایش خود Meshy است؛ در اپ آدمک خودمان می‌آید.</p>
+
+<div class="row">
+  <!-- A -->
+  <div class="opt">
+    <h2>۱. کارت در «امروز»</h2>
+    <p>کارت کوچکی بالای وعده‌ها، مثل کارت «جوایز تازه». آدمک در کارت حرکت می‌کند. با × تا نوبت بعد می‌رود.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="head"><b>امروز</b><small>۹ آذر</small></div>
+        <div class="card rings">
+          <div class="ring"><div><b>۱٬۲۰۰</b><small>کالری باقی‌مانده</small></div></div>
+          <div class="bars"><div><span>پروتئین</span><span>۰ از ۰ گرم</span></div><i></i><div><span>سبزی و میوه</span><span>۰ از ۵ وعده</span></div><i></i><div><span>شیرینی</span><span>۰ از ۱۲۰</span></div><i></i></div>
+        </div>
+        <div class="card move-card">
+          <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt=""></div>
+          <div class="t"><span class="k">همین حالا</span><b>۲ دقیقه حرکت</b></div>
+          <button class="btn go">شروع</button>
+          <span class="x"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+        </div>
+        <div class="card meal"><span>صبحانه</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="card meal"><span>میان‌وعده‌ی صبح</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="card meal"><span>ناهار</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+      </div>
+      <div class="nav"><span class="on"><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="opt">
+    <h2>۲. برگه‌ای که با باز شدن اپ بالا می‌آید</h2>
+    <p>پررنگ‌ترین راه: نیم‌صفحه، با سه حرکت امروز. «بعداً» تا نوبت بعد می‌بندد. روزی چند بار بیشتر نمی‌آید.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="head"><b>امروز</b><small>۹ آذر</small></div>
+        <div class="card rings">
+          <div class="ring"><div><b>۱٬۲۰۰</b><small>کالری باقی‌مانده</small></div></div>
+          <div class="bars"><div><span>پروتئین</span><span>۰ از ۰ گرم</span></div><i></i><div><span>سبزی و میوه</span><span>۰ از ۵ وعده</span></div><i></i><div><span>شیرینی</span><span>۰ از ۱۲۰</span></div><i></i></div>
+        </div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grip"></div>
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/jumping_jacks.gif" alt=""></div>
+        <h3>۲ دقیقه وقت داری؟</h3>
+        <div class="trio">
+          <div><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/jumping_jacks.gif" alt=""></div>پروانه</div>
+          <div><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt=""></div>اسکوات</div>
+          <div><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/push_up.gif" alt="" style="--z:2.1;--oy:84%"></div>شنا</div>
+        </div>
+        <div class="acts"><button class="btn soft">بعداً</button><button class="btn go">شروع</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="opt">
+    <h2>۳. آدمک کنار نوار پایین منتظر می‌ماند</h2>
+    <p>آرام‌ترین راه: «امروز» دست نمی‌خورد. آدمک گوشه‌ی پایین نرمش می‌کند. با زدنش حرکت‌ها شروع می‌شود و با کشیدنش به پایین می‌رود.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="head"><b>امروز</b><small>۹ آذر</small></div>
+        <div class="card rings">
+          <div class="ring"><div><b>۱٬۲۰۰</b><small>کالری باقی‌مانده</small></div></div>
+          <div class="bars"><div><span>پروتئین</span><span>۰ از ۰ گرم</span></div><i></i><div><span>سبزی و میوه</span><span>۰ از ۵ وعده</span></div><i></i><div><span>شیرینی</span><span>۰ از ۱۲۰</span></div><i></i></div>
+        </div>
+        <div class="card meal"><span>صبحانه</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="card meal"><span>میان‌وعده‌ی صبح</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="card meal"><span>ناهار</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="card meal"><span>میان‌وعده‌ی عصر</span><span class="plus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+      </div>
+      <div class="peek"><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/Step_Right_for_Exercise.gif" alt=""></div></div>
+      <div class="bubble">۲ دقیقه با من؟</div>
+      <div class="nav"><span class="on"><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+</div>
+
+<h1 class="top">بعد از «شروع» (در هر سه راه یکی است)</h1>
+<p class="top">آدمک با انگشت می‌چرخد تا حرکت از هر طرف دیده شود. دقیقه‌ها خودکار در «تحرک» ثبت می‌شوند.</p>
+
+<div class="row">
+  <div class="opt">
+    <h2>صفحه‌ی حرکت</h2>
+    <p>بالا: سه حرکت این نوبت. پایین: شمارش، مکث، و حرکت بعدی.</p>
+    <div class="phone">
+      <div class="play">
+        <div class="segs"><i class="done"></i><i class="now"></i><i></i>
+          <span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div>
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt="">
+          <span class="turn"><svg width="38" height="16" viewBox="0 0 38 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l-4 4 4 4M32 4l4 4-4 4M2 8h34"/></svg></span></div>
+        <div class="name"><b>اسکوات</b><span class="count">۸ <small>از ۱۲</small></span></div>
+        <div class="ctrl">
+          <span class="round"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></span>
+          <div class="next"><div class="t">بعدی<b>شنا روی دیوار</b></div><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/push_up.gif" alt="" style="--z:2.1;--oy:84%"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>پایان</h2>
+    <p>جشن کوتاه و دقیقه‌هایی که به «تحرک» امروز اضافه شد.</p>
+    <div class="phone">
+      <div class="end">
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/Victory_Cheer.gif" alt=""></div>
+        <h3>تمام شد!</h3>
+        <span class="chip">۲ دقیقه به تحرک امروز اضافه شد</span>
+        <button class="btn go">باشه</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note">حرکت‌های آماده‌ی Meshy (هر کدام ۳ کردیت): اسکوات، شنا، پروانه، دراز و نشست، بلند شدن از صندلی، قدم به پهلو، برپی، طناب.
+حرکت‌هایی که آماده نیست (مثل شنا روی دیوار، درجا زدن، چرخاندن شانه) از روی متن ساخته می‌شوند (هر کدام ۱۰ کردیت).</p>
+</body>
+</html>
