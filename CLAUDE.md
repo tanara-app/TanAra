@@ -99,6 +99,8 @@ exist side by side. When a new decision replaces an old one, change or mark the 
   `meshy-3d-generation`, `meshy-3d-printing`, `meshy-openclaw`. It belongs to the claude.ai account, not this folder
   (on `m.b.a` it is cached under `~/Library/Application Support/Claude/local-agent-mode-sessions/…/rpm/plugin_01LLaHeMvnzBdyHYEGGSUNZi/`).
   If `ClaudeAccount` uses another claude.ai account, it does not have these skills.
+  On 2026-11-30 the Meshy MCP tools (`mcp__meshy__*`) answered on `m.b.a`: 772 credits (752 monthly, renewed 2026-12-12, and 20
+  permanent). What to spend them on is in IDEAS.md («کار با باقی‌مانده‌ی اشتراک Meshy»).
 - Trying an animated page by yourself: when the Browser pane is hidden, the page gets no animation frames and CSS transitions stand
   still, so screenshots show a half-loaded screen. Use the Playwright MCP browser (`mcp__plugin_parallax-threejs_playwright-mcp__*`,
   viewport 375×812) instead; it writes into `.playwright-mcp/` in this folder, so delete that folder when done. Keep each Playwright call
