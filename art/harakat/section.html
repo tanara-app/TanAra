@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حرکت: طرح بخش</title>
+<!-- Mockups only (2026-11-30): the «حرکت» section in «بیشتر» (HARAKAT.md phase 0). Not used by the app.
+     The grey figure is Meshy's own preview of each library motion; the app would use our own character. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0f1315; --surface: #171d20; --surface-2: #1f272b; --text: #e9eef0; --muted: #95a3a9; --line: #2a3438;
+    --accent: #5fd3a8; --accent-ink: #062018; --accent-soft: rgba(95,211,168,.14); --stage: #eef1ef; --tile-a: #1f8a66; --tile-b: #5fd3a8;
+    --warn: #f0a35e; --warn-soft: rgba(240,163,94,.14); --pain: #ef6b6b; --pain-soft: rgba(239,107,107,.14); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #070809; color: var(--text); font-family: Vazirmatn, Tahoma, sans-serif; padding: 24px 12px 60px; }
+  h1.top { text-align: center; font-size: 20px; margin-bottom: 6px; }
+  p.top { text-align: center; color: var(--muted); font-size: 13px; margin: 0 auto 28px; max-width: 760px; line-height: 1.8; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; margin-bottom: 48px; }
+  .opt { width: 375px; }
+  .opt > h2 { font-size: 15px; font-weight: 800; margin: 0 4px 4px; }
+  .opt > p { font-size: 12.5px; color: var(--muted); margin: 0 4px 10px; line-height: 1.7; min-height: 42px; }
+  .phone { position: relative; width: 375px; height: 760px; background: var(--bg); border-radius: 30px; overflow: hidden; border: 1px solid #1c2326; }
+  .scroll { padding: 16px 16px 90px; }
+  svg { display: block; }
+  .ph { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .ph h3 { font-size: 22px; flex: 1; } .ph .beta { font-size: 11px; font-weight: 800; color: var(--warn); background: var(--warn-soft); padding: 3px 9px; border-radius: 999px; }
+  .ib { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .card { background: var(--surface); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .btn { border: 0; border-radius: 999px; font: inherit; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.go { background: var(--accent); color: var(--accent-ink); height: 50px; padding: 0 22px; font-size: 16px; }
+  .btn.soft { background: var(--surface-2); color: var(--text); height: 44px; padding: 0 16px; font-size: 14px; }
+  .btn.block { width: 100%; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { height: 36px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .chip.on { background: var(--accent); color: var(--accent-ink); }
+  .nav { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; background: rgba(15,19,21,.96); border-top: 1px solid var(--line);
+    display: flex; justify-content: space-around; align-items: center; font-size: 11px; color: var(--muted); }
+  .nav span { display: grid; justify-items: center; gap: 4px; } .nav span.on { color: var(--accent); }
+  .nav i { width: 20px; height: 20px; border-radius: 6px; border: 2px solid currentColor; display: block; }
+
+  /* the figure on its stage (Meshy preview gif for now) */
+  .stage { background: radial-gradient(120% 90% at 50% 85%, #dfe6e2 0 38%, var(--stage) 39%); overflow: hidden; position: relative; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: multiply;
+    transform: scale(var(--z, 1.15)); transform-origin: 50% var(--oy, 55%); }
+  .low { --z: 2.1; --oy: 84%; }
+
+  /* «بیشتر» */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 10px; }
+  .tool { display: grid; justify-items: center; gap: 7px; font-size: 12px; text-align: center; }
+  .tic { width: 68px; height: 68px; border-radius: 22%; background: linear-gradient(145deg, var(--tile-a), var(--tile-b)); box-shadow: 0 4px 12px rgba(0,0,0,.45); position: relative; display: grid; place-items: center; }
+  .tic.old { opacity: .5; }
+  .tic .ring { position: absolute; inset: -5px; border-radius: 26%; border: 2px solid var(--accent); }
+  .tool small { display: block; font-size: 10.5px; color: var(--muted); }
+
+  /* ladders: one row per movement pattern */
+  .lad { display: grid; gap: 14px; }
+  .lad .r { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; }
+  .lad .r > b { font-size: 13.5px; }
+  .steps { display: flex; gap: 6px; align-items: flex-end; height: 26px; padding: 0 3px; }
+  .steps i { flex: 0 0 30px; height: 10px; border-radius: 4px; background: var(--line); }
+  .steps i.on { background: var(--accent); opacity: .55; } .steps i.cur { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lad .r small { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: -6px; }
+
+  /* A: today's session first */
+  .hero { padding: 0; overflow: hidden; }
+  .hero .stage { height: 160px; }
+  .hero .in { padding: 14px 16px 16px; }
+  .hero .k { color: var(--accent); font-size: 12px; font-weight: 800; }
+  .hero h4 { font-size: 20px; margin: 2px 0 12px; }
+  .hero .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  .wk { display: flex; align-items: center; justify-content: space-between; }
+  .dots { display: flex; gap: 6px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--surface-2); } .dots i.on { background: var(--accent); }
+  .h5 { font-size: 15px; font-weight: 800; margin: 18px 4px 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  .h5 small { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+  /* B: the ladders first */
+  .big-lad .r { grid-template-columns: 1fr; gap: 6px; }
+  .big-lad .r .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .big-lad .steps { height: 34px; } .big-lad .steps i:nth-child(1){height:30%} .big-lad .steps i:nth-child(2){height:42%} .big-lad .steps i:nth-child(3){height:54%}
+  .big-lad .steps i:nth-child(4){height:66%} .big-lad .steps i:nth-child(5){height:78%} .big-lad .steps i:nth-child(6){height:90%} .big-lad .steps i:nth-child(7){height:100%}
+  .dock { position: absolute; left: 0; right: 0; bottom: 64px; padding: 12px 16px 14px; background: linear-gradient(to top, var(--bg) 75%, rgba(15,19,21,0)); }
+  .dock .chips { justify-content: center; margin-bottom: 10px; }
+
+  /* C: the week */
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 11.5px; }
+  .week div { display: grid; justify-items: center; gap: 6px; color: var(--muted); }
+  .week b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text); font-size: 13px; }
+  .week .done b { background: var(--accent); color: var(--accent-ink); } .week .today b { box-shadow: 0 0 0 2px var(--accent); } .week .rest b { background: none; color: var(--muted); }
+  .list { display: grid; gap: 8px; }
+  .mv { display: flex; align-items: center; gap: 12px; }
+  .mv .stage { width: 52px; height: 52px; border-radius: 14px; flex: none; }
+  .mv div { flex: 1; } .mv b { display: block; font-size: 14.5px; } .mv small { color: var(--muted); font-size: 12px; }
+  .mv .t { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* safety */
+  .q { margin-bottom: 18px; } .q > b { display: block; font-size: 15px; margin-bottom: 10px; line-height: 1.7; }
+  .seg2 { display: flex; gap: 8px; } .seg2 span { flex: 1; height: 42px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .seg2 span.on { background: var(--accent); color: var(--accent-ink); }
+  .stepper { display: flex; gap: 6px; margin-bottom: 18px; } .stepper i { flex: 1; height: 4px; border-radius: 4px; background: var(--surface-2); } .stepper i.on { background: var(--accent); }
+  .doc { background: rgba(143,182,255,.12); color: #8fb6ff; border-radius: 14px; padding: 12px 14px; font-size: 13px; line-height: 1.8; }
+
+  /* test */
+  .test .stage { height: 300px; border-radius: 24px; }
+  .timer { display: grid; place-items: center; margin: 18px 0 6px; }
+  .timer .rg { width: 120px; height: 120px; border-radius: 50%; background: conic-gradient(var(--accent) 0 62%, var(--surface-2) 62%); display: grid; place-items: center; }
+  .timer .rg div { width: 100px; height: 100px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font-size: 36px; font-weight: 900; }
+  .count { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0 16px; }
+  .count .ib { width: 54px; height: 54px; background: var(--surface-2); color: var(--text); }
+  .count b { font-size: 52px; font-weight: 900; min-width: 80px; text-align: center; }
+
+  /* feedback after a move */
+  .play .stage { height: 330px; border-radius: 26px; margin-top: 12px; }
+  .segs { display: flex; gap: 4px; align-items: center; } .segs i { flex: 1; height: 5px; border-radius: 4px; background: var(--surface-2); } .segs i.done { background: var(--accent); }
+  .fb { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 20px 16px 26px; box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+  .fb h4 { text-align: center; font-size: 17px; margin-bottom: 14px; }
+  .fbg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .fbg span { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 16px; background: var(--surface-2); font-size: 13px; font-weight: 700; }
+  .fbg span.pain { background: var(--pain-soft); color: var(--pain); }
+  .fbg svg { width: 34px; height: 34px; }
+
+  /* result */
+  .res .stage { height: 190px; border-radius: 22px; margin-bottom: 14px; }
+  .res h4 { font-size: 20px; text-align: center; margin-bottom: 4px; }
+  .note { max-width: 800px; margin: 0 auto; color: var(--muted); font-size: 13px; line-height: 1.9; text-align: center; }
+</style>
+</head>
+<body>
+
+<h1 class="top">«حرکت»: خانه‌ی بخش، سه راه</h1>
+<p class="top">بخش از کاشی تازه‌ی «بیشتر» باز می‌شود. هر سه راه همان چیزها را دارند (جلسه‌ی امروز، پله‌ی هر حرکت، این هفته)؛ فرقشان این است که چه چیزی اول دیده شود.
+آدمک خاکستری پیش‌نمایش خود Meshy است؛ در اپ آدمک خودمان می‌آید.</p>
+
+<div class="row">
+  <!-- the tile -->
+  <div class="opt">
+    <h2>کاشی در «بیشتر»</h2>
+    <p>آیکون خمیری مثل بقیه بعداً ساخته می‌شود. تا برای همه باز نشده، «آزمایشی» زیر اسمش است.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="ph"><h3>بیشتر</h3></div>
+        <div class="grid">
+          <div class="tool"><div class="tic old"></div>لیست خرید</div>
+          <div class="tool"><div class="tic old"></div>بانک غذا</div>
+          <div class="tool"><div class="tic old"></div>رسپی‌ها</div>
+          <div class="tool"><div class="tic old"></div>مجله</div>
+          <div class="tool"><div class="tic old"></div>جوایز</div>
+          <div class="tool"><div class="tic old"></div>آزمایش خون</div>
+          <div class="tool"><div class="tic old"></div>گزارش و انتقاد</div>
+          <div class="tool"><div class="tic"><span class="ring"></span>
+            <svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="27" cy="9" r="4.5" fill="#fff" stroke="none"/><path d="M14 22l8-6 7 4 6 7M22 16l-3 13 8 5 2 10M19 29l-6 12"/></svg></div>
+            حرکت<small>آزمایشی</small></div>
+        </div>
+      </div>
+      <div class="nav"><span><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span class="on"><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+
+  <!-- A -->
+  <div class="opt">
+    <h2>۱. اول «جلسه‌ی امروز»</h2>
+    <p>مثل Nike Training Club: کارت بزرگ جلسه با آدمک، و انتخاب مدت. پله‌ها و هفته زیرش.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="ph"><span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span><h3>حرکت</h3><span class="beta">آزمایشی</span></div>
+        <div class="card hero">
+          <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt=""></div>
+          <div class="in">
+            <span class="k">جلسه‌ی امروز</span>
+            <h4>پا و شکم</h4>
+            <div class="chips"><span class="chip">۲</span><span class="chip">۷</span><span class="chip on">۱۵ دقیقه</span><span class="chip">۲۵</span></div>
+            <div class="meta"><span class="muted small">۶ حرکت · ۳ دور</span><button class="btn go">شروع</button></div>
+          </div>
+        </div>
+        <div class="card wk"><span><b>این هفته</b> <span class="muted small">۲ از ۳ جلسه</span></span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+        <div class="h5">پله‌ی تو <small>آزمون دوباره: ۱۲ روز دیگر</small></div>
+        <div class="card lad">
+          <div class="r"><b>اسکوات</b><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i><i></i></div><small>اسکوات</small></div>
+          <div class="r"><b>هل دادن</b><div class="steps"><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div><small>شنا روی میز</small></div>
+          <div class="r"><b>شکم</b><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div><small>پلانک روی زانو</small></div>
+        </div>
+      </div>
+      <div class="nav"><span><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span class="on"><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="opt">
+    <h2>۲. اول «پله‌ها»</h2>
+    <p>مثل نردبان‌های کالیستنیکس: پیشرفت هر حرکت بزرگ دیده می‌شود. دکمه‌ی جلسه همیشه پایین است.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="ph"><span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span><h3>حرکت</h3><span class="beta">آزمایشی</span></div>
+        <div class="card lad big-lad">
+          <div class="r"><div class="top"><b>اسکوات</b><span class="muted small">اسکوات · پله‌ی ۳ از ۷</span></div><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="r"><div class="top"><b>لگن</b><span class="muted small">خم شدن از لگن · ۲ از ۴</span></div><div class="steps"><i class="on"></i><i class="cur"></i><i></i><i></i></div></div>
+          <div class="r"><div class="top"><b>هل دادن</b><span class="muted small">شنا روی میز · ۲ از ۵</span></div><div class="steps"><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div></div>
+          <div class="r"><div class="top"><b>پشت</b><span class="muted small">باز کردن کتف · ۱ از ۳</span></div><div class="steps"><i class="cur"></i><i></i><i></i></div></div>
+          <div class="r"><div class="top"><b>شکم</b><span class="muted small">پلانک روی زانو · ۳ از ۶</span></div><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div></div>
+          <div class="r"><div class="top"><b>هوازی</b><span class="muted small">پروانه · ۳ از ۵</span></div><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i></div></div>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="chips"><span class="chip">۲</span><span class="chip">۷</span><span class="chip on">۱۵ دقیقه</span><span class="chip">۲۵</span></div>
+        <button class="btn go block">شروع جلسه‌ی امروز</button>
+      </div>
+      <div class="nav"><span><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span class="on"><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="opt">
+    <h2>۳. اول «این هفته»</h2>
+    <p>مثل برنامه‌ی هفتگی Freeletics: روزهای جلسه در هفته، و فهرست حرکت‌های امروز با آدمک کوچک هر کدام.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="ph"><span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span><h3>حرکت</h3><span class="beta">آزمایشی</span></div>
+        <div class="card week">
+          <div class="done">ش<b>۷</b></div><div class="rest">ی<b>۸</b></div><div class="today">د<b>۹</b></div><div class="rest">س<b>۱۰</b></div>
+          <div>چ<b>۱۱</b></div><div class="rest">پ<b>۱۲</b></div><div>ج<b>۱۳</b></div>
+        </div>
+        <div class="h5">امروز · ۱۵ دقیقه <small>۳ دور</small></div>
+        <div class="card list">
+          <div class="mv"><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/Step_Right_for_Exercise.gif" alt=""></div><div><b>گرم کردن</b><small>نرمش</small></div><span class="t">۲:۰۰</span></div>
+          <div class="mv"><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt=""></div><div><b>اسکوات</b><small>پا</small></div><span class="t">۰:۴۰</span></div>
+          <div class="mv"><div class="stage low"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/push_up.gif" alt=""></div><div><b>شنا روی میز</b><small>سینه و بازو</small></div><span class="t">۰:۴۰</span></div>
+          <div class="mv"><div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/jumping_jacks.gif" alt=""></div><div><b>پروانه</b><small>هوازی</small></div><span class="t">۰:۴۰</span></div>
+        </div>
+      </div>
+      <div class="dock"><button class="btn go block">شروع</button></div>
+      <div class="nav"><span><i></i>امروز</span><span><i></i>پیشرفت</span><span><i></i>هوشواره</span><span class="on"><i></i>بیشتر</span><span><i></i>نمایه</span></div>
+    </div>
+  </div>
+</div>
+
+<h1 class="top">بار اول، و در جلسه (در هر سه راه یکی است)</h1>
+<p class="top">پرسش‌های ایمنی یک بار، بعد آزمون شروع که خودش اولین جلسه است. در جلسه بعد از هر حرکت یک زدن، و برنامه از همین یاد می‌گیرد.</p>
+
+<div class="row">
+  <div class="opt">
+    <h2>پرسش‌های ایمنی</h2>
+    <p>فقط چیزهایی که از نمایه نداریم. جواب «بله» به سؤال اول یعنی اول با پزشک، و بخش فقط نرمش سبک نشان می‌دهد.</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="ph"><span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span><h3>پیش از شروع</h3></div>
+        <div class="stepper"><i class="on"></i><i></i><i></i></div>
+        <div class="q"><b>در یک سال گذشته درد قفسه‌ی سینه، غش یا سرگیجه‌ی شدید هنگام فعالیت داشته‌ای؟</b><div class="seg2"><span>بله</span><span class="on">نه</span></div></div>
+        <div class="q"><b>پزشک گفته فقط زیر نظر او ورزش کنی؟</b><div class="seg2"><span>بله</span><span class="on">نه</span></div></div>
+        <div class="q"><b>جایی از بدنت با حرکت درد می‌گیرد؟</b><div class="chips"><span class="chip on">زانو</span><span class="chip">کمر</span><span class="chip">شانه</span><span class="chip">مچ دست</span><span class="chip">هیچ‌جا</span></div></div>
+        <div class="q"><b>راحت روی زمین می‌نشینی و بلند می‌شوی؟</b><div class="seg2"><span class="on">بله</span><span>نه</span></div></div>
+        <button class="btn go block">بعدی</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>آزمون شروع</h2>
+    <p>۴ آزمون کوتاه. آدمک نشان می‌دهد، زمان‌سنج می‌شمارد، و خودت عدد را می‌زنی.</p>
+    <div class="phone">
+      <div class="scroll test">
+        <div class="segs"><i class="done"></i><i></i><i></i><i></i></div>
+        <div class="ph" style="margin:12px 0 10px"><h3 style="font-size:19px">۳۰ ثانیه بنشین و برخیز</h3></div>
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/Sit_to_Stand_Transition_F.gif" alt=""></div>
+        <div class="count">
+          <span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
+          <b>۱۴</b>
+          <span class="ib"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        </div>
+        <div class="seg2" style="margin-bottom:14px"><span>درد داشت</span><span class="on">بی‌درد</span></div>
+        <button class="btn go block">آزمون بعدی</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>بعد از هر حرکت</h2>
+    <p>یک زدن کافی است. «درد» همان لحظه حرکت سبک‌تر را جایش می‌گذارد.</p>
+    <div class="phone">
+      <div class="scroll play">
+        <div class="segs"><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i></div>
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/air_squat.gif" alt=""></div>
+      </div>
+      <div class="fb">
+        <h4>اسکوات چطور بود؟</h4>
+        <div class="fbg">
+          <span><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M11 21c2 4 12 4 14 0"/><circle cx="13" cy="14" r="1.6" fill="currentColor"/><circle cx="23" cy="14" r="1.6" fill="currentColor"/></svg>آسان</span>
+          <span><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M12 22c2 2 10 2 12 0"/><circle cx="13" cy="14" r="1.6" fill="currentColor"/><circle cx="23" cy="14" r="1.6" fill="currentColor"/></svg>خوب</span>
+          <span><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M12 24c2-3 10-3 12 0M11 13l4 2M25 13l-4 2"/></svg>سخت</span>
+          <span class="pain"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="18" cy="18" r="15"/><path d="M18 10v10"/><circle cx="18" cy="25.5" r="1.8" fill="currentColor"/></svg>درد</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>نتیجه‌ی آزمون</h2>
+    <p>پله‌ی هر حرکت، نه یک نمره‌ی کلی. برنامه از همین‌جا شروع می‌شود.</p>
+    <div class="phone">
+      <div class="scroll res">
+        <div class="stage"><img src="https://cdn.meshy.ai/webapp-assets/feature-demo/animation/preview/biped/Victory_Cheer.gif" alt=""></div>
+        <h4>برنامه‌ات آماده است</h4>
+        <p class="muted small" style="text-align:center;margin-bottom:16px">هفته‌ای ۳ جلسه · آزمون دوباره ۴ هفته‌ی دیگر</p>
+        <div class="card lad">
+          <div class="r"><b>اسکوات</b><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i><i></i></div><small>اسکوات</small></div>
+          <div class="r"><b>هل دادن</b><div class="steps"><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div><small>شنا روی میز</small></div>
+          <div class="r"><b>شکم</b><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i><i></i></div><small>پلانک روی زانو</small></div>
+          <div class="r"><b>هوازی</b><div class="steps"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i><i></i></div><small>پروانه</small></div>
+        </div>
+        <button class="btn go block">بریم</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note">در صفحه‌ی خود حرکت (طرح قبلی، mockups.html) آدمک با انگشت می‌چرخد، زمان‌سنج کار و استراحت را می‌شمارد، و حرکت بعدی دیده می‌شود.
+دقیقه‌های هر جلسه خودکار در «تحرک» ثبت می‌شود. هیچ‌جا کالری نمی‌آید.</p>
+</body>
+</html>
