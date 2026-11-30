@@ -45,7 +45,9 @@ export async function handleMessage(msg, ctx) {
     case 'initialize': {
       const asked = params?.protocolVersion;
       // which clients connect, and which protocol versions they ask for (to know when a newer one is worth speaking)
-      ctx.log?.({ init: true, asked, app: params?.clientInfo?.name || null, app_version: params?.clientInfo?.version || null });
+      // (what a client sends is any length: only short strings go to the logs)
+      const s = v => (typeof v === 'string' ? v.slice(0, 64) : null);
+      ctx.log?.({ init: true, asked: s(asked), app: s(params?.clientInfo?.name), app_version: s(params?.clientInfo?.version) });
       return ok(id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },

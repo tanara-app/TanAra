@@ -54,7 +54,7 @@ const unauthorized = (why?: string) =>
 
 // One line per tool call in the function's logs: which tool, for whom (the start of the id), how long, ok or not.
 const logger = (user: string, client: string | null) => (x: Record<string, unknown>) =>
-  console.log(JSON.stringify({ mcp: true, user: user.slice(0, 8), client, ...x }));
+  console.log(JSON.stringify({ ...x, mcp: true, user: user.slice(0, 8), client })); // ours last: nothing from a call overwrites them
 
 function claims(token: string): Record<string, unknown> {
   try { return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; }
