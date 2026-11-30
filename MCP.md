@@ -38,6 +38,13 @@
   `https://tanara-app.github.io/TanAra/oauth.html` است. «Allow Dynamic OAuth Apps» روشن. Site URL در لینک ایمیل‌های Supabase هم به کار
   می‌رود (ورود اپ با رمز است، پس اثر دیگری ندارد). هنوز هیچ برنامه‌ای ثبت نشده (`auth.oauth_clients` خالی): اولین اتصال از claude.ai
   امتحان کامل است.
+- **اولین امتحان واقعی (کاربر با claude.ai، ۲۰۲۶-۱۱-۳۰ ساعت ۲۳:۳۰ UTC): کار کرد.** Claude خودش را ثبت کرد (`dynamic`، برگشت به
+  `https://claude.ai/api/mcp/auth_callback`)، اجازه‌ی عضو ثبت شد (`openid email profile offline_access`)، و ۹ فراخوان همه موفق:
+  `get_body`، `get_overview`، `get_days`، `get_day`، سه `search_foods` و دو `log_food` (یک غذای بانک با شناسه، یکی با تخمین؛ هر دو در
+  روز درست، چون ساعت ۳ بامداد تهران بود). دو چیز درست شد (نسخه‌ی ۲): (۱) Claude در اولین پیام هر اتصال نسخه‌ای از پروتکل را می‌فرستد
+  که از فهرست ما تازه‌تر است و سرور با 400 ردش می‌کرد (بعد Claude با نسخه‌ی قدیمی‌تر دوباره می‌آمد)؛ حالا هر نسخه‌ای به شکل تاریخ پذیرفته
+  می‌شود و `initialize` با تازه‌ترین نسخه‌ی ما جواب می‌دهد، و نسخه‌ی خواسته‌شده و اسم برنامه در لاگ می‌آید. (۲) Claude اسم غذای بی‌بانک را با
+  مقدار و توضیح نوشته بود («پفیلای خانگی با روغن (حدود ۷۰٪ یک کاسه‌ی بزرگ)»)؛ توضیح `name` در `log_food` حالا می‌گوید فقط اسم ساده.
 - **(قبلی، انجام شد)** روشن کردن سرور OAuth 2.1 در داشبورد Supabase (Authentication ← OAuth Server): روشن، «Authorization Path» برابر
   `/oauth.html` (Site URL در Authentication ← URL Configuration باید `https://tanara-app.github.io/TanAra` بی `/` آخر باشد تا نشانی
   صفحه `https://tanara-app.github.io/TanAra/oauth.html` شود)، و «Allow dynamic client registration». تا روشن نشود هیچ برنامه‌ای نمی‌تواند

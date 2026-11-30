@@ -408,7 +408,7 @@ export const TOOLS = [
             type: 'object',
             properties: {
               food_id: { type: 'string', description: 'The id from search_foods, when the food is in the bank.' },
-              name: { type: 'string', maxLength: 80, description: 'The food\'s name in Persian (needed when it is not from the bank).' },
+              name: { type: 'string', maxLength: 80, description: 'The food\'s plain name in Persian, as the member would call it (e.g. «پفیلا», «قرمه‌سبزی»), with no amount, oil or note in it: the amount goes in qty and unit. Needed when it is not from the bank.' },
               qty: { type: 'number', exclusiveMinimum: 0, maximum: 5000, description: 'How much, in `unit`.' },
               unit: { type: 'string', maxLength: 30, description: 'For a bank food: its unit (default), its unit2, or «گرم». Otherwise any unit, e.g. «پرس», «عدد», «لیوان».' },
               kcal: { type: 'number', minimum: 0, maximum: 10000, description: 'Calories of the whole amount; only for a food not in the bank.' },

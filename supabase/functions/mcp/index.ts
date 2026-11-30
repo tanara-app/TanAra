@@ -16,7 +16,7 @@
   Logic: server.js (the protocol) and tools.js (the tools), both plain JS that tests/mcp.test.js runs in Node.
 */
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { handleBody, PROTOCOL_VERSIONS, SERVER_INFO } from "./server.js";
+import { handleBody, SERVER_INFO } from "./server.js";
 import { supabaseDb } from "./db.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -69,8 +69,10 @@ Deno.serve(async (req) => {
   if (req.method === "GET" || req.method === "DELETE") return json({ error: "method not allowed" }, 405, { Allow: "POST" });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405, { Allow: "POST" });
 
+  // A version newer than ours is not refused: initialize answers with the newest we speak and the client goes on with
+  // it. (Refusing it made Claude's first message of every connection fail with 400 before it retried, 2026-12-01.)
   const version = req.headers.get("mcp-protocol-version");
-  if (version && !PROTOCOL_VERSIONS.includes(version)) return json({ error: `unsupported MCP-Protocol-Version ${version}` }, 400);
+  if (version && !/^\d{4}-\d{2}-\d{2}$/.test(version)) return json({ error: `bad MCP-Protocol-Version ${version}` }, 400);
 
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return unauthorized();
