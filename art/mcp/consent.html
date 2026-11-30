@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Mockups of the OAuth consent page (MCP.md, phase 2), for the user to choose from. Not part of the app. -->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صفحه‌ی اجازه: ماکاپ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+  /* the app's own tokens and classes (css/app.css, dark theme), copied so the mockup opens anywhere */
+  :root { --bg:#0f1315; --surface:#171d20; --surface-2:#1f272b; --line:#2a3438; --text:#e9eef0; --muted:#95a3a9; --accent:#5fd3a8; --accent-ink:#062018; --radius:18px; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: Vazirmatn, Tahoma, system-ui, sans-serif; font-size:16px; line-height:1.6; }
+  button, input { font: inherit; color: inherit; }
+  p { margin: .3rem 0; }
+  .muted { color: var(--muted); }
+  .stack { display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--surface); border-radius:var(--radius); padding:16px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:6px 16px; border:0; border-radius:14px; background:var(--surface-2); font-weight:600; }
+  .btn.primary { background:var(--accent); color:var(--accent-ink); }
+  .btn.ghost { background:transparent; color:var(--muted); }
+  .btn.block { display:flex; width:100%; }
+  .btn.big { min-height:56px; font-size:1.08rem; }
+  .brand { font-size:2.2rem; font-weight:800; color:var(--accent); }
+  .field { display:flex; flex-direction:column; gap:6px; }
+  .field > span { font-size:.88rem; color:var(--muted); }
+  input { width:100%; background:var(--surface-2); border:1px solid transparent; border-radius:12px; padding:12px 14px; font-size:16px; }
+  body { padding: 20px; }
+  .mk-row { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start; }
+  .opt { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .opt > h2 { font-size: 1.05rem; margin: 0; }
+  .phone { width: 375px; min-height: 700px; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; padding: 28px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; }
+  .center { text-align: center; }
+  .pair { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6vh; }
+  .pair img, .pair .ai { width: 60px; height: 60px; border-radius: 16px; }
+  .pair .ai { background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; color: var(--text); }
+  .dots { width: 44px; border-top: 2px dashed var(--line); }
+  .title { font-size: 1.25rem; font-weight: 800; line-height: 1.7; margin: 0; }
+  .who { color: var(--muted); font-size: .92rem; }
+  .list { display: flex; flex-direction: column; gap: 14px; }
+  .li { display: flex; gap: 12px; align-items: center; }
+  .li svg { flex: none; color: var(--accent); }
+  .grow { flex: 1; }
+  .actions { display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="mk-row">
+
+  <div class="opt">
+    <h2>۱. کوتاه</h2>
+    <div class="phone">
+      <div class="brand center" style="margin-top:12vh">تن‌آرا</div>
+      <p class="title center">Claude می‌خواهد به حساب تن‌آرایت وصل شود</p>
+      <p class="muted center" style="margin:0">ثبت‌ها و وزنت را می‌بیند و از طرف تو ثبت می‌کند.</p>
+      <div class="grow"></div>
+      <p class="who center">حساب سارا</p>
+      <div class="actions">
+        <button class="btn primary block big">اجازه بده</button>
+        <button class="btn ghost block">نه</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>۲. با فهرست کارها</h2>
+    <div class="phone">
+      <div class="pair">
+        <span class="ai" style="background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:1.6rem;border:0">ت</span>
+        <span class="dots"></span>
+        <span class="ai"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
+      </div>
+      <p class="title center">اتصال Claude به تن‌آرا</p>
+      <div class="card list">
+        <div class="li"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>ثبت‌ها، هدف‌ها و وزنت را می‌بیند</span></div>
+        <div class="li"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg><span>غذا، وزن و لیست خرید را ثبت می‌کند</span></div>
+        <div class="li"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg><span>با اجازه‌ی تو ثبت اشتباه را پاک می‌کند</span></div>
+      </div>
+      <div class="grow"></div>
+      <p class="who center">حساب سارا</p>
+      <div class="actions">
+        <button class="btn primary block big">اجازه بده</button>
+        <button class="btn ghost block">نه</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>۳. وقتی وارد نشده (هر کدام از ۱ یا ۲)</h2>
+    <div class="phone">
+      <div class="brand center" style="margin-top:8vh">تن‌آرا</div>
+      <p class="title center">Claude می‌خواهد به حساب تن‌آرایت وصل شود</p>
+      <form class="stack" onsubmit="return false">
+        <label class="field"><span>ایمیل</span><input type="email" dir="ltr"></label>
+        <label class="field"><span>رمز</span><input type="password" dir="ltr"></label>
+      </form>
+      <div class="grow"></div>
+      <div class="actions">
+        <button class="btn primary block big">ورود و اجازه</button>
+        <button class="btn ghost block">نه</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
