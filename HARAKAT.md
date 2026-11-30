@@ -199,6 +199,22 @@
 شنا روی زانو در همان ابزار پیش‌نویس است و هنوز دیده نشده. درس: حرکت‌هایی که فرم دقیق می‌خواهند و ساده‌اند دستی ساخته شوند؛
 Meshy برای حرکت‌های پرتحرک و پیچیده (برپی، پروانه، اسکوات) و نگه داشتنی‌ها (پلانک).
 
+### حرکت‌های آماده‌ی باکیفیت (جست‌وجوی ۲۰۲۶-۱۱-۳۰، کاربر پرسید «مدل‌های آماده‌ی باکیفیت هم هست؟»)
+
+- **TricksUp، «Sport Gym Fitness Workout animations Calisthenics»** در Fab: ۱۳۴ حرکت حلقه‌ای بی‌وسیله (اسکوات، لانژ، پرش، شکم، نرمش،
+  گردن، پلایومتریک، بیش از ۴۰ نوع شنا)، **دست‌ساز (keyframe)، نه mocap**؛ FBX، Unity، Unreal؛ با retarget روی اسکلت‌های شبیه Mixamo
+  (اسکلت آدمک ما همین اسم‌ها را دارد). قیمت صفحه حدود ۱۸ دلار. «Allows usage with AI: No» (پس به Meshy یا ابزار هوش مصنوعی داده نشود).
+  https://www.fab.com/listings/0ea7586c-8832-4b78-b718-bf0f8ac58ce8
+- **RBStudio، «100 Workout Animations No Equipment»** در Fab: ۱۰۰ حرکت (چند نوع شنا، کرانچ، پلانک، کشش، پروانه، گرم کردن)؛ قیمت و قالب
+  در صفحه‌ی معرفی نیامده.
+- **Mixamo** (Adobe، رایگان با حساب Adobe): چند ده حرکت ورزشی؛ استفاده‌ی تجاری آزاد، فروش خود فایل نه. دانلود با حساب کاربر است.
+- بسته‌های mocap باشگاهی (Power Gym Training، Gym Animation Pack) بیشتر با وسیله‌اند؛ کتابخانه‌های GIF (ExerciseDB، Gymvisual) سه‌بعدی نیستند
+  و حق رسانه‌شان مال Gymvisual است.
+- **مجوز Fab Standard** (خلاصه‌ی fab.com/cla، غیرالزام‌آور): پخش تجاری «پروژه‌ای که دارایی در آن به کار رفته» آزاد است، پخش جداگانه‌ی خود
+  دارایی نه. درباره‌ی اپ وب که فایل GLB را به مرورگر می‌فرستد چیزی صریح نگفته؛ پیش از انتشار عمومی از فروشنده بپرس.
+- خرید با کاربر است (Claude پرداخت نمی‌کند). بعد از خرید، FBXها در `.claude/harakat/` گذاشته شوند تا Claude روی آدمک retarget کند و
+  با `tools/harakat-moves.py` دست و پا را روی زمین و دیوار ثابت کند.
+
 ## منبع‌ها
 
 - Freeletics: [Get your Coach](https://www.freeletics.com/en/blog/what-is-freeletics/)، [Daily Athlete Score](https://www.freeletics.com/en/blog/posts/daily-athlete-score)
