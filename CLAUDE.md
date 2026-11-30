@@ -37,6 +37,14 @@ what was decided or found, what was rejected, and where the work stands. Before 
 exist side by side. When a new decision replaces an old one, change or mark the old line instead of leaving both.
 (The user asked for this on 2026-11-13.)
 
+## Every feature change updates the MCP (the user's rule, 2026-12-01)
+
+The app has an MCP server (`supabase/functions/mcp`, described in `MCP.md`) that lets each member connect their own AI
+assistant to their account. **Whenever a feature of the app is added, changed or removed, update the MCP in the same
+piece of work** («هر قابلیتی کم یا زیاد شد حتما MCP آپدیت کنی»): the tool in `supabase/functions/mcp/tools.js`, its test in
+`tests/mcp.test.js`, the two tables in `MCP.md` (and a row with the reason when a feature deliberately stays out of the
+MCP), then commit, push and redeploy `mcp` (verify_jwt off). Check this before calling any feature work finished.
+
 ## Practical details
 
 - The folder belongs to `m.b.a`; `ClaudeAccount` writes through an ACL. If a write fails with
@@ -214,6 +222,8 @@ exist side by side. When a new decision replaces an old one, change or mark the 
 - `HARAKAT.md`: «حرکت», a tile in «بیشتر» for no-equipment home workouts made for each member, with a 3D figure made with
   Meshy (from 2026-11-30): the research, the safety screen, the start test, the move ladders, the rules that adapt the plan, costs,
   phases, and the user's decisions. Read it before touching `activity`. Mockups in `art/harakat/`.
+- `MCP.md`: the MCP server (from 2026-12-01): the endpoint, OAuth through Supabase Auth's OAuth server, every tool, the table
+  of which app features are in the MCP, how it is deployed and tested, and what is left. Read it before any feature work.
 - `IDEAS.md`: ideas for daily "hooks" that bring members back, with the ones the user picked. When one gets built,
   mark it there.
 - `PFEFFERDINGER.md`: the second mascot «پِفِردینگر», a little chef girl earned as a reward (from 2026-11-20), and the chat losing
