@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- The consent page of TanAra's MCP server (MCP.md): Supabase Auth's OAuth server sends a member here when an AI
+     assistant asks to connect to their account. Logic in js/ui/oauth.js. Not in the service worker's shell. -->
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1315">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex">
+  <title>اتصال به تن‌آرا</title>
+  <script>/* theme before first paint, the same as index.html; see js/ui/theme.js */try{var B={nana:{dark:'#0f1315',light:'#f3f5f6'},anar:{dark:'#160d0f',light:'#f7f1ec'},kashi:{dark:'#0d1424',light:'#eef2f8'}},t=localStorage.getItem('tanara:theme'),p=localStorage.getItem('tanara:palette'),h=document.documentElement;if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(p!=='anar'&&p!=='kashi')p='nana';else h.dataset.palette=p;var f=localStorage.getItem('tanara:finish');if(f)h.dataset.finish=f;h.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=B[p][t];}catch(e){}</script>
+  <link rel="icon" href="favicon-32-v2.png" type="image/png" sizes="32x32">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+  <!-- here, not in css/app.css: the service worker may still hand this page an older copy of app.css -->
+  <style>
+    .consent-view { padding-bottom: calc(var(--safe-b) + 20px); }
+    .consent { display: flex; flex-direction: column; gap: 16px; max-width: 420px; margin: 0 auto; min-height: calc(100dvh - 54px - var(--safe-b)); }
+    .consent-brand { margin-top: 8vh; }
+    .consent-pair { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6vh; }
+    .consent-pair img, .consent-pair .ai { width: 60px; height: 60px; border-radius: 16px; }
+    .consent-pair .ai { background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; color: var(--text); }
+    .consent-pair .dots { width: 44px; border-top: 2px dashed var(--line); }
+    .consent-title { font-size: 1.25rem; font-weight: 800; line-height: 1.7; text-align: center; margin: 0; }
+    .consent-list { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+    .consent-list .li { display: flex; gap: 12px; align-items: center; }
+    .consent-list svg { flex: none; color: var(--accent); }
+    .consent-form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+    .consent-who { color: var(--muted); font-size: .92rem; text-align: center; margin: 0; overflow-wrap: anywhere; }
+    .consent-actions { display: flex; flex-direction: column; gap: 8px; }
+  </style>
+</head>
+<body>
+  <main id="view" class="view consent-view"><div class="loading">در حال بارگذاری…</div></main>
+  <script type="module" src="js/ui/oauth.js"></script>
+</body>
+</html>
