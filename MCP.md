@@ -31,7 +31,11 @@
   (iframe) سایت دیگر صفحه‌ی اجازه نشان داده نمی‌شود (GitHub Pages هدر X-Frame-Options نمی‌فرستد و frame-ancestors در `<meta>` اثری
   ندارد)؛ و به نشانی `javascript:` و `data:` برنمی‌گردد (طرح‌های دیگر مثل `cursor://` می‌مانند، برای برنامه‌های دسکتاپ). در اندازه‌ی گوشی، تم تیره و روشن دیده شد؛
   با یک درخواست اتصال واقعی هنوز نه (سرور OAuth خاموش است).
-- **مانده، کار کاربر:** روشن کردن سرور OAuth 2.1 در داشبورد Supabase (Authentication ← OAuth Server): روشن، «Authorization Path» برابر
+- **سرور OAuth روشن شد (کاربر، از داشبورد، ۲۰۲۶-۱۱-۳۰ ساعت ۲۳:۱۹ UTC):** `/.well-known/oauth-authorization-server/auth/v1` جواب می‌دهد و
+  `registration_endpoint` دارد، پس ثبت خودکار برنامه‌ها هم روشن است. «Authorization Path» و Site URL از بیرون دیده نمی‌شوند (مرورگر Claude
+  وارد داشبورد نبود): اولین اتصال از claude.ai باید به `oauth.html` برسد؛ اگر به صفحه‌ی ۴۰۴ GitHub رسید، یکی از آن دو درست نیست. هنوز هیچ
+  برنامه‌ای ثبت نشده (`auth.oauth_clients` خالی).
+- **(قبلی، انجام شد)** روشن کردن سرور OAuth 2.1 در داشبورد Supabase (Authentication ← OAuth Server): روشن، «Authorization Path» برابر
   `/oauth.html` (Site URL در Authentication ← URL Configuration باید `https://tanara-app.github.io/TanAra` بی `/` آخر باشد تا نشانی
   صفحه `https://tanara-app.github.io/TanAra/oauth.html` شود)، و «Allow dynamic client registration». تا روشن نشود هیچ برنامه‌ای نمی‌تواند
   وصل شود (`/.well-known/oauth-authorization-server/auth/v1` جواب «OAuth server is disabled» می‌دهد). تغییر تنظیمات امنیتی است، پس فقط
