@@ -32,9 +32,12 @@
   ندارد)؛ و به نشانی `javascript:` و `data:` برنمی‌گردد (طرح‌های دیگر مثل `cursor://` می‌مانند، برای برنامه‌های دسکتاپ). در اندازه‌ی گوشی، تم تیره و روشن دیده شد؛
   با یک درخواست اتصال واقعی هنوز نه (سرور OAuth خاموش است).
 - **سرور OAuth روشن شد (کاربر، از داشبورد، ۲۰۲۶-۱۱-۳۰ ساعت ۲۳:۱۹ UTC):** `/.well-known/oauth-authorization-server/auth/v1` جواب می‌دهد و
-  `registration_endpoint` دارد، پس ثبت خودکار برنامه‌ها هم روشن است. «Authorization Path» و Site URL از بیرون دیده نمی‌شوند (مرورگر Claude
-  وارد داشبورد نبود): اولین اتصال از claude.ai باید به `oauth.html` برسد؛ اگر به صفحه‌ی ۴۰۴ GitHub رسید، یکی از آن دو درست نیست. هنوز هیچ
-  برنامه‌ای ثبت نشده (`auth.oauth_clients` خالی).
+  `registration_endpoint` دارد، پس ثبت خودکار برنامه‌ها هم روشن است. Site URL هنوز پیش‌فرض `http://localhost:3000` بود (لاگ‌های Auth آن را
+  به‌جای referer می‌نویسند)؛ همان روز کاربر در مرورگر کنار چت وارد داشبورد شد و Claude آن را `https://tanara-app.github.io/TanAra` کرد
+  (Authentication ← URL Configuration). «Authorization Path» از قبل `/oauth.html` ذخیره شده بود و پیش‌نمایش خود داشبورد
+  `https://tanara-app.github.io/TanAra/oauth.html` است. «Allow Dynamic OAuth Apps» روشن. Site URL در لینک ایمیل‌های Supabase هم به کار
+  می‌رود (ورود اپ با رمز است، پس اثر دیگری ندارد). هنوز هیچ برنامه‌ای ثبت نشده (`auth.oauth_clients` خالی): اولین اتصال از claude.ai
+  امتحان کامل است.
 - **(قبلی، انجام شد)** روشن کردن سرور OAuth 2.1 در داشبورد Supabase (Authentication ← OAuth Server): روشن، «Authorization Path» برابر
   `/oauth.html` (Site URL در Authentication ← URL Configuration باید `https://tanara-app.github.io/TanAra` بی `/` آخر باشد تا نشانی
   صفحه `https://tanara-app.github.io/TanAra/oauth.html` شود)، و «Allow dynamic client registration». تا روشن نشود هیچ برنامه‌ای نمی‌تواند
