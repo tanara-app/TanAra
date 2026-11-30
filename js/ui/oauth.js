@@ -27,6 +27,17 @@ const BIN = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke=
 
 const OFFLINE = 'اتصال برقرار نشد. اینترنت را بررسی کن.';
 
+// Where Supabase says to go on: the client's registered address. Never a script address; other schemes stay
+// allowed, as some desktop MCP clients come back on their own (e.g. cursor://).
+function go(url) {
+  let u;
+  try { u = new URL(url, location.href); } catch { throw Object.assign(new Error('bad redirect'), { status: 500 }); }
+  if (['javascript:', 'data:', 'vbscript:', 'file:', 'blob:'].includes(u.protocol)) throw Object.assign(new Error('bad redirect'), { status: 500 });
+  location.assign(u.href);
+}
+// The host the answer goes back to, under the app's name: a name is whatever the app registered itself as.
+const hostOf = uri => { try { const u = new URL(uri); return u.host || u.protocol.replace(':', ''); } catch { return ''; } };
+
 async function api(method, path, body) {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw Object.assign(new Error('no session'), { status: 401 });
@@ -100,7 +111,10 @@ export function showConsent(details) {
         <span class="dots"></span>
         <span class="ai">${SPARK}</span>
       </div>
-      <h1 class="consent-title">اتصال <bdi>${esc(name)}</bdi> به تن‌آرا</h1>
+      <div>
+        <h1 class="consent-title">اتصال <bdi>${esc(name)}</bdi> به تن‌آرا</h1>
+        ${hostOf(details.redirect_uri) ? `<p class="consent-host" dir="ltr">${esc(hostOf(details.redirect_uri))}</p>` : ''}
+      </div>
       <div class="card consent-list">
         <div class="li">${EYE}<span>ثبت‌ها، هدف‌ها و وزنت را می‌بیند</span></div>
         <div class="li">${PEN}<span>غذا، وزن و لیست خرید را ثبت می‌کند</span></div>
@@ -122,7 +136,7 @@ export function showConsent(details) {
     try {
       const r = await api('POST', `/oauth/authorizations/${encodeURIComponent(id)}/consent`, { action });
       if (!r.redirect_url) throw Object.assign(new Error('no redirect'), { status: 500 });
-      location.assign(r.redirect_url);
+      go(r.redirect_url);
     } catch (e) {
       buttons.forEach(b => { b.disabled = false; });
       err.textContent = e.status === 0 ? OFFLINE : 'این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.';
@@ -134,6 +148,9 @@ export function showConsent(details) {
 }
 
 async function start() {
+  // Inside another site's frame the buttons could be shown under something else (clickjacking). GitHub Pages
+  // can't send X-Frame-Options and a <meta> frame-ancestors is ignored, so the page refuses here instead.
+  if (window.top !== window.self) { showMessage('این صفحه را جدا باز کن.'); return; }
   if (!id) { showMessage('این پیوند کامل نیست.'); return; }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showLogin(); return; }
@@ -147,7 +164,10 @@ async function start() {
     return;
   }
   // allowed before for the same access: Supabase answers with where to go on, no question needed
-  if (!d.authorization_id && d.redirect_url) { location.assign(d.redirect_url); return; }
+  if (!d.authorization_id && d.redirect_url) {
+    try { go(d.redirect_url); } catch { showMessage('این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.'); }
+    return;
+  }
   showConsent(d);
 }
 
