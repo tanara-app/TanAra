@@ -5,7 +5,8 @@
 به حساب تن‌آرای خودش وصل کند تا آن دستیار بتواند ثبت‌ها، هدف‌ها، وزن و بانک غذای او را بخواند و از زبان او غذا، وزن، دور کمر، تحرک
 و لیست خرید را ثبت کند. هر چیزی که از MCP نوشته شود همان ردیفی است که خود اپ می‌سازد و دفعه‌ی بعد که اپ باز شود (یا عضو به آن برگردد) دیده می‌شود.
 
-**نشانی:** `https://whmzjvmeyxdoqjtkukix.supabase.co/functions/v1/mcp`
+**نشانی (برای همه‌ی برنامه‌ها، از ۲۰۲۶-۱۲-۰۱):** `https://tanara-mcp.tanara.workers.dev/mcp` (واسطه‌ی Cloudflare، پایین «Gemini وصل نمی‌شود»).
+نشانی خود تابع، `https://whmzjvmeyxdoqjtkukix.supabase.co/functions/v1/mcp`، هم کار می‌کند (اتصال claude.ai روی آن است)، ولی Gemini با آن وصل نمی‌شود.
 
 ## قانون همیشگی (تصمیم کاربر، ۲۰۲۶-۱۲-۰۱)
 
@@ -67,7 +68,9 @@
   ساخته شود.** ساخته شد: [workers/mcp/index.js](workers/mcp/index.js) (با `wrangler.toml`، اسم `tanara-mcp`)، تست در
   [tests/mcpProxy.test.js](tests/mcpProxy.test.js). از Node با سرور زنده امتحان شد: metadata خودش 200، متادیتای Supabase Auth از هر دو راه
   200 (با `registration_endpoint`، `code` و `S256`)، POST بی‌توکن و با توکن بد 401 از خود تابع با `resource_metadata` نشانی واسطه. مانده:
-  حساب Cloudflare (کاربر خودش وارد می‌شود: `npx wrangler login`)، استقرار، و امتحان Gemini با نشانی تازه.
+  ~~حساب Cloudflare و استقرار~~ **مستقر شد (۲۰۲۶-۱۲-۰۱ ساعت ۰۰:۴۳ UTC):** `https://tanara-mcp.tanara.workers.dev/mcp` (زیردامنه‌ی
+  حساب `tanara`، که کاربر در ترمینال ثبت کرد؛ `mcp` گرفته شده بود). امتحان زنده: همان درخواست Gemini (`User-Agent: Google`) 200 با
+  `resource` نشانی تازه، POST بی‌توکن 401 با `resource_metadata` واسطه و بی کوکی Supabase، OPTIONS 204، GET 405. مانده: امتحان خود Gemini.
 - **مانده، فاز ۳:** امتحان کامل با claude.ai (Settings ← Connectors ← Add custom connector، همین نشانی) و ChatGPT، بعد کاشی یا راهنمای کوتاه
   در اپ اگر کاربر بخواهد (فهرست برنامه‌های وصل‌شده و قطع دسترسی). بدون خواست کاربر صفحه‌ای در اپ اضافه نمی‌شود.
 
@@ -155,6 +158,12 @@
   (`./tools.js`، `../../../js/domain/…`) از همان کامیت می‌آیند، پس آنچه اجرا می‌شود دقیقاً همان است که در git است.
 - **`verify_jwt` خاموش** (مثل `remind`): 401ِ شروع ورود باید از خود تابع بیاید، با هدرش؛ توکن در کد چک می‌شود.
 - بعد از استقرار: `curl -i -X POST <نشانی>` باید 401 با `WWW-Authenticate` بدهد، و `<نشانی>/.well-known/oauth-protected-resource` JSON.
+- **واسطه‌ی Cloudflare** ([workers/mcp/index.js](workers/mcp/index.js)): فقط وقتی خود واسطه عوض شود دوباره مستقر می‌شود، نه با هر تغییر تابع
+  (هر چیزی جز metadata را بی‌تغییر به تابع می‌فرستد). از همان پوشه: `npx wrangler@4 deploy`. حساب Cloudflare مال کاربر است و Wrangler فقط روی
+  `m.b.a` وارد است (۲۰۲۶-۱۲-۰۱)؛ اگر login گذشته بود، کاربر خودش `npx wrangler@4 login` می‌زند. بعد از استقرار:
+  `curl -A Google <واسطه>/.well-known/oauth-protected-resource/mcp` باید 200 بدهد، و POST بی‌توکن به `<واسطه>/mcp` 401 با
+  `resource_metadata` واسطه. اگر `curl` روی این مک «Could not resolve host» داد ولی `dig` آدرس داشت، حافظه‌ی DNS خود مک است
+  (`curl --resolve tanara-mcp.tanara.workers.dev:443:<IP>`)، نه خرابی.
 
 ## امتحان
 
