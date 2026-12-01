@@ -1,0 +1,6 @@
+# TanAra's MCP address in front of the Supabase function `mcp` (index.js, MCP.md).
+# Deploy from this folder: npx wrangler deploy
+name = "tanara-mcp"
+main = "index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true

@@ -35,6 +35,7 @@ import './fit.test.js';
 import './clinical.test.js';
 import './store.test.js';
 import './mcp.test.js';
+import './mcpProxy.test.js';
 
 const results = await run();
 const failed = results.filter(r => !r.ok);

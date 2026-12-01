@@ -63,7 +63,11 @@
   تابع بفرستد و `resource_metadata` را در 401 به نشانی خودش عوض کند. سرور مجوز همان Supabase Auth می‌ماند (گوگل برای issuer مسیردار
   `/auth/v1/.well-known/oauth-authorization-server` را می‌خواند که 200 است؛ `registration_endpoint` هم دارد). دو چیز برای بعد: گوگل می‌گوید
   refresh token چرخانده نشود ولی Supabase می‌چرخاند (اگر اتصال Gemini بعد از یک ساعت افتاد، از این است)؛ و در فروم گوگل گزارش شده که Gemini
-  بعد از برگشت از صفحه‌ی اجازه گاهی `/token` را صدا نمی‌زند (باگ خود Gemini). تصمیم کاربر درباره‌ی میزبان: هنوز نه.
+  بعد از برگشت از صفحه‌ی اجازه گاهی `/token` را صدا نمی‌زند (باگ خود Gemini). **تصمیم کاربر (۲۰۲۶-۱۲-۰۱): واسطه با Cloudflare Worker
+  ساخته شود.** ساخته شد: [workers/mcp/index.js](workers/mcp/index.js) (با `wrangler.toml`، اسم `tanara-mcp`)، تست در
+  [tests/mcpProxy.test.js](tests/mcpProxy.test.js). از Node با سرور زنده امتحان شد: metadata خودش 200، متادیتای Supabase Auth از هر دو راه
+  200 (با `registration_endpoint`، `code` و `S256`)، POST بی‌توکن و با توکن بد 401 از خود تابع با `resource_metadata` نشانی واسطه. مانده:
+  حساب Cloudflare (کاربر خودش وارد می‌شود: `npx wrangler login`)، استقرار، و امتحان Gemini با نشانی تازه.
 - **مانده، فاز ۳:** امتحان کامل با claude.ai (Settings ← Connectors ← Add custom connector، همین نشانی) و ChatGPT، بعد کاشی یا راهنمای کوتاه
   در اپ اگر کاربر بخواهد (فهرست برنامه‌های وصل‌شده و قطع دسترسی). بدون خواست کاربر صفحه‌ای در اپ اضافه نمی‌شود.
 
