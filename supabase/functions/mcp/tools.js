@@ -734,11 +734,11 @@ export async function callTool(name, args, ctx) {
   if (!tool) return { unknown: true };
   const a = args ?? {};
   const bad = check(tool.inputSchema, a);
-  if (bad) return { error: bad };
+  if (bad) return { error: bad, kind: 'arguments' };
   try {
     return { result: await tool.run(reader(ctx), a, ctx) };
   } catch (e) {
-    if (e instanceof ToolError) return { error: e.message };
+    if (e instanceof ToolError) return { error: e.message, kind: 'refused' };
     throw e;
   }
 }

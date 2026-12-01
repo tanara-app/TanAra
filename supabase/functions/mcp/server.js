@@ -31,11 +31,13 @@ export const INSTRUCTIONS = `TanAra (تن‌آرا) is a Persian app for losing 
 
 /*
   What goes to the function's logs: never anything long, and never a member's own words. A client's strings can be
-  any length; a tool's error names the food or the item it is about («…»), and a database error the values of a row
-  (Key (…)=(…)), so those are masked. (From the automated security review, 2026-12-01.)
+  any length, so they are cut short; an error's text can hold what a member wrote or ate (a food's name, a unit, a
+  row's values), so only its kind is logged: 'arguments' (the schema said no), 'refused' (the tool said no) or the
+  database's error code. The full text goes only to the assistant. (From the automated security reviews, 2026-12-01.)
 */
 export const short = (v, n = 64) => (typeof v === 'string' ? v.slice(0, n) : null);
-export const masked = v => short(String(v ?? '').replace(/«[^»]*»/g, '«…»').replace(/=\([^)]*\)/g, '=(…)'), 160);
+// db.js throws "<code> <message>": the code alone, or just 'database'
+export const dbCode = e => String(e?.message || '').match(/^([0-9A-Z]{5})\b/)?.[1] || 'database';
 
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const err = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
@@ -73,10 +75,10 @@ export async function handleMessage(msg, ctx) {
       try {
         out = await callTool(name, params.arguments, ctx);
       } catch (e) {
-        ctx.log?.({ tool: short(name), ok: false, ms: Date.now() - started, error: masked(e?.message || e) });
+        ctx.log?.({ tool: short(name), ok: false, ms: Date.now() - started, error: dbCode(e) });
         return ok(id, { content: [{ type: 'text', text: 'The TanAra server could not do this just now (a database error). Try again in a moment; if it keeps failing, tell the member.' }], isError: true });
       }
-      ctx.log?.({ tool: short(name), ok: !out.error && !out.unknown, ms: Date.now() - started, ...(out.error ? { error: masked(out.error) } : {}) });
+      ctx.log?.({ tool: short(name), ok: !out.error && !out.unknown, ms: Date.now() - started, ...(out.error ? { error: out.kind || 'refused' } : {}) });
       if (out.unknown) return err(id, -32602, `Unknown tool: ${name}`);
       if (out.error) return ok(id, { content: [{ type: 'text', text: out.error }], isError: true });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(out.result) }], structuredContent: out.result });
