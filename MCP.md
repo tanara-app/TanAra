@@ -70,7 +70,14 @@
   200 (با `registration_endpoint`، `code` و `S256`)، POST بی‌توکن و با توکن بد 401 از خود تابع با `resource_metadata` نشانی واسطه. مانده:
   ~~حساب Cloudflare و استقرار~~ **مستقر شد (۲۰۲۶-۱۲-۰۱ ساعت ۰۰:۴۳ UTC):** `https://tanara-mcp.tanara.workers.dev/mcp` (زیردامنه‌ی
   حساب `tanara`، که کاربر در ترمینال ثبت کرد؛ `mcp` گرفته شده بود). امتحان زنده: همان درخواست Gemini (`User-Agent: Google`) 200 با
-  `resource` نشانی تازه، POST بی‌توکن 401 با `resource_metadata` واسطه و بی کوکی Supabase، OPTIONS 204، GET 405. مانده: امتحان خود Gemini.
+  `resource` نشانی تازه، POST بی‌توکن 401 با `resource_metadata` واسطه و بی کوکی Supabase، OPTIONS 204، GET 405.
+  **امتحان Gemini با نشانی تازه (۲۰۲۶-۱۲-۰۱، ۰۰:۴۸ تا ۰۰:۵۲ UTC):** خطای قبلی رفت و Gemini همه‌ی راه ورود را رفت: HEAD و GET و POST بی‌توکن
+  به `/mcp` (405، 405، 401)، متادیتا، متادیتای Supabase Auth از راه `/.well-known/oauth-authorization-server/auth/v1` (200)، ثبت خودکار
+  (`client_name` «Google»، `client_secret_post`، شش نشانی برگشت روی `oauth-redirect*.googleusercontent.com/{r,a}/user_bound_custom-mcp-…`)،
+  اجازه‌ی عضو (`openid email profile`) و `POST /auth/v1/oauth/token` با 200 (`User-Agent: OpenAuth`). Gemini به کاربر گفت «انجام شد»، **ولی
+  بعدش هیچ درخواستی با توکن به `/mcp` نفرستاد** (نه در `function_edge_logs`، نه در `wrangler tail`)، در Connected Apps چیزی نیامد و در چت
+  گفت چیزی وصل نیست. همین در فروم گوگل هم گزارش شده (توکن 200 و بعد هیچ `/mcp`، بی راه حل). شرط‌های گوگل برای custom apps: ۱۸+، **آمریکا**،
+  حساب شخصی، History روشن، **فقط انگلیسی**، اتصال فقط از وب؛ ابزار عیب‌یابی `gemini.google.com/devmode`.
 - **مانده، فاز ۳:** امتحان کامل با claude.ai (Settings ← Connectors ← Add custom connector، همین نشانی) و ChatGPT، بعد کاشی یا راهنمای کوتاه
   در اپ اگر کاربر بخواهد (فهرست برنامه‌های وصل‌شده و قطع دسترسی). بدون خواست کاربر صفحه‌ای در اپ اضافه نمی‌شود.
 
