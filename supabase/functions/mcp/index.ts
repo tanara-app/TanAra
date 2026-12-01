@@ -53,8 +53,12 @@ const unauthorized = (why?: string) =>
   );
 
 // One line per tool call in the function's logs: which tool, for whom (the start of the id), how long, ok or not.
+// Every caller at once: only short strings, numbers and booleans get through; ours go last so nothing overwrites them.
+const clean = (x: Record<string, unknown>) => Object.fromEntries(Object.entries(x).flatMap(([k, v]) =>
+  typeof v === "string" ? [[k.slice(0, 32), v.slice(0, 160)]]
+  : typeof v === "number" || typeof v === "boolean" || v === null ? [[k.slice(0, 32), v]] : []));
 const logger = (user: string, client: string | null) => (x: Record<string, unknown>) =>
-  console.log(JSON.stringify({ ...x, mcp: true, user: user.slice(0, 8), client })); // ours last: nothing from a call overwrites them
+  console.log(JSON.stringify({ ...clean(x), mcp: true, user: user.slice(0, 8), client }));
 
 function claims(token: string): Record<string, unknown> {
   try { return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; }

@@ -121,6 +121,19 @@ suite('mcp protocol', () => {
     ok(a.result.isError);
   });
 
+  test('the logs get short strings and never a member\'s food names or row values', async () => {
+    const lines = [];
+    const { ctx } = member();
+    ctx.log = x => lines.push(x);
+    await handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 'x'.repeat(500), clientInfo: { name: 'y'.repeat(500), version: 7 } } }, ctx);
+    eq([lines[0].asked.length, lines[0].app.length, lines[0].app_version], [64, 64, null]);
+    await handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'save_food', arguments: { name: 'برنج', unit: 'کفگیر', kcal: 90 } } }, ctx);
+    ok(lines[1].error.includes('«…»') && !lines[1].error.includes('برنج'), 'the food name is masked');
+    const broken = { db: { select: async () => { throw new Error('duplicate key: Key (name)=(سالاد شیرازی) already exists'); } }, now: NOON, log: x => lines.push(x) };
+    await handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_day', arguments: {} } }, broken);
+    eq(lines[2].error, 'duplicate key: Key (name)=(…) already exists');
+  });
+
   test('arguments are checked against the schema', async () => {
     const { ctx } = member();
     eq((await call('get_day', { dya: 'x' }, ctx)).error, 'arguments.dya is not a known argument');

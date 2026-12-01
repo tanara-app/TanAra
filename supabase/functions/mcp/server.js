@@ -29,6 +29,14 @@ export const INSTRUCTIONS = `TanAra (تن‌آرا) is a Persian app for losing 
 - With a kidney condition, targets.protein_is_limit means the protein figure is a limit, not a goal.
 - Corrections: update_entry or delete_entry with the id from get_day; ask before deleting anything.`;
 
+/*
+  What goes to the function's logs: never anything long, and never a member's own words. A client's strings can be
+  any length; a tool's error names the food or the item it is about («…»), and a database error the values of a row
+  (Key (…)=(…)), so those are masked. (From the automated security review, 2026-12-01.)
+*/
+export const short = (v, n = 64) => (typeof v === 'string' ? v.slice(0, n) : null);
+export const masked = v => short(String(v ?? '').replace(/«[^»]*»/g, '«…»').replace(/=\([^)]*\)/g, '=(…)'), 160);
+
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const err = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 
@@ -45,9 +53,7 @@ export async function handleMessage(msg, ctx) {
     case 'initialize': {
       const asked = params?.protocolVersion;
       // which clients connect, and which protocol versions they ask for (to know when a newer one is worth speaking)
-      // (what a client sends is any length: only short strings go to the logs)
-      const s = v => (typeof v === 'string' ? v.slice(0, 64) : null);
-      ctx.log?.({ init: true, asked: s(asked), app: s(params?.clientInfo?.name), app_version: s(params?.clientInfo?.version) });
+      ctx.log?.({ init: true, asked: short(asked), app: short(params?.clientInfo?.name), app_version: short(params?.clientInfo?.version) });
       return ok(id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
@@ -67,10 +73,10 @@ export async function handleMessage(msg, ctx) {
       try {
         out = await callTool(name, params.arguments, ctx);
       } catch (e) {
-        ctx.log?.({ tool: name, ok: false, ms: Date.now() - started, error: String(e?.message || e) });
+        ctx.log?.({ tool: short(name), ok: false, ms: Date.now() - started, error: masked(e?.message || e) });
         return ok(id, { content: [{ type: 'text', text: 'The TanAra server could not do this just now (a database error). Try again in a moment; if it keeps failing, tell the member.' }], isError: true });
       }
-      ctx.log?.({ tool: name, ok: !out.error && !out.unknown, ms: Date.now() - started, ...(out.error ? { error: out.error } : {}) });
+      ctx.log?.({ tool: short(name), ok: !out.error && !out.unknown, ms: Date.now() - started, ...(out.error ? { error: masked(out.error) } : {}) });
       if (out.unknown) return err(id, -32602, `Unknown tool: ${name}`);
       if (out.error) return ok(id, { content: [{ type: 'text', text: out.error }], isError: true });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(out.result) }], structuredContent: out.result });
