@@ -11,7 +11,7 @@ export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '202
 
 export const SERVER_INFO = {
   name: 'tanara',
-  title: 'تن‌آرا (TanAra)',
+  title: 'TanAra',
   version: '1.0.0',
   websiteUrl: 'https://tanara-app.github.io/TanAra/',
 };

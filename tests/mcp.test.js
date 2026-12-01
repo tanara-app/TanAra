@@ -75,6 +75,7 @@ suite('mcp protocol', () => {
     eq(a.result.protocolVersion, '2025-06-18');
     ok(a.result.capabilities.tools, 'offers tools');
     eq(a.result.serverInfo.name, 'tanara');
+    eq(a.result.serverInfo.title, 'TanAra', 'the name assistants show (the user\'s choice, 2026-12-01)');
     ok(a.result.instructions.includes('floor_kcal'), 'the safety rules go to every assistant');
     const b = await handleMessage({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, {});
     eq(b.result.protocolVersion, PROTOCOL_VERSIONS[0]);

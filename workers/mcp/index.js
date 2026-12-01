@@ -54,7 +54,7 @@ export const protectedResource = origin => ({
   authorization_servers: [AUTH_SERVER],
   bearer_methods_supported: ['header'],
   scopes_supported: ['openid', 'email', 'profile'],
-  resource_name: 'تن‌آرا (TanAra)',
+  resource_name: 'TanAra',
   resource_documentation: 'https://github.com/tanara-app/TanAra/blob/main/MCP.md',
 });
 

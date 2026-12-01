@@ -22,6 +22,7 @@ suite('MCP proxy', () => {
     const body = await res.json();
     eq(body.resource, `${ORIGIN}/mcp`);
     eq(body.authorization_servers, [AUTH_SERVER]);
+    eq(body.resource_name, 'TanAra', 'the name assistants show (the user\'s choice, 2026-12-01)');
     eq(res.headers.get('access-control-allow-origin'), '*');
   });
 
