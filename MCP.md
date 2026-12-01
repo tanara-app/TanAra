@@ -51,6 +51,19 @@
   صفحه `https://tanara-app.github.io/TanAra/oauth.html` شود)، و «Allow dynamic client registration». تا روشن نشود هیچ برنامه‌ای نمی‌تواند
   وصل شود (`/.well-known/oauth-authorization-server/auth/v1` جواب «OAuth server is disabled» می‌دهد). تغییر تنظیمات امنیتی است، پس فقط
   کاربر یا با اجازه‌ی صریح او.
+- **Gemini وصل نمی‌شود (کاربر از اپ Gemini، ۲۰۲۶-۱۲-۰۱ ساعت ۰۰:۱۷ UTC، دو بار):** خطای «This MCP server uses an authentication
+  method that Gemini doesn't support. Gemini requires standard OAuth for server connections.» لاگ `edge_logs` نشان می‌دهد Gemini
+  (`User-Agent: Google`، شبکه‌ی Google LLC) هیچ درخواستی به خود `mcp` نفرستاد و فقط
+  `GET /.well-known/oauth-protected-resource/functions/v1/mcp` را خواست: نشانی استاندارد RFC 9728 (پسوند well-known در ریشه‌ی دامنه، پیش
+  از مسیر). ریشه‌ی `whmzjvmeyxdoqjtkukix.supabase.co` دست درگاه Supabase است و این مسیر را بی apikey با 401 رد می‌کند (بی پسوند 404)؛
+  Gemini اولین جواب را، حتی اگر خطا باشد، ملاک می‌گیرد و نشانی دیگری امتحان نمی‌کند (راهنمای OAuth گوگل برای MCP:
+  developers.google.com/connected-apps/mcp/oauth). Claude اول POST می‌زند و `resource_metadata` در `WWW-Authenticate` را دنبال می‌کند، برای
+  همین کار کرد. یعنی سرور ما استاندارد است، ولی Supabase نمی‌گذارد چیزی در ریشه‌ی دامنه بگذاریم. **راه:** MCP پشت میزبانی که ریشه‌اش دست ماست
+  (مثلاً یک Cloudflare Worker رایگان): `/.well-known/oauth-protected-resource/mcp` را خودش با `resource` نشانی تازه جواب دهد، `/mcp` را به
+  تابع بفرستد و `resource_metadata` را در 401 به نشانی خودش عوض کند. سرور مجوز همان Supabase Auth می‌ماند (گوگل برای issuer مسیردار
+  `/auth/v1/.well-known/oauth-authorization-server` را می‌خواند که 200 است؛ `registration_endpoint` هم دارد). دو چیز برای بعد: گوگل می‌گوید
+  refresh token چرخانده نشود ولی Supabase می‌چرخاند (اگر اتصال Gemini بعد از یک ساعت افتاد، از این است)؛ و در فروم گوگل گزارش شده که Gemini
+  بعد از برگشت از صفحه‌ی اجازه گاهی `/token` را صدا نمی‌زند (باگ خود Gemini). تصمیم کاربر درباره‌ی میزبان: هنوز نه.
 - **مانده، فاز ۳:** امتحان کامل با claude.ai (Settings ← Connectors ← Add custom connector، همین نشانی) و ChatGPT، بعد کاشی یا راهنمای کوتاه
   در اپ اگر کاربر بخواهد (فهرست برنامه‌های وصل‌شده و قطع دسترسی). بدون خواست کاربر صفحه‌ای در اپ اضافه نمی‌شود.
 
