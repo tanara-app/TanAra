@@ -7,7 +7,7 @@
   the underweight range, a break only while losing, and so on. The profile is one row the app sends whole, so it is
   written with writeProfile (common.js), which never overwrites a change made at the same moment.
 */
-import { effectiveTargets, floorFor, ageOn, hasMedicalFlag, maintenanceKcal, correcting, rampKcal, phaseOn, ACTIVITY, CONDITIONS, RAMP_STEP } from '../../../js/domain/targets.js';
+import { effectiveTargets, floorFor, ageOn, hasMedicalFlag, maintenanceKcal, correcting, rampKcal, phaseOn, kidney, kidneyLimit, ACTIVITY, CONDITIONS, RAMP_STEP } from '../../../js/domain/targets.js';
 import { withPhase, BREAK_DAYS, CORRECT_DAYS } from '../../../js/domain/phase.js';
 import { nextTargets } from '../../../js/domain/energy.js';
 import { sortedWeights, rollingAvg, logMarks } from '../../../js/domain/stats.js';
@@ -125,7 +125,7 @@ export const ACCOUNT = [
   {
     name: 'set_targets',
     title: 'Work out or set the daily targets',
-    description: 'The daily calorie and protein targets, as «هدف‌های روزانه» in the app: `recalculate` works them out again from the latest weigh-in (and from what their body really used, once the log is long enough), clearing any set by hand; `manual` sets them by hand (calories never go under the safe floor: a lower figure is raised to it, as in the app); `clear_manual` goes back to the worked-out ones. In pregnancy or when underweight the app keeps calories at what the body uses whatever is set. Only when the member asks.',
+    description: 'The daily calorie and protein targets, as «هدف‌های روزانه» in the app: `recalculate` works them out again from the latest weigh-in (and from what their body really used, once the log is long enough), clearing any set by hand; `manual` sets them by hand (calories never go under the safe floor: a lower figure is raised to it, as in the app; with reduced kidney function protein never above its limit); `clear_manual` goes back to the worked-out ones. In pregnancy or when underweight the app keeps calories at what the body uses whatever is set. Only when the member asks.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -146,6 +146,10 @@ export const ACCOUNT = [
         await writeProfile(ctx, r, p => {
           const t = effectiveTargets(p, day);
           const floor = floorFor(p, day);
+          // with reduced kidney function protein is a limit worked out from their height (targets.js); an assistant
+          // does not raise it (the member can, in the app, with a figure from their doctor)
+          const limit = kidney(p) && Number(p.heightCm) > 0 ? kidneyLimit(p.heightCm, p.targets?.baseWeight) : 0;
+          if (limit && a.protein > limit) fail(`With reduced kidney function protein is a limit of ${limit} g a day; it is not set higher from here. If their doctor gave another figure, they set it in the app themselves.`);
           const kcal = a.kcal !== undefined ? Math.max(floor, Math.round(a.kcal)) : Number(p.targets?.manualKcal) || t.kcal;
           if (a.kcal !== undefined && kcal > a.kcal) extra = { raised_to_floor: floor };
           return { ...p, targets: { ...p.targets, manualKcal: kcal, manualProtein: a.protein !== undefined ? Math.round(a.protein) : Number(p.targets?.manualProtein) || t.protein } };

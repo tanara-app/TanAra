@@ -5,7 +5,7 @@
   Plain JS with no Deno or browser API (tests/mcp.test.js runs it in Node). Every number comes from the app's
   own modules, always with the day passed in: their default is the device's clock, which here is the server's.
 */
-import { effectiveTargets } from '../../../js/domain/targets.js';
+import { effectiveTargets, kidney } from '../../../js/domain/targets.js';
 import { MEALS5, baseMeal, SNACK2_HOUR, meal5ForNow } from '../../../js/domain/meals.js';
 import { totals, sortedWeights, rollingAvg, rate4w, logMarks, fullDay } from '../../../js/domain/stats.js';
 import { dayQuality } from '../../../js/domain/quality.js';
@@ -185,7 +185,8 @@ export function safetyOf(p, day) {
   return {
     floor_kcal: t.floor,
     ...(t.hold ? { no_deficit: t.hold } : {}), ...(t.nursing ? { breastfeeding: true } : {}), ...(t.teen ? { teen: true } : {}),
-    ...(t.proteinMax ? { protein_is_limit: true } : {}),
+    // with kidney disease protein is a limit even when set by hand (effectiveTargets drops proteinMax then)
+    ...(t.proteinMax || kidney(p) ? { protein_is_limit: true } : {}),
     ...(p.edHistory === 'yes' || p.edHistory === 'unsure' ? { eating_disorder_history: true } : {}),
     ...(p.glucoseMeds ? { glucose_lowering_medication: true } : {}),
     ...(pauseOn(p.pauses, day) ? { paused: true } : {}),

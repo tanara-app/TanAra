@@ -34,12 +34,13 @@ export const HEALTH = [
   {
     name: 'get_labs',
     title: 'Blood test results',
-    description: 'The member\'s «آزمایش خون». Medical data: read it only when the member asks about their tests. Without arguments: their lab sheets (id, day, lab), the newest value of every test with its status (low, high, in range), the range it is judged by and the value before, and the conditions of the app\'s list the numbers point to that their profile does not have (a hint to raise with their doctor, never a diagnosis). With `test` (a key like hba1c, ldl, tsh, or a test name): its values over time. With `sheet_id`: every row of that sheet, and a 10-minute link to download its original PDF if one was kept.',
+    description: 'The member\'s «آزمایش خون». Medical data: read it only when the member asks about their tests. Without arguments: their lab sheets (id, day, lab), the newest value of every test with its status (low, high, in range), the range it is judged by and the value before, and the conditions of the app\'s list the numbers point to that their profile does not have (a hint to raise with their doctor, never a diagnosis). With `test` (a key like hba1c, ldl, tsh, or a test name): its values over time. With `sheet_id`: every row of that sheet, and with `pdf_link` a 10-minute link to download its original PDF if one was kept (only when the member wants the file: anyone with the link can open it for those 10 minutes).',
     inputSchema: {
       type: 'object',
       properties: {
         test: { type: 'string', maxLength: 60, description: `A test key (${KEYS.join(', ')}) or the test's name.` },
         sheet_id: { type: 'string', maxLength: 80 },
+        pdf_link: { type: 'boolean', description: 'With sheet_id: also a 10-minute link to the original PDF.' },
       },
       additionalProperties: false,
     },
@@ -52,10 +53,10 @@ export const HEALTH = [
         const s = sheets.find(x => idOf(x.key) === a.sheet_id);
         if (!s) fail(`No lab sheet with id ${a.sheet_id}; call get_labs without arguments for the list.`);
         let pdf = null;
-        if (s.file && !String(s.file).startsWith('data:') && ctx.db.fileUrl) pdf = await ctx.db.fileUrl('labs', s.file, 600, `آزمایش-${s.day}.pdf`).catch(() => null);
+        if (a.pdf_link && s.file && !String(s.file).startsWith('data:') && ctx.db.fileUrl) pdf = await ctx.db.fileUrl('labs', s.file, 600, `آزمایش-${s.day}.pdf`).catch(() => null);
         return {
           id: idOf(s.key), day: s.day, day_fa: faFull(s.day), lab: s.lab || null, ...(s.prevDay ? { previous_day: s.prevDay } : {}),
-          rows: (s.rows || []).map(x => rowOut(x, sex)), ...(pdf ? { pdf_link_10_minutes: pdf } : s.file ? { pdf: 'kept in the app' } : {}),
+          rows: (s.rows || []).map(x => rowOut(x, sex)), ...(pdf ? { pdf_link_10_minutes: pdf } : s.file ? { pdf: a.pdf_link ? 'kept in the app' : 'kept; ask with pdf_link for a 10-minute link' } : {}),
         };
       }
       const list = latest(sheets, sex);

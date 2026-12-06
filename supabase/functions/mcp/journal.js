@@ -11,6 +11,7 @@ import { uid, nowIso, fail, dayArg, READ, WRITE, SET, DELETE, DAY, ID } from './
 const KINDS = { event: 'رویداد پیش رو', image: 'عکس الهام‌بخش', before: 'عکس قبل از خودم', quote: 'جمله‌ی انگیزشی' };
 const PLOT_FA = { garden: 'باغ', farm: 'مزرعه', forest: 'جنگل', lake: 'دریاچه' };
 const FEEDBACK_KIND = { bug: 'خرابی', gripe: 'انتقاد', idea: 'پیشنهاد' };
+const FEEDBACK_A_DAY = 5;
 const STATUS_FA = { new: 'تازه', seen: 'دیده شد', planned: 'در برنامه', done: 'انجام شد', declined: 'انجام نمی‌شود' };
 
 export const JOURNAL = [
@@ -168,6 +169,10 @@ export const JOURNAL = [
     },
     annotations: WRITE,
     async run(r, a, ctx) {
+      // an assistant in a loop must not flood the owner: at most FEEDBACK_A_DAY reports in 24 hours from here
+      const since = new Date((ctx.now || new Date()).getTime() - 864e5).toISOString();
+      const recent = await ctx.db.select('feedback', { cols: 'id,created_at', gte: { created_at: since } });
+      if (recent.length >= FEEDBACK_A_DAY) fail(`${recent.length} reports were sent in the last 24 hours; that is the most from here. More can be sent from the app.`);
       const id = uid();
       await ctx.db.insert('feedback', [{ id, kind: a.kind, body: a.body.trim(), context: { via: 'mcp', ...(ctx.client ? { client: String(ctx.client).slice(0, 64) } : {}) } }]);
       return { sent: { id, kind: FEEDBACK_KIND[a.kind] } };

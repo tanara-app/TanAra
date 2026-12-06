@@ -466,7 +466,8 @@ suite('mcp health', () => {
     tables.ai_notes[0].data.file = 'me/lab.pdf';
     const one = (await call('get_labs', { sheet_id: id }, ctx)).result;
     eq(one.rows.length, 3);
-    eq(one.pdf_link_10_minutes, 'https://files.test/labs/me/lab.pdf?for=600');
+    eq(one.pdf_link_10_minutes, undefined, 'a link that anyone can open only when asked for');
+    eq((await call('get_labs', { sheet_id: id, pdf_link: true }, ctx)).result.pdf_link_10_minutes, 'https://files.test/labs/me/lab.pdf?for=600');
     eq((await call('delete_lab_sheet', { id }, ctx)).result.deleted.tests, 3);
     eq(tables.removed_files, ['labs/me/lab.pdf']);
     eq((await call('get_labs', {}, ctx)).result.sheets, []);
@@ -497,6 +498,17 @@ suite('mcp account', () => {
     ok(r.tell_the_member === undefined || /doctor/.test(r.tell_the_member));
     ok(/women only/.test((await call('update_profile', { sex: 'male', pregnancy: 'pregnant' }, ctx)).error));
     eq(tables.profile[0].data.sex, 'female', 'a refused change writes nothing');
+  });
+
+  test('set_targets: with kidney disease protein stays a limit, even by hand', async () => {
+    const { ctx, tables } = member();
+    tables.profile[0].data.conditions = ['kidney'];
+    const day = (await call('get_day', {}, ctx)).result;
+    ok(day.member_safety.protein_is_limit, 'the limit is in every answer');
+    ok(/is a limit of \d+ g/.test((await call('set_targets', { action: 'manual', protein: 150 }, ctx)).error));
+    eq(tables.profile[0].data.targets.manualProtein, undefined, 'nothing written');
+    await call('set_targets', { action: 'manual', protein: 40 }, ctx);
+    ok((await call('get_day', {}, ctx)).result.member_safety.protein_is_limit, 'still a limit when set by hand');
   });
 
   test('set_targets: by hand never under the floor; back to worked out', async () => {
@@ -637,6 +649,16 @@ suite('mcp journal', () => {
     eq(f.weeks.map(w => w.week_starts), ['2026-11-28']);
     eq(f.weeks[0].members.map(m => m.name), ['مامان', 'من']);
     eq(f.land, [{ name: 'من', me: true, plot: 'باغ', pieces_open: 2, of: 20 }]);
+  });
+
+  test('feedback: at most five a day from an assistant, with the app it came from', async () => {
+    const recent = [1, 2, 3, 4].map(i => ({ id: `f${i}`, kind: 'idea', body: 'x', created_at: `2026-12-01T0${i}:00:00Z` }));
+    const { ctx, tables } = member({ feedback: [{ id: 'old', kind: 'idea', body: 'x', created_at: '2026-11-20T00:00:00Z' }, ...recent] });
+    ctx.client = 'client-uuid';
+    await call('send_feedback', { kind: 'idea', body: 'پنجمی' }, ctx);
+    eq(tables.feedback.at(-1).context, { via: 'mcp', client: 'client-uuid' });
+    tables.feedback.at(-1).created_at = '2026-12-01T08:00:00Z';
+    ok(/the most from here/.test((await call('send_feedback', { kind: 'idea', body: 'ششمی' }, ctx)).error));
   });
 
   test('feedback: sent as the app sends it, and read back with its answer', async () => {

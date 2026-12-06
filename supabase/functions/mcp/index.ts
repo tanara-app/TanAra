@@ -93,6 +93,6 @@ Deno.serve(async (req) => {
   try { body = JSON.parse(text); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
 
   const client = (claims(token).client_id as string) || null;
-  const out = await handleBody(body, { db: supabaseDb(sb), now: new Date(), log: logger(user.id, client) });
+  const out = await handleBody(body, { db: supabaseDb(sb), now: new Date(), log: logger(user.id, client), client });
   return out === null ? new Response(null, { status: 202, headers: CORS }) : json(out);
 });
