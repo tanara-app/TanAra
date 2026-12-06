@@ -1,0 +1,155 @@
+/*
+  «آزمایش خون» in TanAra's MCP server (MCP.md, LABS.md): the member's lab sheets, the newest value of every test with
+  the range the app judges it by, a test's values over time, the conditions the numbers point to, and adding a sheet
+  the assistant read (from a PDF or a photo the member gave it) or deleting one.
+
+  Lab results are medical data: an assistant reads them only when the member asks about them (the instructions say
+  so). Everything is judged with the app's own rules (js/domain/labs.js): guideline ranges for sugar, lipids, uric
+  acid, vitamin D and eGFR, else the lab's own, else a usual one; values kept in the unit Iranian labs use most.
+  A sheet the assistant adds goes through the same checks as one Hooshvareh read: an impossible number is not
+  saved, and numbers that do not add up (cholesterol = LDL + HDL + TG/5, the blood counts) are pointed out.
+*/
+import { TESTS, KEYS, GROUPS, TEXT_FA, normRow, checkSums, toSaved, sheetsOf, series, latest, suggestions, rangeOf } from '../../../js/domain/labs.js';
+import { CONDITIONS } from '../../../js/domain/targets.js';
+import { faFull } from '../../../js/lib/dates.js';
+import { uid, nowIso, fail, dayArg, READ, WRITE, DELETE, ID, DAY } from './common.js';
+
+const GROUP = Object.fromEntries(GROUPS);
+const idOf = key => key.replace(/^lab:/, '');
+const valueText = x => (x.v != null ? `${x.q || ''}${x.v}` : TEXT_FA[x.t] || x.t || '');
+const rangeText = (row, sex) => {
+  const g = rangeOf(row.k, sex, row.lo != null || row.hi != null ? [row.lo, row.hi] : null);
+  return g ? { low: g.r[0] ?? null, high: g.r[1] ?? null, from: { rule: 'guideline', lab: 'the lab\'s own', def: 'usual' }[g.from] } : null;
+};
+const STATUS = { low: 'low', high: 'high', ok: 'in range' };
+
+// A saved row as the tools show it.
+const rowOut = (row, sex) => ({
+  test: TESTS[row.k]?.fa || row.n, key: row.k === 'other' ? null : row.k, name_on_sheet: row.n,
+  value: valueText(row), unit: row.u || '', range: rangeText(row, sex),
+  ...(row.p != null || row.pt != null ? { previous: valueText({ v: row.p, q: row.pq, t: row.pt }) } : {}),
+});
+
+export const HEALTH = [
+  {
+    name: 'get_labs',
+    title: 'Blood test results',
+    description: 'The member\'s «آزمایش خون». Medical data: read it only when the member asks about their tests. Without arguments: their lab sheets (id, day, lab), the newest value of every test with its status (low, high, in range), the range it is judged by and the value before, and the conditions of the app\'s list the numbers point to that their profile does not have (a hint to raise with their doctor, never a diagnosis). With `test` (a key like hba1c, ldl, tsh, or a test name): its values over time. With `sheet_id`: every row of that sheet, and a 10-minute link to download its original PDF if one was kept.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        test: { type: 'string', maxLength: 60, description: `A test key (${KEYS.join(', ')}) or the test's name.` },
+        sheet_id: { type: 'string', maxLength: 80 },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ,
+    async run(r, a, ctx) {
+      const [p, notes] = await Promise.all([r.profile(), r.notesOf('lab')]);
+      const sex = p?.sex;
+      const sheets = sheetsOf(notes);
+      if (a.sheet_id) {
+        const s = sheets.find(x => idOf(x.key) === a.sheet_id);
+        if (!s) fail(`No lab sheet with id ${a.sheet_id}; call get_labs without arguments for the list.`);
+        let pdf = null;
+        if (s.file && !String(s.file).startsWith('data:') && ctx.db.fileUrl) pdf = await ctx.db.fileUrl('labs', s.file, 600, `آزمایش-${s.day}.pdf`).catch(() => null);
+        return {
+          id: idOf(s.key), day: s.day, day_fa: faFull(s.day), lab: s.lab || null, ...(s.prevDay ? { previous_day: s.prevDay } : {}),
+          rows: (s.rows || []).map(x => rowOut(x, sex)), ...(pdf ? { pdf_link_10_minutes: pdf } : s.file ? { pdf: 'kept in the app' } : {}),
+        };
+      }
+      const list = latest(sheets, sex);
+      if (a.test) {
+        const q = String(a.test).trim().toLowerCase();
+        const hit = list.find(l => l.id === q || l.k === q) || list.find(l => String(l.name).toLowerCase() === q) || list.find(l => String(l.name).toLowerCase().includes(q));
+        if (!hit) fail(`No results for «${a.test}». Tests on record: ${list.map(l => l.id === l.k ? l.k : l.name).join(', ') || 'none'}.`);
+        return {
+          test: hit.name, key: hit.k === 'other' ? null : hit.k, unit: hit.u, range: rangeText(hit.last.row, sex),
+          values: series(sheets, hit.id).map(x => ({ day: x.day, value: valueText(x), ...(x.prev ? { from_previous_column: true } : {}) })),
+        };
+      }
+      const said = p?.labNo || {};
+      return {
+        sheets: sheets.map(s => ({ id: idOf(s.key), day: s.day, day_fa: faFull(s.day), lab: s.lab || null, tests: (s.rows || []).length, ...(s.file ? { has_pdf: true } : {}) })),
+        latest: list.map(l => ({
+          test: l.name, key: l.k === 'other' ? null : l.k, group: GROUP[l.g] || l.g, value: valueText(l.last), unit: l.u, day: l.last.day,
+          status: STATUS[l.status] || null, range: rangeText(l.last.row, sex),
+          ...(l.before ? { before: valueText(l.before), before_day: l.before.day } : {}),
+        })),
+        ...(() => {
+          const s = suggestions(list, p).filter(x => said[x.cond] !== sheets[0]?.key);
+          return s.length ? { conditions_the_numbers_point_to: s.map(x => ({ key: x.cond, label: CONDITIONS[x.cond], because_of: x.keys.map(k => TESTS[k]?.fa || k) })) } : {};
+        })(),
+      };
+    },
+  },
+  {
+    name: 'save_lab_sheet',
+    title: 'Add a blood test sheet',
+    description: `Adds a lab sheet to «آزمایش خون» from results the member gave you (a PDF, a photo or typed). Give the day the blood was taken and every test as printed: \`value\` and \`unit\` as on the sheet, the lab's \`range\` and the previous result if the sheet prints one. Use a \`key\` from the app's catalog for known tests (${KEYS.map(k => `${k} ${TESTS[k].fa}`).join(', ')}); anything else goes with key "other" and its name. The app converts units, checks every number and saves what is possible: an impossible number comes back in \`not_saved\`, and numbers that do not add up come back in \`check_these\` for you to look at again with the member (fix them by deleting the sheet and adding it again). Read the sheet carefully: a wrong number here is a wrong number in their record.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        day: { ...DAY, description: 'The day the blood was taken (on the sheet), YYYY-MM-DD or Jalali.' },
+        lab: { type: 'string', maxLength: 80, description: 'The lab\'s name.' },
+        previous_day: { type: 'string', maxLength: 20, description: 'The day of the previous results the sheet prints beside these, if any.' },
+        rows: {
+          type: 'array', minItems: 1, maxItems: 100,
+          items: {
+            type: 'object',
+            properties: {
+              key: { type: 'string', enum: [...KEYS, 'other'] },
+              name: { type: 'string', minLength: 1, maxLength: 80, description: 'The test\'s name as printed.' },
+              value: { type: 'string', minLength: 1, maxLength: 40, description: 'As printed, e.g. "112", "<0.5", "Negative", "++".' },
+              unit: { type: 'string', maxLength: 30 },
+              range: { type: 'string', maxLength: 60, description: 'The lab\'s reference range as printed.' },
+              previous: { type: 'string', maxLength: 40, description: 'The previous result as printed, if the sheet has one.' },
+            },
+            required: ['key', 'name', 'value'], additionalProperties: false,
+          },
+        },
+      },
+      required: ['day', 'rows'], additionalProperties: false,
+    },
+    annotations: WRITE,
+    async run(r, a, ctx) {
+      const day = await dayArg(r, a.day);
+      const prevDay = a.previous_day ? await dayArg(r, a.previous_day) : '';
+      if (prevDay && prevDay >= day) fail('previous_day must be before day.');
+      const read = a.rows.map(x => ({ ...normRow({ key: x.key, name: x.name, value: x.value, unit: x.unit, range: x.range, prev: x.previous }), from: x }));
+      const bad = read.filter(x => x.bad || (x.v == null && x.t == null));
+      const good = read.filter(x => !bad.includes(x));
+      if (!good.length) fail('None of the results could be saved: every value is impossible for its test or unit. Check the values and units.');
+      // the same test twice: the first stays
+      const seen = new Set(), twice = [];
+      const rows = good.filter(x => { if (x.k === 'other') return true; if (seen.has(x.k)) { twice.push(x); return false; } seen.add(x.k); return true; });
+      checkSums(rows);
+      const data = toSaved({ day, prevDay, lab: String(a.lab || '').trim(), person: {} }, rows);
+      const id = uid();
+      await ctx.db.upsert('ai_notes', [{ key: `lab:${id}`, kind: 'lab', text: '', data, created_at: nowIso(ctx) }], 'user_id,key');
+      const sex = (await r.profile())?.sex;
+      return {
+        saved: { id, day, tests: data.rows.length },
+        rows: data.rows.map(x => rowOut(x, sex)),
+        ...(bad.length ? { not_saved: bad.map(x => ({ name: x.from.name, value: x.from.value, unit: x.from.unit || '', why: 'impossible for this test in this unit' })) } : {}),
+        ...(twice.length ? { left_out_twice: twice.map(x => x.from.name) } : {}),
+        ...(rows.some(x => x.why) ? { check_these: rows.filter(x => x.why).map(x => ({ name: x.from.name, value: x.from.value, why: 'does not add up with the other numbers' })) } : {}),
+      };
+    },
+  },
+  {
+    name: 'delete_lab_sheet',
+    title: 'Delete a blood test sheet',
+    description: 'Deletes one lab sheet (its id from get_labs) and the PDF kept with it. Ask the member first.',
+    inputSchema: { type: 'object', properties: { id: ID }, required: ['id'], additionalProperties: false },
+    annotations: DELETE,
+    async run(r, a, ctx) {
+      const n = (await r.notesOf('lab')).find(x => idOf(x.key) === a.id);
+      if (!n) fail(`No lab sheet with id ${a.id}.`);
+      await ctx.db.remove('ai_notes', { key: n.key });
+      const file = n.data?.file;
+      if (file && !String(file).startsWith('data:') && ctx.db.removeFile) await ctx.db.removeFile('labs', file).catch(() => {});
+      return { deleted: { id: a.id, day: n.data?.day || null, tests: (n.data?.rows || []).length } };
+    },
+  },
+];

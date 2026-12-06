@@ -7,6 +7,8 @@
     upsert(table, rows, onConflict) / insert(table, rows)                      → rows written
     update(table, eq, patch) / remove(table, eq)                               → rows changed
     rpc(name, args)                                                            → the function's answer
+    fileUrl(bucket, path, seconds, download?) / removeFile(bucket, path)       → a signed link / nothing
+  The two file calls reach the member's own private files (storage RLS: their folder only).
 */
 export function supabaseDb(sb) {
   const run = async q => {
@@ -40,5 +42,14 @@ export function supabaseDb(sb) {
     update: (table, eq, patch) => run(where(sb.from(table).update(patch), { eq }).select()),
     remove: (table, eq) => run(where(sb.from(table).delete(), { eq }).select()),
     rpc: (name, args) => run(sb.rpc(name, args)),
+    async fileUrl(bucket, path, seconds, download) {
+      const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, seconds, download ? { download } : undefined);
+      if (error) throw new Error(`storage ${error.message || error}`);
+      return data.signedUrl;
+    },
+    async removeFile(bucket, path) {
+      const { error } = await sb.storage.from(bucket).remove([path]);
+      if (error) throw new Error(`storage ${error.message || error}`);
+    },
   };
 }

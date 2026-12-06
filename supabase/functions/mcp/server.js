@@ -5,6 +5,7 @@
   are in index.ts; the tools are in tools.js. Plain JS, so tests/mcp.test.js runs it in Node.
 */
 import { toolList, callTool } from './tools.js';
+import { promptList, getPrompt } from './prompts.js';
 
 // Newest first. An unknown version from the client gets the newest; the client then decides whether it can go on.
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -12,22 +13,28 @@ export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '202
 export const SERVER_INFO = {
   name: 'tanara',
   title: 'TanAra',
-  version: '1.0.0',
+  version: '2.0.0',
   websiteUrl: 'https://tanara-app.github.io/TanAra/',
 };
 
 // Sent once at the start (initialize): what every assistant should know before using the tools.
 // Kept to the rules that matter most; Hooshvareh's full rules are in supabase/functions/hooshvareh/index.ts.
-export const INSTRUCTIONS = `TanAra (تن‌آرا) is a Persian app for losing weight and keeping it off by logging food, weight, waist and activity. These tools read and change the signed-in member's own records in it; whatever you write shows in their app.
+// The rules that must hold whatever an assistant does are kept in the tools themselves (MCP.md, «ایمنی»).
+export const INSTRUCTIONS = `TanAra (تن‌آرا) is a Persian app for losing weight and keeping it off by logging food, weight, waist and activity. These tools read and change the signed-in member's own records in it, as the app itself does; whatever you write shows in their app.
 
 - Speak Persian with the member (informal «تو») unless they write in another language. Show dates in the Jalali calendar (each day comes with day_fa).
-- Call get_overview first: it has their targets, phase, medical conditions and safety flags.
-- Logging: search_foods first and log foods from their own bank by food_id, so the app works out the calories. Estimate calories only for foods not in the bank, and say they are estimates. If the amount is unclear, ask before logging. After logging, say what was logged and what is left of the day.
+- Call get_overview first: it has their targets, phase, medical conditions, settings and safety flags.
+- Logging: search_foods first and log foods from their own bank by food_id (their recipes by recipe_id), so the app works out the calories. Estimate calories only for foods not in the bank, and say they are estimates. If the amount is unclear, ask before logging. After logging, say what was logged and what is left of the day.
+- «چقدر بخورم؟»: call suggest_portions (the app's «سهم وعده»: their usual helpings, fitted to what is left of the day and to their conditions) instead of working amounts out yourself; get_meal_budgets gives each meal's room. Log the amounts only once they agree.
+- Recipes: save_recipe takes the ingredients of the whole pot by raw weight and how many servings it makes; the app works out a serving.
 - The app's day starts at 5:00 local time: something eaten at 1 am belongs to the day before. Days in the future cannot be recorded.
 - Use the app's own numbers (targets, remaining, the 7-day average and 4-week pace in get_body) instead of working your own out.
-- Safety, always: never suggest eating below targets.floor_kcal, crash diets, long fasts, skipping meals, or slimming pills and supplements. If targets.no_deficit (pregnancy or underweight) or breastfeeding is set, no weight-loss advice beyond what targets allow. If eating_disorder_history is true, never talk of restricting, compensating or "earning" food; be gentle and suggest professional help when it fits. For a teen (targets.teen), no fasting or cutting food groups. Medical conditions, medicines and warning signs (dizziness, fainting, palpitations, hair loss, very fast loss) go to their doctor.
+- Safety, always: never suggest eating below targets.floor_kcal, crash diets, long fasts, skipping meals, or slimming pills and supplements. If targets.no_deficit (pregnancy or underweight) or breastfeeding is set, no weight-loss advice beyond what targets allow. If eating_disorder_history is true, never talk of restricting, compensating or "earning" food; be gentle and suggest professional help when it fits. For a teen (targets.teen), no fasting or cutting food groups. Medical conditions, medicines and warning signs (dizziness, fainting, palpitations, hair loss, very fast loss) go to their doctor. Results that carry member_safety repeat these flags: follow them.
 - With a kidney condition, targets.protein_is_limit means the protein figure is a limit, not a goal.
-- Corrections: update_entry or delete_entry with the id from get_day; ask before deleting anything.`;
+- Their details, targets, phase, pause, reminders and reward (update_profile, set_targets, change_phase, set_pause, update_settings, choose_reward): change them only when the member asks; say first what will change, including new targets, and wait for their yes. The app's rules are kept by the tools (no target under the floor, no goal weight in the underweight range); when a tool refuses, tell them why instead of working around it.
+- Blood tests (get_labs, save_lab_sheet) are medical data: open them only when the member asks about their tests. When adding a sheet from a photo or PDF, copy every number, unit and range exactly as printed, then go over not_saved and check_these with them. Never diagnose: conditions_the_numbers_point_to is something to raise with their doctor.
+- send_feedback reaches the app's owner: use it only when the member wants to report something, and show them the text first.
+- Corrections: update_entry or delete_entry with the id from get_day. Ask before anything that deletes (every delete_ tool).`;
 
 /*
   What goes to the function's logs: never anything long, and never a member's own words. A client's strings can be
@@ -58,7 +65,7 @@ export async function handleMessage(msg, ctx) {
       ctx.log?.({ init: true, asked: short(asked), app: short(params?.clientInfo?.name), app_version: short(params?.clientInfo?.version) });
       return ok(id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions: INSTRUCTIONS,
       });
@@ -83,10 +90,17 @@ export async function handleMessage(msg, ctx) {
       if (out.error) return ok(id, { content: [{ type: 'text', text: out.error }], isError: true });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(out.result) }], structuredContent: out.result });
     }
-    // nothing of these is offered (see capabilities), but empty answers keep older clients from stopping
+    // ready-made requests the member can pick in their assistant (prompts.js)
+    case 'prompts/list':
+      return ok(id, { prompts: promptList() });
+    case 'prompts/get': {
+      const p = getPrompt(params?.name, params?.arguments);
+      if (p.error) return err(id, -32602, p.error);
+      return ok(id, p.result);
+    }
+    // not offered (see capabilities), but empty answers keep older clients from stopping
     case 'resources/list': return ok(id, { resources: [] });
     case 'resources/templates/list': return ok(id, { resourceTemplates: [] });
-    case 'prompts/list': return ok(id, { prompts: [] });
     default:
       return err(id, -32601, `Method not found: ${method}`);
   }

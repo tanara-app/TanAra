@@ -14,184 +14,38 @@
   When a feature of the app is added, changed or removed, this file and MCP.md change with it (CLAUDE.md).
 */
 import { effectiveTargets, ageOn, CONDITIONS, ACTIVITY } from '../../../js/domain/targets.js';
-import { MEALS5, baseMeal, SNACK2_HOUR, meal5ForNow } from '../../../js/domain/meals.js';
-import { totals, sortedWeights, rollingAvg, rate4w, logMarks, fullDay, LOGDAY_KEY, ACTIVITY_GOAL, activityWeek, waistToHeight, WHTR_GOAL } from '../../../js/domain/stats.js';
+import { baseMeal } from '../../../js/domain/meals.js';
+import { totals, logMarks, fullDay, LOGDAY_KEY, ACTIVITY_GOAL, activityWeek, waistToHeight, WHTR_GOAL } from '../../../js/domain/stats.js';
 import { dayQuality } from '../../../js/domain/quality.js';
 import { photoItems } from '../../../js/domain/photo.js';
 import { perUnit } from '../../../js/domain/recipe.js';
-import { dayFromMidnight } from '../../../js/domain/plan.js';
-import { isRamadan } from '../../../js/domain/occasions.js';
 import { pauseOn } from '../../../js/domain/pause.js';
+import { quietOn } from '../../../js/domain/why.js';
+import { activeKey, rewardOf } from '../../../js/domain/rewards.js';
 import { tipOfDay } from '../../../js/domain/tips.js';
+import { TAGS, TAG_KEYS, TAGS_KEY, tagSig } from '../../../js/domain/health.js';
 import { TIPS } from '../../../js/data/tips.js';
 import { CATEGORIES, GRAM } from '../../../js/data/seedFoods.js';
-import { DAY_START_HOUR, addDays, diffDays, weekStart, faFull, fromJalali } from '../../../js/lib/dates.js';
+import { addDays, diffDays, weekStart } from '../../../js/lib/dates.js';
 import { norm } from '../../../js/lib/fa.js';
+import {
+  DEFAULT_TZ, MEAL_KEYS, r1, num, uid, nowIso, ToolError, fail, clock, meal5, mealAt, reader, dayArg,
+  entryOut, foodOut, targetsOut, safetyOf, dayView, trend, foodHealth, healthOut, recipeOut, READ, WRITE, SET, DELETE, DAY, MEAL, ID,
+} from './common.js';
+import { KITCHEN } from './kitchen.js';
+import { ACCOUNT } from './account.js';
+import { HEALTH } from './labs.js';
+import { JOURNAL } from './journal.js';
 
-export const DEFAULT_TZ = 'Asia/Tehran';
-const MEAL_KEYS = Object.keys(MEALS5); // breakfast, snack1, lunch, snack2, dinner
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const r1 = x => Math.round(x * 10) / 10;
-const num = v => Number(v) || 0;
-const uid = () => crypto.randomUUID();
-
-// A mistake the assistant can fix (a wrong id, a day in the future): shown to it as a tool error.
-export class ToolError extends Error {}
-const fail = msg => { throw new ToolError(msg); };
-
-/* ---------------- time ---------------- */
-
-// The wall clock in a time zone: { cal: 'YYYY-MM-DD', hour, minute }.
-export function clock(tz, now = new Date()) {
-  const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-  let f;
-  try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz || DEFAULT_TZ, ...opts }); } catch { f = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ, ...opts }); }
-  const p = Object.fromEntries(f.formatToParts(now).map(x => [x.type, x.value]));
-  return { cal: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, minute: Number(p.minute) };
-}
-const hourIn = (at, tz) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? null : clock(tz, d).hour; };
-const timeIn = (at, tz) => { const d = new Date(at); if (Number.isNaN(d.getTime())) return null; const c = clock(tz, d); return `${c.cal} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`; };
-
-// Which of the five meals an entry is in: a plain 'snack' (logged with the four meals) by the hour it was logged.
-function meal5(e, tz) {
-  if (e.meal !== 'snack') return e.meal;
-  const h = hourIn(e.created_at, tz);
-  return h !== null && (h >= SNACK2_HOUR || h < DAY_START_HOUR) ? 'snack2' : 'snack1';
-}
-// The meal for an hour, as the app picks it (mealForNow in dates.js, then the five meals).
-const mealAt = h => meal5ForNow(h >= 5 && h < 11 ? 'breakfast' : h >= 11 && h < 16 ? 'lunch' : h >= 19 || h < 2 ? 'dinner' : 'snack', h);
-
-/* ---------------- what one call reads once ---------------- */
-
-// Everything a call reads is read at most once (per request), through these.
-function reader(ctx) {
-  const cache = new Map();
-  const once = (k, fn) => { if (!cache.has(k)) cache.set(k, fn()); return cache.get(k); };
-  const { db } = ctx;
-  const r = {
-    profile: () => once('profile', async () => (await db.select('profile', { cols: 'data' }))[0]?.data || null),
-    foods: () => once('foods', () => db.select('foods', { order: ['created_at', true] })),
-    notesOf: kind => once(`notes:${kind}`, () => db.select('ai_notes', { eq: { kind } })),
-    entries: (from, to) => once(`entries:${from}:${to}`, () => db.select('entries', { gte: { day: from }, lte: { day: to }, order: ['created_at', true], limit: 5000 })),
-    weights: () => once('weights', () => db.select('weights', { order: ['day', true] })),
-    waists: () => once('waists', () => db.select('waists', { order: ['day', true] })),
-    activity: (from, to) => once(`activity:${from}:${to}`, () => db.select('activity', { gte: { day: from }, lte: { day: to }, order: ['day', true] })),
-    // the member's time zone (set by the app with the reminders), and the app's day now
-    async tz() { return ctx.tz || (ctx.tz = (await r.profile())?.reminders?.tz || DEFAULT_TZ); },
-    today: () => once('today', async () => {
-      const c = clock(await r.tz(), ctx.now || new Date());
-      // before 5 am it is still the day before, unless it is a fasting day (Ramadan: سحری stays with its own day)
-      let day = c.cal;
-      if (c.hour < DAY_START_HOUR && !(isRamadan(c.cal) && dayFromMidnight(await r.notesOf('pick'), c.cal))) day = addDays(c.cal, -1);
-      return { day, hour: c.hour, time: `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}` };
-    }),
-  };
-  return r;
-}
-
-/*
-  A day as an argument: 'YYYY-MM-DD' (Gregorian, as stored), a Jalali date (year below 1700, e.g. 1405-09-10),
-  'today' or 'yesterday' (the app's day: it starts at 5 am), or nothing for today. Never after today.
-*/
-async function dayArg(r, v) {
-  const t = (await r.today()).day;
-  if (v === undefined || v === null || v === '' || v === 'today') return t;
-  if (v === 'yesterday') return addDays(t, -1);
-  const s = String(v).trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\//g, '-');
-  const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (!m) fail(`"${v}" is not a day: use YYYY-MM-DD (Gregorian), a Jalali YYYY-MM-DD, "today" or "yesterday".`);
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  let day = y < 1700 ? fromJalali(y, mo, d) : `${m[1]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  if (!day || !ISO.test(day) || Number.isNaN(Date.parse(day))) fail(`"${v}" is not a real date.`);
-  if (day > t) fail(`${day} is after the member's today (${t}); nothing can be recorded for a day that has not come.`);
-  if (diffDays(t, day) > 3650) fail(`${day} is more than ten years ago.`);
-  return day;
-}
-
-/* ---------------- shapes the tools answer with ---------------- */
-
-const entryOut = (e, tz) => ({
-  id: e.id, meal: meal5(e, tz), name: e.name, qty: Number(e.qty), unit: e.unit || '',
-  kcal: Math.round(num(e.kcal)), protein: r1(num(e.protein)), is_veg: !!e.is_veg, food_id: e.food_id || null,
-  logged_at: timeIn(e.created_at, tz),
-});
-
-const foodOut = f => {
-  const g = f.unit === GRAM ? 1 : Number(f.grams);
-  return {
-    id: f.id, name: f.name, category: f.category, unit: f.unit, grams_per_unit: g > 0 ? g : null,
-    kcal_per_unit: r1(num(f.kcal)), protein_per_unit: r1(num(f.protein)),
-    ...(g > 0 ? { kcal_per_100g: Math.round(num(f.kcal) / g * 100), protein_per_100g: r1(num(f.protein) / g * 100) } : {}),
-    ...(f.unit2 && Number(f.grams2) > 0 ? { unit2: f.unit2, grams_per_unit2: Number(f.grams2) } : {}),
-    is_veg: !!f.is_veg, ...(f.barcode ? { barcode: f.barcode } : {}),
-  };
-};
-
-const targetsOut = t => ({
-  kcal: t.kcal, protein: t.protein, protein_is_limit: !!t.proteinMax, floor_kcal: t.floor, phase: t.phase,
-  ...(t.manual ? { set_by_hand: true } : {}), ...(t.teen ? { teen: true } : {}), ...(t.hold ? { no_deficit: true } : {}), ...(t.nursing ? { breastfeeding: true } : {}),
-});
-
-// One day as the «امروز» screen shows it.
-async function dayView(r, day) {
-  const tz = await r.tz();
-  const [p, list, foods, marks, acts, weights, waists] = await Promise.all([
-    r.profile(), r.entries(day, day), r.foods(), r.notesOf('logday'), r.activity(day, day), r.weights(), r.waists(),
-  ]);
-  const t = effectiveTargets(p, day);
-  const tot = totals(list);
-  const q = dayQuality(list, foods, day, t.kcal);
-  const meals = {};
-  for (const k of MEAL_KEYS) {
-    const items = list.filter(e => meal5(e, tz) === k).map(e => entryOut(e, tz));
-    meals[k] = { label: MEALS5[k], kcal: items.reduce((s, e) => s + e.kcal, 0), protein: r1(items.reduce((s, e) => s + e.protein, 0)), items };
-  }
-  const logged = new Set(list.map(e => baseMeal(e.meal))).size;
-  const mark = logMarks(marks).get(day);
-  return {
-    day, day_fa: faFull(day),
-    targets: targetsOut(t),
-    eaten: { kcal: Math.round(tot.kcal), protein: r1(tot.protein) },
-    remaining: { kcal: Math.round(t.kcal - tot.kcal), protein: r1(t.protein - tot.protein) },
-    veg_fruit_servings: { eaten: q.veg, goal: q.vegGoal },
-    complete: fullDay(day, logged, logMarks(marks)), complete_set_by_member: typeof mark === 'boolean',
-    activity_minutes: num(acts.find(a => a.day === day)?.minutes),
-    weight_kg: weights.find(w => w.day === day) ? Number(weights.find(w => w.day === day).kg) : null,
-    waist_cm: waists.find(w => w.day === day) ? Number(waists.find(w => w.day === day).cm) : null,
-    meals,
-  };
-}
-
-// The weight numbers of «پیشرفت»: the latest weigh-in, the 7-day average, the 4-week pace, the change since the first.
-function trend(weights, day) {
-  const s = sortedWeights(weights).filter(w => w.day <= day);
-  if (!s.length) return null;
-  const last = s[s.length - 1], avg = rollingAvg(s, day), pace = rate4w(s, day);
-  return {
-    latest: { day: last.day, kg: Number(last.kg) },
-    avg7_kg: avg === null ? null : r1(avg),
-    pace_kg_per_week_4w: pace === null ? null : Math.round(pace * 100) / 100,
-    first: { day: s[0].day, kg: Number(s[0].kg) },
-    change_since_first_kg: r1((avg ?? Number(last.kg)) - Number(s[0].kg)),
-    weigh_ins: s.length,
-  };
-}
+export { DEFAULT_TZ, ToolError, clock };
 
 /* ---------------- the tools ---------------- */
 
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
-const SET = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
-
-const DAY = { type: 'string', description: 'The day: YYYY-MM-DD (Gregorian), a Jalali date like 1405-09-10, "today" or "yesterday". Omit for today. The app\'s day starts at 5:00 local time.' };
-const MEAL = { type: 'string', enum: MEAL_KEYS, description: 'breakfast صبحانه, snack1 میان‌وعده‌ی صبح, lunch ناهار, snack2 میان‌وعده‌ی عصر, dinner شام. Omit to use the meal of the current hour.' };
-
-export const TOOLS = [
+const CORE = [
   {
     name: 'get_overview',
     title: 'Overview of the member',
-    description: 'Start here. The member\'s profile (sex, age, height, activity, medical conditions, goal weight), their phase and today\'s calorie and protein targets with the safe calorie floor, what they have eaten today and what is left, the weight trend, any pause, and today\'s tip from the app. Read this before giving advice.',
+    description: 'Start here. The member\'s profile (sex, age, height, activity, medical conditions, goal weight), their phase and today\'s calorie and protein targets with the safe calorie floor, what they have eaten today and what is left, the weight trend, activity this week, any pause, the reward they are working on, their settings and today\'s tip from the app. Read this before giving advice.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ,
     async run(r) {
@@ -201,8 +55,10 @@ export const TOOLS = [
       const [view, weights, acts] = await Promise.all([dayView(r, day), r.weights(), r.activity(weekStart(day), day)]);
       const t = effectiveTargets(p, day);
       const pause = pauseOn(p.pauses, day);
-      const tip = tipOfDay(TIPS, p, day);
+      const tip = p.tipOff ? null : tipOfDay(TIPS, p, day);
       const ws = weekStart(day);
+      const reward = rewardOf(activeKey(p.rewardPlan));
+      const rem = p.reminders;
       return {
         now: { day, day_fa: view.day_fa, local_time: now.time, time_zone: await r.tz(), meal_now: mealAt(now.hour) },
         profile: {
@@ -216,12 +72,24 @@ export const TOOLS = [
           goal_weight_kg: Number(p.goalKg) > 0 ? Number(p.goalKg) : null,
           started: p.startDate || null,
         },
-        phase: { key: t.phase, label: { loss: 'کاهش وزن', maintain: 'نگهداری وزن', break: 'استراحت از رژیم' }[t.phase] },
-        targets: targetsOut(t),
+        phase: {
+          key: t.phase, label: { loss: 'کاهش وزن', maintain: 'نگهداری وزن', break: 'استراحت از رژیم' }[t.phase],
+          ...(t.phase === 'break' ? { break_until: p.breakUntil } : {}),
+          ...(p.phase === 'maintain' && p.maintainFrom?.day ? { maintaining_since: p.maintainFrom.day, maintaining_from_kg: p.maintainFrom.kg ?? null } : {}),
+          ...(p.correctUntil && day <= p.correctUntil ? { correction_until: p.correctUntil } : {}),
+          ...(p.lightLog ? { light_logging: true } : {}),
+        },
+        targets: { ...targetsOut(t), last_worked_out: p.targets?.computedAt || null, from_weight_kg: Number(p.targets?.baseWeight) || null, maintenance_kcal: Number(p.targets?.tdee) || null, ...(p.targets?.source === 'measured' ? { from_measured_energy_use: true } : {}) },
         today: { eaten: view.eaten, remaining: view.remaining, veg_fruit_servings: view.veg_fruit_servings, meals_logged: MEAL_KEYS.filter(k => view.meals[k].items.length) },
         weight: trend(weights, day),
         activity_this_week: { minutes: activityWeek(acts, ws), goal: ACTIVITY_GOAL[t.phase] || 150, week_starts: ws },
         ...(pause ? { paused: { from: pause.from, to: pause.to, note: 'The member paused the app («مکث»): no pressure to log or weigh.' } } : {}),
+        ...(quietOn(p, day) ? { quiet_until: p.quietUntil } : {}),
+        ...(reward ? { reward_working_on: { key: reward.key, name: reward.name } } : {}),
+        settings: {
+          reminders: rem ? { log: rem.log || null, weigh: rem.weigh || null } : 'off (they are turned on in the app, which needs the phone\'s permission)',
+          tip_of_the_day: !p.tipOff,
+        },
         ...(tip ? { tip_of_the_day: { title: tip.title, body: tip.body } } : {}),
       };
     },
@@ -232,6 +100,7 @@ export const TOOLS = [
     description: 'One day as the app\'s «امروز» screen shows it: every entry (with its id, for update_entry and delete_entry) in the five meals, the totals against that day\'s targets, what is left, vegetable and fruit servings, whether the day counts as fully logged, activity minutes and the weight of that day.',
     inputSchema: { type: 'object', properties: { day: DAY }, additionalProperties: false },
     annotations: READ,
+    safety: true,
     async run(r, a) { return dayView(r, await dayArg(r, a.day)); },
   },
   {
@@ -240,6 +109,7 @@ export const TOOLS = [
     description: 'For each day from `from` to `to` (at most 120 days): calories, protein, vegetable and fruit servings, meals logged, whether the day is fully logged, the calorie target, activity minutes and weight. Plus averages over the fully logged days. For questions about weeks and months.',
     inputSchema: { type: 'object', properties: { from: DAY, to: DAY }, required: ['from'], additionalProperties: false },
     annotations: READ,
+    safety: true,
     async run(r, a) {
       const from = await dayArg(r, a.from), to = await dayArg(r, a.to);
       if (from > to) fail('`from` is after `to`.');
@@ -291,6 +161,7 @@ export const TOOLS = [
     description: 'Weigh-ins and waist measurements (newest last) with the numbers of the app\'s «پیشرفت» screen: the 7-day average, the pace over 4 weeks (kg a week, negative is losing), the change since the first weigh-in, the goal weight, the waist-to-height ratio, and activity minutes this week against the weekly goal. Quote the pace and the change from here; do not work them out from the list.',
     inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 7, maximum: 3650, description: 'How many days back to list (default 90). The trend numbers always use all the data.' } }, additionalProperties: false },
     annotations: READ,
+    safety: true,
     async run(r, a) {
       const [p, now, weights, waists] = await Promise.all([r.profile(), r.today(), r.weights(), r.waists()]);
       const day = now.day, from = addDays(day, -((a.days || 90) - 1)), ws = weekStart(day);
@@ -315,7 +186,7 @@ export const TOOLS = [
   {
     name: 'search_foods',
     title: 'Search the food bank',
-    description: 'The member\'s own food bank («بانک غذا»): each food with its id, unit, grams in one unit, calories and protein per unit (and per 100 g), and a second unit if it has one. Search it before logging: a food from the bank is logged with its id and the app works out the calories. Names are Persian; try a shorter or different word if nothing comes.',
+    description: 'The member\'s own food bank («بانک غذا»): each food with its id, unit, grams in one unit, calories and protein per unit (and per 100 g), a second unit if it has one, and what the app knows of it for health: its tags (e.g. salty, sugary), carbohydrate and sodium per unit, and `keep_out_for_conditions` when one of the member\'s conditions keeps it out (the red dot in the app). Search it before logging: a food from the bank is logged with its id and the app works out the calories. Names are Persian; try a shorter or different word if nothing comes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -337,13 +208,14 @@ export const TOOLS = [
       }
       scored.sort((x, y) => x[0] - y[0] || x[1].name.length - y[1].name.length);
       const limit = a.limit || 25;
-      return { count: scored.length, foods: scored.slice(0, limit).map(([, f]) => ({ ...foodOut(f), category_label: CATEGORIES[f.category] || f.category })), categories: CATEGORIES };
+      const h = await foodHealth(r);
+      return { count: scored.length, foods: scored.slice(0, limit).map(([, f]) => ({ ...foodOut(f), category_label: CATEGORIES[f.category] || f.category, ...healthOut(f, h) })), categories: CATEGORIES };
     },
   },
   {
     name: 'get_recipes',
     title: 'The member\'s recipes',
-    description: 'The recipes saved in «رسپی‌ها»: name, the unit a serving is logged in, calories and protein per unit (worked out from their own pot), the ingredients by weight and the steps.',
+    description: 'The recipes saved in «رسپی‌ها»: id (for save_recipe, delete_recipe and log_food\'s recipe_id), name, the unit a serving is logged in, how many units the pot makes, calories and protein per unit (worked out from their own pot), the cooked weight, the ingredients by weight with their calories, the steps, and the bank food it is linked to.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', maxLength: 60, description: 'Part of the name.' } }, additionalProperties: false },
     annotations: READ,
     async run(r, a) {
@@ -352,12 +224,7 @@ export const TOOLS = [
       for (const n of await r.notesOf('recipe')) {
         const x = n.data || {};
         if (!x.name || (q && !norm(x.name).includes(q))) continue;
-        const per = perUnit(x);
-        out.push({
-          name: x.name, unit: x.unit, servings: x.servings, kcal_per_unit: per?.kcal ?? null, protein_per_unit: per?.protein ?? null,
-          food_id: x.food_id || null, ingredients: (x.items || []).map(i => ({ name: i.name, grams: i.grams })), steps: x.steps || [],
-          ...(x.minutes ? { minutes: x.minutes } : {}),
-        });
+        out.push(recipeOut(x));
       }
       return { count: out.length, recipes: out };
     },
@@ -397,7 +264,7 @@ export const TOOLS = [
   {
     name: 'log_food',
     title: 'Log food',
-    description: 'Logs what the member ate, in one meal of one day (up to 15 foods at once). For a food from the bank give its `food_id` and the amount in its unit, its second unit or grams («گرم»): the app works out calories and protein from the bank, so leave them out. For a food not in the bank give the name, amount, unit and your best estimate of calories and protein for that whole amount. Ask the member first if the amount is unclear. Answers with the new entries and the day\'s totals.',
+    description: 'Logs what the member ate, in one meal of one day (up to 15 foods at once). For a food from the bank give its `food_id` and the amount in its unit, its second unit or grams («گرم»): the app works out calories and protein from the bank, so leave them out. For one of their recipes give its `recipe_id` and the amount in the recipe\'s unit or grams. For a food not in the bank give the name, amount, unit and your best estimate of calories and protein for that whole amount. Ask the member first if the amount is unclear. Answers with the new entries and the day\'s totals.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -408,6 +275,7 @@ export const TOOLS = [
             type: 'object',
             properties: {
               food_id: { type: 'string', description: 'The id from search_foods, when the food is in the bank.' },
+              recipe_id: { type: 'string', description: 'The id of one of their recipes (get_recipes): logged with the numbers of their own pot, per its unit or in grams.' },
               name: { type: 'string', maxLength: 80, description: 'The food\'s plain name in Persian, as the member would call it (e.g. «پفیلا», «قرمه‌سبزی»), with no amount, oil or note in it: the amount goes in qty and unit. Needed when it is not from the bank.' },
               qty: { type: 'number', exclusiveMinimum: 0, maximum: 5000, description: 'How much, in `unit`.' },
               unit: { type: 'string', maxLength: 30, description: 'For a bank food: its unit (default), its unit2, or «گرم». Otherwise any unit, e.g. «پرس», «عدد», «لیوان».' },
@@ -422,15 +290,25 @@ export const TOOLS = [
       required: ['items'], additionalProperties: false,
     },
     annotations: WRITE,
+    safety: true,
     async run(r, a, ctx) {
       const day = await dayArg(r, a.day);
       const now = await r.today();
       const meal = a.meal || mealAt(now.hour);
-      const foods = await r.foods();
+      const foods = [...await r.foods()];
       const byId = new Map(foods.map(f => [f.id, f]));
+      const recipes = a.items.some(i => i.recipe_id) ? await r.notesOf('recipe') : [];
       const raw = a.items.map((i, k) => {
-        const f = i.food_id ? byId.get(i.food_id) : null;
+        if (i.recipe_id && i.food_id) fail(`items[${k}]: give food_id or recipe_id, not both.`);
+        let f = i.food_id ? byId.get(i.food_id) : null;
         if (i.food_id && !f) fail(`items[${k}]: no food with id ${i.food_id} in the member's bank; use search_foods.`);
+        if (i.recipe_id) {
+          const x = recipes.find(n => n.data?.id === i.recipe_id)?.data;
+          if (!x) fail(`items[${k}]: no recipe with id ${i.recipe_id}; use get_recipes.`);
+          // a recipe in the bank is its bank food; one that is not, a food made of its own pot for this entry
+          f = (x.food_id && byId.get(x.food_id)) || { id: '', name: x.name, ...perUnit(x), is_veg: !!x.is_veg };
+          if (!f.id) { f.id = `recipe:${x.id}`; byId.set(f.id, f); foods.push(f); }
+        }
         const unit = String(i.unit || f?.unit || 'پرس').trim();
         if (f && unit !== f.unit && unit !== GRAM && unit !== f.unit2 && !(i.kcal >= 0)) fail(`items[${k}]: «${f.name}» is measured in «${f.unit}»${f.unit2 ? ` or «${f.unit2}»` : ''} or «${GRAM}», not «${unit}».`);
         if (f && unit === GRAM && f.unit !== GRAM && !(Number(f.grams) > 0) && !(i.kcal >= 0)) fail(`items[${k}]: the weight of one «${f.unit}» of «${f.name}» is not known, so it cannot be logged in grams; log it in «${f.unit}».`);
@@ -441,8 +319,9 @@ export const TOOLS = [
       });
       const ready = photoItems({ items: raw }, foods);
       if (ready.length !== raw.length) fail('Some of the foods could not be worked out; check their amounts and units.');
-      const at = (ctx.now || new Date()).toISOString();
-      const rows = ready.map(i => ({ id: uid(), day, meal, food_id: i.food_id, name: i.name, unit: i.unit, qty: i.qty, kcal: i.kcal, protein: i.protein, is_veg: i.is_veg, created_at: at }));
+      const at = nowIso(ctx);
+      // an entry of a recipe that is not in the bank has no bank food: its name ties it to the recipe (rewards.js recipeDays)
+      const rows = ready.map(i => ({ id: uid(), day, meal, food_id: String(i.food_id || '').startsWith('recipe:') ? null : i.food_id || null, name: i.name, unit: i.unit, qty: i.qty, kcal: i.kcal, protein: i.protein, is_veg: i.is_veg, created_at: at }));
       await ctx.db.upsert('entries', rows, 'id');
       const view = await dayView(reader(ctx), day);
       const tz = await r.tz();
@@ -464,6 +343,7 @@ export const TOOLS = [
       required: ['id'], additionalProperties: false,
     },
     annotations: SET,
+    safety: true,
     async run(r, a, ctx) {
       const [e] = await ctx.db.select('entries', { eq: { id: a.id } });
       if (!e) fail(`No entry with id ${a.id}.`);
@@ -499,6 +379,7 @@ export const TOOLS = [
     description: 'Deletes one logged entry (its id from get_day or get_entries): a duplicate, or something that was not eaten.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
     annotations: DELETE,
+    safety: true,
     async run(r, a, ctx) {
       const [e] = await ctx.db.select('entries', { eq: { id: a.id } });
       if (!e) fail(`No entry with id ${a.id}.`);
@@ -512,6 +393,7 @@ export const TOOLS = [
     description: 'Records the member\'s weight in kg for a day (one a day: a second one for the same day replaces it). Answers with the new 7-day average and pace.',
     inputSchema: { type: 'object', properties: { kg: { type: 'number', minimum: 25, maximum: 350 }, day: DAY }, required: ['kg'], additionalProperties: false },
     annotations: SET,
+    safety: true,
     async run(r, a, ctx) {
       const day = await dayArg(r, a.day);
       const [old] = await ctx.db.select('weights', { eq: { day } });
@@ -589,7 +471,7 @@ export const TOOLS = [
   {
     name: 'save_food',
     title: 'Add or correct a food in the bank',
-    description: 'Adds a food to the member\'s food bank, or corrects one (with its `id`). Numbers are for one `unit`; `grams` is the weight of one unit (leave it out when unknown; for a food measured in grams use unit «گرم» with grams 1 and numbers per gram). A second unit (e.g. «نان کامل» for bread counted in «کف‌دست») needs its weight in `grams2`. Past entries keep their own numbers.',
+    description: 'Adds a food to the member\'s food bank, or corrects one (with its `id`). Numbers are for one `unit`; `grams` is the weight of one unit (leave it out when unknown; for a food measured in grams use unit «گرم» with grams 1 and numbers per gram). A second unit (e.g. «نان کامل» for bread counted in «کف‌دست») needs its weight in `grams2`. Give `health_tags`, and `carbs_g` and `sodium_mg` when you know them, for every food you add or correct: the app uses them for the member\'s conditions. Past entries keep their own numbers.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -599,6 +481,9 @@ export const TOOLS = [
         kcal: { type: 'number', minimum: 0, maximum: 10000 }, protein: { type: 'number', minimum: 0, maximum: 1000 },
         category: { type: 'string', enum: Object.keys(CATEGORIES) }, is_veg: { type: 'boolean' },
         unit2: { type: 'string', maxLength: 30 }, grams2: { type: 'number', exclusiveMinimum: 0, maximum: 20000 },
+        health_tags: { type: 'array', maxItems: TAG_KEYS.length, items: { type: 'string', enum: TAG_KEYS }, description: `What applies to this food, from: ${TAG_KEYS.map(k => `${k} (${TAGS[k]})`).join(', ')}. An empty list: none of them. The app keeps a food out of «سهم وعده» and marks it with a red dot by these, for the member's conditions.` },
+        carbs_g: { type: 'number', minimum: 0, maximum: 1000, description: 'Carbohydrate in grams in one unit (for diabetes and prediabetes). With sodium_mg: the two go together.' },
+        sodium_mg: { type: 'number', minimum: 0, maximum: 50000, description: 'Sodium in mg in one unit (for blood pressure, heart and kidney). With carbs_g: the two go together.' },
       },
       additionalProperties: false,
     },
@@ -624,7 +509,27 @@ export const TOOLS = [
         unit2, grams2: unit2 ? Number(f.grams2) : null, created_at: old?.created_at || at, updated_at: at,
       };
       await ctx.db.upsert('foods', [row], 'id');
-      return { [old ? 'corrected' : 'added']: foodOut(row), ...(old ? { before: foodOut(old) } : {}) };
+      // its tags and nutrients, as Hooshvareh's food_tags would have them (health.js): tied to what the food is now
+      const health = a.health_tags !== undefined || a.carbs_g !== undefined || a.sodium_mg !== undefined;
+      if (health) {
+        const [saved, recipes] = await Promise.all([r.tags(), r.notesOf('recipe')]);
+        const prev = saved[row.id] || {};
+        const recipe = recipes.find(n => n.data?.food_id === row.id)?.data || null;
+        const keep = k => (prev.s === tagSig(old || row, recipe) ? prev[k] : undefined);
+        const entry = {
+          s: tagSig(row, recipe),
+          t: a.health_tags !== undefined ? [...new Set(a.health_tags)] : keep('t') || [],
+          c: a.carbs_g !== undefined ? r1(a.carbs_g) : keep('c') ?? null,
+          na: a.sodium_mg !== undefined ? Math.round(a.sodium_mg) : keep('na') ?? null,
+        };
+        // the app reads the two as a pair (nutrients.js nutrOf): half of it would be lost
+        if ((entry.c == null) !== (entry.na == null)) fail('Give carbs_g and sodium_mg together: the app uses them as a pair.');
+        await ctx.db.upsert('ai_notes', [{ key: TAGS_KEY, kind: 'tags', text: '', data: { ...saved, [row.id]: entry }, created_at: nowIso(ctx) }], 'user_id,key');
+        r.forget(`note:${TAGS_KEY}`);
+      }
+      r.forget('foods');
+      const h = await foodHealth(r);
+      return { [old ? 'corrected' : 'added']: { ...foodOut(row), ...healthOut(row, h) }, ...(old ? { before: foodOut(old) } : {}) };
     },
   },
   {
@@ -678,6 +583,10 @@ export const TOOLS = [
   },
 ];
 
+// Every tool, in the order tools/list gives them: the day and the food first, then the kitchen, health, the
+// member's settings and their journal.
+export const TOOLS = [...CORE, ...KITCHEN, ...HEALTH, ...ACCOUNT, ...JOURNAL];
+
 /* ---------------- calling a tool ---------------- */
 
 // A small JSON Schema check for the shapes above, so a wrong argument comes back as a message the assistant can act on.
@@ -723,11 +632,12 @@ function check(schema, v, path = 'arguments') {
 }
 
 // What tools/list answers: the tools without their code.
-export const toolList = () => TOOLS.map(({ run, ...t }) => t);
+export const toolList = () => TOOLS.map(({ run, safety, ...t }) => t);
 
 /*
   Runs one tool for the member of `ctx` ({ db, tz?, now? }). A mistake the assistant made (a bad argument, a
   wrong id) comes back as { error } for it to fix; anything else throws (the server answers that as an error).
+  A tool marked `safety` gets `member_safety` in its answer: the floor and the safety rules that apply.
 */
 export async function callTool(name, args, ctx) {
   const tool = TOOLS.find(t => t.name === name);
@@ -736,7 +646,14 @@ export async function callTool(name, args, ctx) {
   const bad = check(tool.inputSchema, a);
   if (bad) return { error: bad, kind: 'arguments' };
   try {
-    return { result: await tool.run(reader(ctx), a, ctx) };
+    const r = reader(ctx);
+    const result = await tool.run(r, a, ctx);
+    // the member's safety rules ride along with every answer about food, weight or targets (safetyOf in common.js)
+    if (tool.safety && result && typeof result === 'object' && !Array.isArray(result)) {
+      const s = safetyOf(await r.profile(), (await r.today()).day);
+      if (s) result.member_safety = s;
+    }
+    return { result };
   } catch (e) {
     if (e instanceof ToolError) return { error: e.message, kind: 'refused' };
     throw e;

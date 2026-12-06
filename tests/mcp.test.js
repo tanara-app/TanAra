@@ -29,6 +29,8 @@ function fakeDb(tables, rpcs = {}) {
     async update(t, e, patch) { const hit = rows(t).filter(r => match(r, { eq: e })); hit.forEach(r => Object.assign(r, patch)); return clone(hit); },
     async remove(t, e) { const hit = rows(t).filter(r => match(r, { eq: e })); tables[t] = rows(t).filter(r => !hit.includes(r)); return clone(hit); },
     async rpc(name, args) { return rpcs[name](args); },
+    async fileUrl(bucket, path, seconds) { return `https://files.test/${bucket}/${path}?for=${seconds}`; },
+    async removeFile(bucket, path) { (tables.removed_files ||= []).push(`${bucket}/${path}`); },
   };
 }
 
@@ -46,7 +48,7 @@ const FOODS = [
 // 2026-12-01 12:00 in Tehran (08:30 UTC), a Tuesday
 const NOON = new Date('2026-12-01T08:30:00Z');
 
-function member(extra = {}) {
+function member(extra = {}, rpcs = {}) {
   const tables = {
     profile: [{ user_id: 'me', data: clone(PROFILE) }],
     foods: clone(FOODS),
@@ -64,7 +66,7 @@ function member(extra = {}) {
     magazine: [{ week: '2026-11-28', status: 'ready', data: { title: 'خواب و وزن', summary: 'کوتاه', body: 'متن', key_points: ['a'], try_this: 'b', evidence: 'c', sources: [] } }],
     ...extra,
   };
-  const db = fakeDb(tables, { family_shop_list: () => tables.family_shop.map(i => ({ ...i, who: i.user_id === 'me' ? 'من' : 'مامان', me: i.user_id === 'me' })) });
+  const db = fakeDb(tables, { family_shop_list: () => tables.family_shop.map(i => ({ ...i, who: i.user_id === 'me' ? 'من' : 'مامان', me: i.user_id === 'me' })), ...rpcs });
   return { tables, ctx: { db, now: NOON } };
 }
 const call = async (name, args, ctx) => callTool(name, args, ctx);
@@ -327,5 +329,367 @@ suite('mcp writing', () => {
     eq(tables.family_shop.find(i => i.name === 'برنج').food_id, 'rice');
     eq((await call('mark_shopping_bought', { ids: ['s1', 'zz'] }, ctx)).result.not_found, ['zz']);
     eq(tables.family_shop.find(i => i.id === 's1').done, true);
+  });
+});
+
+suite('mcp kitchen', () => {
+  test('get_meal_budgets: every meal\'s part of the day and its room now', async () => {
+    const { ctx } = member();
+    const b = (await call('get_meal_budgets', { day: '2026-12-01' }, ctx)).result;
+    eq(b.meals.map(m => m.meal), ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner']);
+    eq(b.eaten_kcal, 295);
+    eq(b.remaining_kcal, 1505);
+    eq(b.meals[0].eaten_kcal, 295);
+    const pct = b.meals.reduce((s, m) => s + m.part_of_day_pct, 0);
+    ok(pct >= 98 && pct <= 102, `parts add up to the day (${pct})`);
+    ok(b.meals.find(m => m.meal === 'lunch').room_kcal > 300, 'lunch has room');
+    eq(b.shares_from, 'the app\'s usual shares');
+    ok(b.member_safety && b.member_safety.floor_kcal === 1200, 'safety flags travel with the numbers');
+  });
+
+  test('suggest_portions: the usual plate, fitted to the meal, and amounts the member fixed', async () => {
+    const { ctx } = member();
+    const r = (await call('suggest_portions', { meal: 'lunch', foods: [{ food_id: 'rice' }, { food_id: 'cheese' }] }, ctx)).result;
+    eq(r.meal, 'lunch');
+    eq(r.items.map(i => i.food_id), ['rice', 'cheese']);
+    ok(r.items.every(i => i.qty > 0 && i.kcal > 0), 'an amount for each');
+    ok(r.total.kcal <= r.room_kcal + 5, `fits the room (${r.total.kcal} of ${r.room_kcal})`);
+    eq(r.items[0].grams, Math.round(r.items[0].qty * 80));
+    const fixed = (await call('suggest_portions', { meal: 'lunch', foods: [{ food_id: 'rice', qty: 160, unit: 'گرم' }, { food_id: 'cheese' }] }, ctx)).result;
+    eq([fixed.items[0].qty, fixed.items[0].fixed_by_member], [2, true]);
+    ok(/food_id or a recipe_id/.test((await call('suggest_portions', { foods: [{ food_id: 'rice', recipe_id: 'x' }] }, ctx)).error));
+    ok(/is measured in/.test((await call('suggest_portions', { foods: [{ food_id: 'rice', qty: 1, unit: 'بشقاب' }] }, ctx)).error));
+    ok(/no food with id/.test((await call('suggest_portions', { foods: [{ food_id: 'nope' }] }, ctx)).error));
+  });
+
+  test('save_recipe: the pot\'s numbers per serving, kept in the bank, logged and deleted', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('save_recipe', {
+      name: 'عدس‌پلو', unit: 'پرس', servings: 4, steps: ['عدس را بپز', 'با برنج دم کن'],
+      ingredients: [{ name: 'برنج', grams: 400, food_id: 'rice' }, { name: 'عدس', grams: 200, kcal_per_100g: 116, protein_per_100g: 9 }],
+    }, ctx)).result;
+    eq(s.saved.name, 'عدس‌پلو');
+    eq(s.saved.pot.kcal, 500 + 232);
+    eq(s.saved.kcal_per_unit, 183);
+    ok(s.bank_food && tables.foods.some(f => f.id === s.bank_food.id && f.unit === 'پرس'), 'kept in the bank');
+    const id = s.saved.id;
+    eq((await call('get_recipes', {}, ctx)).result.recipes.map(x => x.id), [id]);
+    ok(/already saved/.test((await call('save_recipe', { name: 'عدس‌پلو', ingredients: [{ name: 'برنج', grams: 100, food_id: 'rice' }] }, ctx)).error));
+    ok(/give kcal_per_100g/.test((await call('save_recipe', { name: 'آش', ingredients: [{ name: 'رشته', grams: 100 }] }, ctx)).error));
+    const logged = (await call('log_food', { meal: 'dinner', items: [{ recipe_id: id, qty: 1 }] }, ctx)).result.logged[0];
+    eq([logged.name, logged.unit, logged.kcal, logged.food_id], ['عدس‌پلو', 'پرس', 183, s.bank_food.id]);
+    const ch = (await call('save_recipe', { id, name: 'عدس‌پلو', servings: 6, ingredients: [{ name: 'برنج', grams: 400, food_id: 'rice' }, { name: 'عدس', grams: 200, kcal_per_100g: 116, protein_per_100g: 9 }] }, ctx)).result;
+    eq([ch.changed.id, ch.changed.kcal_per_unit, ch.bank_food.id], [id, 122, s.bank_food.id]);
+    eq(tables.foods.filter(f => f.name === 'عدس‌پلو').length, 1);
+    eq((await call('delete_recipe', { id }, ctx)).result.bank_food_kept, s.bank_food.id);
+    eq((await call('get_recipes', {}, ctx)).result.recipes.length, 0);
+  });
+
+  test('save_recipe without the bank: logged by recipe_id with no food link', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('save_recipe', { name: 'املت', add_to_bank: false, ingredients: [{ name: 'تخم‌مرغ', grams: 100, kcal_per_100g: 155, protein_per_100g: 13 }] }, ctx)).result;
+    eq(s.bank_food, undefined);
+    eq(tables.foods.length, 5);
+    const e = (await call('log_food', { items: [{ recipe_id: s.saved.id, qty: 1 }] }, ctx)).result.logged[0];
+    eq([e.name, e.kcal, e.food_id], ['املت', 155, null]);
+    ok(/already a food in the bank/.test((await call('save_recipe', { name: 'پنیر', ingredients: [{ name: 'شیر', grams: 100, kcal_per_100g: 60 }] }, ctx)).error));
+  });
+
+  test('packs: save, list by meal and delete', async () => {
+    const { ctx } = member();
+    const s = (await call('save_pack', { name: 'صبحانه‌ی همیشگی', meal: 'breakfast', food_ids: ['bread', 'cheese', 'bread'] }, ctx)).result;
+    eq(s.saved.foods, ['نان سنگک', 'پنیر']);
+    eq((await call('get_packs', { meal: 'breakfast' }, ctx)).result.packs[0].foods.map(f => f.food_id), ['bread', 'cheese']);
+    eq((await call('get_packs', { meal: 'dinner' }, ctx)).result.count, 0);
+    ok(/No food with id/.test((await call('save_pack', { name: 'x', meal: 'lunch', food_ids: ['rice', 'nope'] }, ctx)).error));
+    await call('delete_pack', { id: s.saved.id }, ctx);
+    eq((await call('get_packs', {}, ctx)).result.count, 0);
+  });
+
+  test('delete_food: gone from the bank, past entries and recipes keep going', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('save_recipe', { name: 'سالاد میوه', ingredients: [{ name: 'سیب', grams: 300, food_id: 'apple' }] }, ctx)).result;
+    eq((await call('delete_food', { id: s.bank_food.id }, ctx)).result.deleted.name, 'سالاد میوه');
+    eq(tables.ai_notes.find(n => n.key === `recipe:${s.saved.id}`).data.food_id, null);
+    await call('delete_food', { id: 'bread' }, ctx);
+    ok(!tables.foods.some(f => f.id === 'bread') && tables.entries.some(e => e.food_id === 'bread'), 'entries keep their numbers');
+    ok((await call('delete_food', { id: 'bread' }, ctx)).error);
+  });
+
+  test('delete_shopping_items: one\'s own items or bought ones, never someone else\'s still needed', async () => {
+    const { ctx, tables } = member();
+    ok(/added by مامان/.test((await call('delete_shopping_items', { ids: ['s1'] }, ctx)).error));
+    const mine = (await call('add_to_shopping_list', { items: [{ name: 'نمک' }] }, ctx)).result.added[0];
+    await call('mark_shopping_bought', { ids: ['s1'] }, ctx);
+    const r = (await call('delete_shopping_items', { ids: [mine.id, 's1', 'zz'] }, ctx)).result;
+    eq(r.removed.length, 2);
+    eq(r.kept, [{ id: 'zz', why: 'not on the list' }]);
+    eq(tables.family_shop.length, 0);
+  });
+});
+
+suite('mcp health', () => {
+  const SHEET = {
+    day: '1405-09-01', previous_day: '1405-06-01', lab: 'آزمایشگاه نمونه', rows: [
+      { key: 'fbs', name: 'FBS', value: '126', unit: 'mg/dl', range: '70-100', previous: '110' },
+      { key: 'hba1c', name: 'HbA1c', value: '6.8', unit: '%', range: '4-5.6' },
+      { key: 'fbs', name: 'Glucose', value: '120', unit: 'mg/dl' },
+      { key: 'ldl', name: 'LDL', value: '9999', unit: 'mg/dl' },
+      { key: 'other', name: 'Homocysteine', value: '12', unit: 'µmol/L', range: '5-15' },
+    ],
+  };
+
+  test('save_lab_sheet: checked as the app checks, the impossible left out', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('save_lab_sheet', SHEET, ctx)).result;
+    eq(s.saved.day, '2026-11-22');
+    eq(s.saved.tests, 3);
+    eq(s.not_saved.map(x => x.name), ['LDL']);
+    eq(s.left_out_twice, ['Glucose']);
+    const n = tables.ai_notes.find(x => x.kind === 'lab');
+    eq(n.key, `lab:${s.saved.id}`);
+    eq(n.data.rows.find(x => x.k === 'fbs').v, 126);
+    ok(/must be before day/.test((await call('save_lab_sheet', { ...SHEET, previous_day: '2026-12-01' }, ctx)).error));
+    ok(/None of the results/.test((await call('save_lab_sheet', { day: '2026-11-22', rows: [{ key: 'ldl', name: 'LDL', value: '9999', unit: 'mg/dl' }] }, ctx)).error));
+  });
+
+  test('get_labs: the latest of each test, a test over time, one sheet; delete takes its PDF too', async () => {
+    const { ctx, tables } = member();
+    const id = (await call('save_lab_sheet', SHEET, ctx)).result.saved.id;
+    const all = (await call('get_labs', {}, ctx)).result;
+    eq(all.sheets.map(x => x.id), [id]);
+    const fbs = all.latest.find(x => x.key === 'fbs');
+    eq([fbs.value, fbs.status, fbs.before, fbs.before_day], ['126', 'high', '110', '2026-08-23']);
+    ok(all.conditions_the_numbers_point_to?.some(x => x.key === 'diabetes'), 'a hint to raise with the doctor');
+    eq((await call('get_labs', { test: 'hba1c' }, ctx)).result.values, [{ day: '2026-11-22', value: '6.8' }]);
+    ok(/No results/.test((await call('get_labs', { test: 'tsh' }, ctx)).error));
+    tables.ai_notes[0].data.file = 'me/lab.pdf';
+    const one = (await call('get_labs', { sheet_id: id }, ctx)).result;
+    eq(one.rows.length, 3);
+    eq(one.pdf_link_10_minutes, 'https://files.test/labs/me/lab.pdf?for=600');
+    eq((await call('delete_lab_sheet', { id }, ctx)).result.deleted.tests, 3);
+    eq(tables.removed_files, ['labs/me/lab.pdf']);
+    eq((await call('get_labs', {}, ctx)).result.sheets, []);
+  });
+});
+
+suite('mcp account', () => {
+  test('update_profile: the goal weight is held to the app\'s rules', async () => {
+    const { ctx, tables } = member();
+    ok(/underweight/.test((await call('update_profile', { goal_weight_kg: 45 }, ctx)).error));
+    ok(/below their weight now/.test((await call('update_profile', { goal_weight_kg: 85 }, ctx)).error));
+    const r = (await call('update_profile', { goal_weight_kg: 62 }, ctx)).result;
+    eq(r.changed, { goal_weight_kg: 62 });
+    eq(r.targets_worked_out_again, undefined);
+    eq(tables.profile[0].data.goalKg, 62);
+    ok(r.member_safety, 'safety flags');
+  });
+
+  test('update_profile: a new condition works the targets out again and clears hand-set ones', async () => {
+    const { ctx, tables } = member();
+    tables.profile[0].data.targets.manualKcal = 1500;
+    const r = (await call('update_profile', { add_conditions: ['diabetes'], remove_conditions: ['bp'] }, ctx)).result;
+    eq(tables.profile[0].data.conditions, ['diabetes']);
+    eq(tables.profile[0].data.kidneyAsked, true);
+    eq([r.targets_worked_out_again, r.targets_set_by_hand_cleared], [true, true]);
+    eq(tables.profile[0].data.targets.manualKcal, undefined);
+    eq(tables.profile[0].data.targets.baseWeight, 78.6);
+    ok(r.tell_the_member === undefined || /doctor/.test(r.tell_the_member));
+    ok(/women only/.test((await call('update_profile', { sex: 'male', pregnancy: 'pregnant' }, ctx)).error));
+    eq(tables.profile[0].data.sex, 'female', 'a refused change writes nothing');
+  });
+
+  test('set_targets: by hand never under the floor; back to worked out', async () => {
+    const { ctx, tables } = member();
+    const m = (await call('set_targets', { action: 'manual', kcal: 900, protein: 90 }, ctx)).result;
+    eq(m.raised_to_floor, 1200);
+    eq([m.after.kcal, m.after.protein], [1200, 90]);
+    eq((await call('get_overview', {}, ctx)).result.targets.kcal, 1200);
+    const c = (await call('set_targets', { action: 'clear_manual' }, ctx)).result;
+    eq(c.after.kcal, 1800);
+    const re = (await call('set_targets', { action: 'recalculate' }, ctx)).result;
+    eq(re.from_weight_kg, 78.6);
+    eq(tables.profile[0].data.targets.computedAt, '2026-12-01');
+    ok(re.after.kcal >= 1200, 'never under the floor');
+  });
+
+  test('change_phase: a break while losing, then maintenance and its options', async () => {
+    const { ctx, tables } = member();
+    ok(/already losing/.test((await call('change_phase', { action: 'loss' }, ctx)).error));
+    const b = (await call('change_phase', { action: 'break' }, ctx)).result;
+    eq([b.before.phase, b.after.phase], ['loss', 'break']);
+    ok(b.break_until > '2026-12-01', 'the break has an end');
+    ok(/already on/.test((await call('change_phase', { action: 'break' }, ctx)).error));
+    eq((await call('change_phase', { action: 'end_break' }, ctx)).result.after.phase, 'loss');
+    const m = (await call('change_phase', { action: 'maintain' }, ctx)).result;
+    eq(m.after.phase, 'maintain');
+    eq(tables.profile[0].data.maintainFrom.day, '2026-12-01');
+    ok(/only in maintenance/i.test((await call('change_phase', { action: 'break' }, ctx)).error) || /only while losing/.test((await call('change_phase', { action: 'break' }, ctx)).error));
+    await call('change_phase', { action: 'light_logging_on' }, ctx);
+    eq(tables.profile[0].data.lightLog, true);
+    eq((await call('change_phase', { action: 'loss' }, ctx)).result.after.phase, 'loss');
+  });
+
+  test('set_pause, update_settings and the tip', async () => {
+    const { ctx, tables } = member();
+    const p = (await call('set_pause', { days: 3 }, ctx)).result;
+    eq(p.paused, { from: '2026-12-01', to: '2026-12-03' });
+    eq((await call('set_pause', { end: true }, ctx)).result.paused, false);
+    ok(/no pause going on/.test((await call('set_pause', { end: true }, ctx)).error));
+    ok((await call('set_pause', {}, ctx)).error);
+    const s = (await call('update_settings', { log_reminder_at: '22:30', weigh_every_days: 3, tip_of_the_day: false }, ctx)).result;
+    eq([s.reminders.log.at, s.reminders.log.auto, s.reminders.weigh.every, s.tip_of_the_day], ['22:30', false, 3, false]);
+    eq(tables.profile[0].data.reminders.tz, 'Asia/Tehran', 'the time zone stays');
+    eq((await call('get_overview', {}, ctx)).result.tip_of_the_day, undefined);
+    delete tables.profile[0].data.reminders;
+    ok(/turned on in the app/.test((await call('update_settings', { log_reminder: true }, ctx)).error));
+  });
+
+  test('rewards: the list, and picking one', async () => {
+    const { ctx, tables } = member();
+    const g = (await call('get_rewards', {}, ctx)).result;
+    ok(g.rewards.length >= 4 && g.rewards.every(x => x.goal && x.progress), 'every reward with its goal');
+    eq(g.working_on, null);
+    const c = (await call('choose_reward', { key: 'shab' }, ctx)).result;
+    eq([c.working_on.key, c.since], ['shab', '2026-12-01']);
+    eq(tables.profile[0].data.rewardsSeen, ['shab']);
+    const after = (await call('get_rewards', {}, ctx)).result;
+    eq(after.working_on, 'shab');
+    ok(after.rewards.find(x => x.key === 'shab').rules, 'the rules of the one worked on');
+    tables.profile[0].data.rewards = { parniyan: '2026-11-25' };
+    ok(/already theirs/.test((await call('choose_reward', { key: 'parniyan' }, ctx)).error));
+  });
+
+  test('a profile changed by the app at the same moment is read again, not overwritten', async () => {
+    const { ctx, tables } = member();
+    tables.profile[0].updated_at = 'v1';
+    const update = ctx.db.update;
+    let first = true;
+    ctx.db.update = async (t, e, patch) => {
+      if (first) { first = false; tables.profile[0].updated_at = 'v2'; tables.profile[0].data.tipOff = true; } // the phone wrote in between
+      return update(t, e, patch);
+    };
+    await call('update_profile', { goal_weight_kg: 62 }, ctx);
+    eq([tables.profile[0].data.goalKg, tables.profile[0].data.tipOff], [62, true]);
+    ctx.db.update = async () => [];
+    ok(/at the same moment/.test((await call('update_profile', { goal_weight_kg: 63 }, ctx)).error));
+  });
+
+  test('member_safety rides along with the numbers, not with every call', async () => {
+    const { ctx } = member();
+    ok((await call('get_day', {}, ctx)).result.member_safety, 'get_day');
+    ok((await call('log_food', { items: [{ food_id: 'apple', qty: 1 }] }, ctx)).result.member_safety, 'log_food');
+    eq((await call('search_foods', { query: 'سیب' }, ctx)).result.member_safety, undefined);
+  });
+});
+
+suite('mcp journal', () => {
+  test('save_weekly_review: one row a week, parts merged', async () => {
+    const { ctx, tables } = member({ reviews: [] });
+    eq((await call('save_weekly_review', { went_well: 'هر روز ثبت کردم' }, ctx)).result.saved.week_starts, '2026-11-28');
+    await call('save_weekly_review', { goal_next_week: 'سه روز پیاده‌روی' }, ctx);
+    eq(tables.reviews.length, 1);
+    eq([tables.reviews[0].good, tables.reviews[0].next_goal], ['هر روز ثبت کردم', 'سه روز پیاده‌روی']);
+    ok((await call('save_weekly_review', {}, ctx)).error);
+  });
+
+  test('motivations: an event ahead, a sentence, a change and a delete with its photo', async () => {
+    const { ctx, tables } = member({ motivations: [{ id: 'm1', kind: 'image', title: '', note: '', day: null, image_path: 'me/m1.jpg', created_at: '2026-11-01T00:00:00Z' }] });
+    const e = (await call('save_motivation', { kind: 'event', title: 'عروسی خواهرم', day: '2027-01-10' }, ctx)).result;
+    ok(e.added.id && e.added.day_fa, 'added');
+    ok(/needs its title and day/.test((await call('save_motivation', { kind: 'event', title: 'سفر' }, ctx)).error));
+    const q = (await call('save_motivation', { kind: 'quote', title: 'هر روز یک قدم' }, ctx)).result.added;
+    eq((await call('save_motivation', { id: q.id, title: 'هر روز یک قدم کوچک' }, ctx)).result.changed.title, 'هر روز یک قدم کوچک');
+    ok(/cannot change/.test((await call('save_motivation', { id: q.id, kind: 'event' }, ctx)).error));
+    const j = (await call('get_journal', { photo_links: true }, ctx)).result;
+    eq(j.motivations.length, 3);
+    eq(j.motivations.find(m => m.kind === 'event').days_left, 40);
+    eq(j.motivations.find(m => m.id === 'm1').photo_link_10_minutes, 'https://files.test/motivation/me/m1.jpg?for=600');
+    await call('delete_motivation', { id: 'm1' }, ctx);
+    eq(tables.removed_files, ['motivation/me/m1.jpg']);
+    eq(tables.motivations.length, 2);
+  });
+
+  test('get_journal: reviews, check-ins and reasons for being away', async () => {
+    const { ctx } = member({
+      reviews: [{ week_start: '2026-11-21', good: 'الف', hard: 'ب', next_goal: 'پ' }],
+      motivations: [],
+      ai_notes: [
+        { key: 'checkin:2026-11-25', kind: 'checkin', text: 'x', data: { cause: 'مهمانی', steps: ['یک', 'دو'], first_step: 'یک', goal: 'دو', outcome: 'partly' } },
+        { key: 'why:2026-11-10', kind: 'why', text: 'سفر', data: { reason: 'travel', day: '2026-11-12' } },
+      ],
+    });
+    const j = (await call('get_journal', {}, ctx)).result;
+    eq(j.weekly_reviews, [{ week_starts: '2026-11-21', went_well: 'الف', was_hard: 'ب', goal_next_week: 'پ' }]);
+    eq(j.checkins[0].day, '2026-11-25');
+    eq(j.checkins[0].how_it_went, 'partly');
+    eq(j.away_reasons[0].day, '2026-11-12');
+  });
+
+  test('get_family: the last weeks and the land', async () => {
+    const board = [
+      { user_id: 'me', name: 'من', me: true, week: '2026-11-28', log_days: 3, move_min: 40, move_goal: 150, score: 43 },
+      { user_id: 'mom', name: 'مامان', me: false, week: '2026-11-28', log_days: 5, move_min: 150, move_goal: 150, score: 100 },
+      { user_id: 'me', name: 'من', me: true, week: '2026-10-03', log_days: 5, move_min: 150, move_goal: 150, score: 100 },
+    ];
+    const { ctx } = member({}, { family_board: () => board, family_plots: () => [{ user_id: 'me', name: 'من', me: true, plot: 'garden' }] });
+    const f = (await call('get_family', {}, ctx)).result;
+    eq(f.weeks.map(w => w.week_starts), ['2026-11-28']);
+    eq(f.weeks[0].members.map(m => m.name), ['مامان', 'من']);
+    eq(f.land, [{ name: 'من', me: true, plot: 'باغ', pieces_open: 2, of: 20 }]);
+  });
+
+  test('feedback: sent as the app sends it, and read back with its answer', async () => {
+    const { ctx, tables } = member({ feedback: [] });
+    const s = (await call('send_feedback', { kind: 'bug', body: 'دکمه‌ی ثبت کار نمی‌کند' }, ctx)).result;
+    eq(s.sent.kind, 'خرابی');
+    eq(tables.feedback[0].context.via, 'mcp');
+    eq(tables.feedback[0].status, undefined, 'the database sets new');
+    tables.feedback[0].status = 'done';
+    tables.feedback[0].answer = 'درست شد';
+    tables.feedback[0].created_at = '2026-12-01T09:00:00Z';
+    eq((await call('get_feedback', {}, ctx)).result.reports, [{ id: s.sent.id, kind: 'خرابی', body: 'دکمه‌ی ثبت کار نمی‌کند', status: 'انجام شد', answer: 'درست شد', sent: '2026-12-01' }]);
+  });
+});
+
+suite('mcp prompts', () => {
+  test('ready-made requests: listed, filled with the member\'s words, and checked', async () => {
+    const init = await handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, {});
+    ok(init.result.capabilities.prompts, 'prompts are offered');
+    ok(/suggest_portions/.test(init.result.instructions) && /get_labs/.test(init.result.instructions), 'the instructions cover the new tools');
+    const { result } = await handleMessage({ jsonrpc: '2.0', id: 2, method: 'prompts/list' }, {});
+    ok(result.prompts.length >= 5 && result.prompts.every(p => p.name && p.title && p.description && Array.isArray(p.arguments) && !('text' in p)), 'each prompt described');
+    const g = await handleMessage({ jsonrpc: '2.0', id: 3, method: 'prompts/get', params: { name: 'log_meal', arguments: { what: 'دو کفگیر برنج' } } }, {});
+    eq(g.result.messages[0].role, 'user');
+    ok(g.result.messages[0].content.text.includes('دو کفگیر برنج') && g.result.messages[0].content.text.includes('search_foods'));
+    eq((await handleMessage({ jsonrpc: '2.0', id: 4, method: 'prompts/get', params: { name: 'log_meal', arguments: {} } }, {})).error.code, -32602);
+    eq((await handleMessage({ jsonrpc: '2.0', id: 5, method: 'prompts/get', params: { name: 'nope' } }, {})).error.code, -32602);
+    ok((await handleMessage({ jsonrpc: '2.0', id: 6, method: 'prompts/get', params: { name: 'today' } }, {})).result.messages[0].content.text.includes('get_day'));
+    const tools = new Set(TOOLS.map(t => t.name));
+    for (const p of result.prompts) {
+      const text = (await handleMessage({ jsonrpc: '2.0', id: 7, method: 'prompts/get', params: { name: p.name, arguments: Object.fromEntries(p.arguments.map(x => [x.name, 'x'])) } }, {})).result.messages[0].content.text;
+      for (const w of text.match(/\b[a-z]+_[a-z_]+\b/g) || []) if (!['food_id', 'recipe_id'].includes(w)) ok(tools.has(w), `${p.name}: names a real tool (${w})`);
+    }
+  });
+});
+
+suite('mcp food health', () => {
+  test('save_food: health tags and nutrients kept as the app keeps them, and dropped when the food changes', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('save_food', { name: 'پنیر لیقوان', unit: 'گرم', grams: 1, kcal: 3, protein: 0.2, category: 'dairy', health_tags: ['salty', 'fatty'], carbs_g: 0.04, sodium_mg: 12 }, ctx)).result;
+    eq(s.added.health_tags.map(t => t.key).sort(), ['fatty', 'salty']);
+    eq(s.added.sodium_mg_per_unit, 12);
+    const note = tables.ai_notes.find(n => n.key === 'food_tags');
+    eq(note.data[s.added.id].t.sort(), ['fatty', 'salty']);
+    const found = (await call('search_foods', { query: 'لیقوان' }, ctx)).result.foods[0];
+    eq(found.health_tags.map(t => t.key).sort(), ['fatty', 'salty']);
+    ok(found.keep_out_for_conditions, 'salty is kept out with high blood pressure (the member has bp)');
+    ok(/together/.test((await call('save_food', { id: s.added.id, carbs_g: 1 }, ctx)).error) === false, 'a kept sodium pairs with new carbs');
+    eq((await call('search_foods', { query: 'لیقوان' }, ctx)).result.foods[0].carbs_g_per_unit, 1);
+    // a new name is another food: its old tags no longer apply
+    await call('save_food', { id: s.added.id, name: 'پنیر دست‌ساز مامان' }, ctx);
+    const renamed = (await call('search_foods', { query: 'دست‌ساز' }, ctx)).result.foods[0];
+    eq([renamed.health_tags, renamed.carbs_g_per_unit], [undefined, undefined]);
+    ok(/together/.test((await call('save_food', { id: s.added.id, carbs_g: 1 }, ctx)).error), 'half a pair is refused');
   });
 });
