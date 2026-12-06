@@ -441,7 +441,12 @@ dl.calc dd { margin: 0; text-align: left; }
 .eat-lname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .eat-lname b { font-size: 1.02rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eat-lname small { font-size: .78rem; color: var(--muted); }
-.eat-q { flex: none; min-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 8px; border: 1.5px solid transparent; border-radius: 14px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.eat-q { flex: none; min-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 8px; border: 1.5px solid transparent; border-radius: 14px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+/* version 4 (2026-12-06, mockup «الف»): white is their usual amount; red is one the app cut, with the usual one struck through beside it */
+.eat-line.cut .eat-q { color: var(--accent); }
+.eat-num { display: flex; align-items: baseline; gap: 8px; }
+.eat-q s { position: relative; font-size: 1.15rem; font-weight: 700; line-height: 1; color: var(--muted); text-decoration: none; padding: 0 2px; }
+.eat-q s::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; border-radius: 2px; background: var(--muted); transform: rotate(-18deg); }
 .eat-q:disabled { cursor: default; opacity: 1; }
 .eat-q b { font-size: 1.85rem; font-weight: 800; line-height: 1.15; }
 .eat-q small { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; color: var(--muted); }

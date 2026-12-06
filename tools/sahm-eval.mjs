@@ -7,13 +7,14 @@
     node tools/sahm-eval.mjs --why calories  and the cases that failed one measure
     node tools/sahm-eval.mjs --json          the numbers as JSON (to compare two versions)
     node tools/sahm-eval.mjs --v1            fitMeal (version 1) instead of fitPlate (version 2)
+    node tools/sahm-eval.mjs --v4            fitUsual (version 4, the app's from 2026-12-06): the usual plate, cut as little as it can be
 */
 import { fitMeal } from '../js/domain/portion.js';
-import { fitPlate } from '../js/domain/fit.js';
+import { fitPlate, fitUsual } from '../js/domain/fit.js';
 import { scorecard } from '../tests/golden/score.js';
 
 const args = process.argv.slice(2);
-const fit = args.includes('--v1') ? fitMeal : fitPlate;
+const fit = args.includes('--v1') ? fitMeal : args.includes('--v4') ? fitUsual : fitPlate;
 const why = args.includes('--why') ? args[args.indexOf('--why') + 1] : null;
 const t = Date.now();
 const s = scorecard(fit);
@@ -35,7 +36,7 @@ if (args.includes('--json')) {
     smooth: ['۱۰', 'آرام (±۱۰ کالری)', 'نرم'],
     collapse: ['۱۲', 'وعده کوچک نشد (۷۵٪)', 'نرم'],
   };
-  console.log(fit === fitMeal ? 'fitMeal (v1)' : 'fitPlate (v2)');
+  console.log(fit === fitMeal ? 'fitMeal (v1)' : fit === fitUsual ? 'fitUsual (v4)' : 'fitPlate (v2)');
   console.log('measure                          kind   ok / n        %');
   for (const [k, [no, name, kind]] of Object.entries(NAMES)) {
     const v = s[k];

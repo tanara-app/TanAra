@@ -2,7 +2,7 @@
 // version may score below its own scorecard of 2026-11-20 on any measure; version 2 never below version 1.
 import { suite, test, eq, ok } from './harness.js';
 import { fitMeal, foodBounds } from '../js/domain/portion.js';
-import { fitPlate } from '../js/domain/fit.js';
+import { fitPlate, fitUsual } from '../js/domain/fit.js';
 import { scorecard, exists, food } from './golden/score.js';
 import { PLATES, PERSONAL, plateFoods } from './golden/plates.js';
 
@@ -19,6 +19,13 @@ const FLOOR = {
 const FLOOR_V2 = {
   safety: 100, calories: 81.8, measurable: 100, bounds: 100, realism: 95, pairs: 100,
   protein: 84.8, sodium: 88.5, personal: 85.2, monotonic: 97, smooth: 99.7, collapse: 100,
+};
+// fitUsual's (version 4, 2026-12-06): the member's usual plate, cut as little as it can be (the user's mockup «الف»).
+// By design it does not fill a meal up to its share, so «calories», «protein» and «collapse» (which judge filling
+// it) are far under version 2's and are not compared; the hard measures (safety, steps, bounds) stay at 100.
+const FLOOR_V4 = {
+  safety: 100, calories: 54.4, measurable: 100, bounds: 100, realism: 99.6, pairs: 97.9,
+  protein: 72.4, sodium: 89.5, personal: 92.6, monotonic: 97.9, smooth: 99.5, collapse: 80.3,
 };
 // Version 2 may be a little less calm than version 1 on these plates (8 of 3000 against 4): no weights kept
 // it at 99.9 without losing calories; on 1500 held-out random plates it is the calmer one (99.6 against 99.5).
@@ -64,4 +71,6 @@ suite('golden', () => {
     atLeast(s, FLOOR_V2);
     atLeast(s, Object.fromEntries(Object.entries(FLOOR).filter(([k]) => !NOT_COMPARED.has(k))));
   });
+
+  test('fitUsual never scores below its own scorecard (2026-12-06)', () => atLeast(scorecard(fitUsual), FLOOR_V4));
 });

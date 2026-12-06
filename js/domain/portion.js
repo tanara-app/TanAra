@@ -60,6 +60,22 @@ export function roleOf(f) {
   return 'main';
 }
 
+/*
+  Whether a food is a sweet that a cut takes first (fitUsual, version 4): a treat, or a spread whose sugar is
+  the point of it (honey, jam, date syrup; not ارده, butter or cheese). For the person's own foods the
+  `sugary` tag (health.js) when they have one, else a word of its name. A dish cooked with sugar (حلیم)
+  is the meal itself, not a sweet beside it; a sweet drink is a drink, never cut.
+*/
+const SWEET_WORDS = new Set(['عسل', 'مربا', 'شیره', 'شکر', 'قند', 'نبات', 'شکلات', 'حلوا', 'کیک', 'شیرینی', 'بیسکویت', 'کلوچه', 'گز',
+  'سوهان', 'پشمک', 'باقلوا', 'زولبیا', 'بستنی', 'فرنی', 'شله‌زرد', 'ژله', 'پودینگ', 'کارامل', 'نوتلا']);
+export function isSweet(f, tags = null) {
+  const role = roleOf(f);
+  if (role === 'treat') return true;
+  if (role !== 'fat' && role !== 'rich') return false;
+  if (tags?.includes('sugary')) return true;
+  return String(f?.name || '').split(/[\s()/،,.-]+/).some(w => SWEET_WORDS.has(w) || SWEET_WORDS.has(w.replace(/(ی|ای)$/, '')));
+}
+
 // One food's least and most in a meal (absolute, whatever its usual helping) and its step, in its own unit.
 function limits(f, role) {
   const R = ROLES[role];
@@ -349,7 +365,7 @@ export function fitMeal(foods, kcal, locked = {}, { proteinMax = null, proteinMi
 }
 
 // Which fitMeal gave a suggestion (SAHM.md): raise it whenever its answers change, so the weeks of each can be compared.
-// fitPlate (fit.js) is version 2.
+// fitPlate (fit.js) is versions 2 and 3, fitUsual (fit.js) version 4.
 export const FIT_VERSION = 1;
 
 /*
@@ -358,9 +374,10 @@ export const FIT_VERSION = 1;
   set by hand on the plate; the amount logged then (a later edit changes the entry, not this); whether
   this food was set by hand; the meal's calories and limits at the time, so the plate can be fitted
   again later by another version; and `sug1`, what version 1 would have said, while another version is
-  the one shown. Taken as it is: qty equal to sug and not by hand.
+  the one shown (versions 2 and 3). From version 4: `usual`, the usual amount the app started from, and
+  `sug2`, what fitPlate (version 3) would have said. Taken as it is: qty equal to sug and not by hand.
 */
-export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null }) {
+export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null, usual = null, sug2 = null }) {
   const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
   const out = { v, sug: r2(sug), sugKcal: Math.round(Number(sugKcal) || 0), qty: r2(qty), hand: !!hand, budget: Math.round(Number(budget) || 0) };
   if (proteinMin != null) out.proteinMin = proteinMin;
@@ -368,6 +385,8 @@ export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budg
   if (carbMax != null) out.carbMax = carbMax;
   if (sodiumMax != null) out.sodiumMax = sodiumMax;
   if (sug1 != null) out.sug1 = r2(sug1);
+  if (usual != null) out.usual = r2(usual);
+  if (sug2 != null) out.sug2 = r2(sug2);
   return out;
 }
 

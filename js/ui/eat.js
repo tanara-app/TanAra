@@ -9,9 +9,10 @@
   A food their illness keeps out (planAvoid, health.js) has a dot; a tap on the dot says why and
   offers two foods of the same kind instead. A pack goes straight to the amounts.
 
-  Amounts: the app gives each food's amount from what the meal has left (fitMeal). A tap on a food
-  opens ready numbers under it (½، ۱، ۱٫۵، ۲، ۳, or grams); one tap sets it, and the others are fitted
-  again around it. The bookmark keeps the foods as a pack (or updates the pack they came from).
+  Amounts (fitUsual, version 4, from 2026-12-06): each food at their usual helping; only when the plate is
+  over what the meal has left does the app cut, as few foods as it can, and a food it cut shows its usual
+  amount struck through beside the new one in red (the user's mockup «الف», art/sahm/mockups.html). The
+  pencil turns the amounts into boxes to type in; the others are fitted again around one typed. The bookmark keeps the foods as a pack (or updates the pack they came from).
 */
 import * as store from '../data/store.js';
 import { MEALS5, mealLabel, baseMeal, frequentFoods, lastAmountFor } from '../domain/stats.js';
@@ -21,12 +22,12 @@ import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { mealForNow, today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, icon } from './dom.js';
 import { amountLabel, hasGrams, hasUnit2 } from './units.js';
-import { fitMeal, fitMark, usualCombos, roleOf, packKey, usualAmounts } from '../domain/portion.js';
-import { fitPlate, FIT_V2 } from '../domain/fit.js';
+import { fitMark, usualCombos, roleOf, packKey, usualAmounts, isSweet } from '../domain/portion.js';
+import { fitPlate, fitUsual, FIT_V4 } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
 import { COMBOS } from '../data/combos.js';
 import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './packs.js';
-import { planAvoid, foodNutr } from '../ai/foodTags.js';
+import { planAvoid, foodNutr, foodTags } from '../ai/foodTags.js';
 import { TAG_SAYS } from '../domain/health.js';
 import { openLogSheet } from './logFood.js';
 import { aiAvailable } from '../ai/hooshvareh.js';
@@ -298,9 +299,9 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       if (!picked.length) { from = null; editing = false; return drawHome(); }
       const b = budgetFor(cur);
       const budget = Math.max(0, Math.round(b.kcal));
-      const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: usualAmounts(store.get().entries, store.get().foods, day, { meal: cur }), carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0 };
-      // the amounts: version 2, one search for the best plate (fit.js; SAHM.md, for everyone from 2026-11-20)
-      const r = fitPlate(picked, budget, Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null)), opts);
+      const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: usualAmounts(store.get().entries, store.get().foods, day, { meal: cur }), carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0, sweetOf: f => isSweet(f, foodTags(f)) };
+      // the amounts: version 4, their usual plate cut as little as it can be (fit.js; SAHM.md, the user's choice of 2026-12-06)
+      const r = fitUsual(picked, budget, Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null)), opts);
       const views = picked.map((f, i) => view(f, r.items[i]));
       const total = views.reduce((t, v) => t + v.kcal, 0);
       const protein = views.reduce((t, v) => t + v.protein, 0);
@@ -319,7 +320,10 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           const v = views[i];
           const bad = f.id && avoid(f.id);
           const more = modesOf(f, it.qty).length > 1;
-          return `<div class="eat-line${locks.has(f) ? ' hand' : ''}">
+          // a food the app cut: its usual amount, in the unit shown, struck through beside the new one
+          const was = it.cut && !locks.has(f) ? view(f, { qty: it.usual }, v.m, false) : null;
+          const wasText = was && amountText(was.q, was.unit) !== amountText(v.q, v.unit) ? amountText(was.q, was.unit) : null;
+          return `<div class="eat-line${locks.has(f) ? ' hand' : ''}${wasText ? ' cut' : ''}">
             <div class="eat-ltop">
               ${editing ? `<button type="button" class="eat-x" data-drop="${i}" aria-label="برداشتن ${esc(f.name)}">${icon.close}</button>` : ''}
               <div class="eat-lname"><b>${esc(shortName(f.name))}${bad ? '<i class="sick-dot"></i>' : ''}</b><small>${it.free ? 'کالری ندارد' : `${fa(Math.round(v.kcal))} کالری`}</small></div>
@@ -327,8 +331,8 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
                 // the pencil turns the amount into a box to type in, in the unit under it (a tap on the unit: another one)
                 ? `<label class="eat-q typing"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-type="${i}" value="${amountText(v.q, v.unit)}" aria-label="مقدار ${esc(shortName(f.name))} به ${esc(v.unit)}">
                     ${more ? `<button type="button" class="eat-qu" data-unit="${i}" aria-label="واحد دیگر">${esc(v.unit)}${icon.swap}</button>` : `<small>${esc(v.unit)}</small>`}</label>`
-                : `<button type="button" class="eat-q" ${more ? `data-unit="${i}" aria-label="${esc(amountLabel(v.q, v.unit))}، واحد دیگر"` : 'disabled'}>
-                    <b>${amountText(v.q, v.unit)}</b><small>${esc(v.unit)}${more ? icon.swap : ''}</small>
+                : `<button type="button" class="eat-q" ${more ? `data-unit="${i}"` : 'disabled'} aria-label="${esc(amountLabel(v.q, v.unit))}${wasText ? `، به‌جای ${esc(amountLabel(was.q, was.unit))}` : ''}${more ? '، واحد دیگر' : ''}">
+                    <span class="eat-num">${wasText ? `<s>${wasText}</s>` : ''}<b>${amountText(v.q, v.unit)}</b></span><small>${esc(v.unit)}${more ? icon.swap : ''}</small>
                   </button>`}
             </div>
           </div>`;
@@ -391,13 +395,14 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       });
       body.querySelector('[data-save]').onclick = () => {
         // the app's own answer for these foods, with nothing set by hand, in the unit each is logged in (SAHM.md, phase 1),
-        // and version 1's beside it, to compare the two on what is really eaten
-        const app = locks.size ? fitPlate(picked, budget, {}, opts) : r;
-        const old = fitMeal(picked, budget, {}, opts);
+        // the usual amount it started from, and version 2's answer (fitPlate) beside it, to compare the two on what is really eaten
+        const app = locks.size ? fitUsual(picked, budget, {}, opts) : r;
+        const old = fitPlate(picked, budget, {}, opts);
         picked.forEach((f, i) => {
           const v = views[i];
           const s = view(f, app.items[i], v.m, false);
-          const fit = fitMark({ v: FIT_V2, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null, sug1: view(f, old.items[i], v.m, false).q });
+          const fit = fitMark({ v: FIT_V4, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null,
+            usual: view(f, { qty: app.items[i].usual }, v.m, false).q, sug2: view(f, old.items[i], v.m, false).q });
           store.saveEntry({ day, meal: cur, food_id: f.id || null, name: f.name, unit: v.unit, qty: v.q, kcal: v.kcal, protein: v.protein, is_veg: !!f.is_veg, fit });
         });
         cheer('entry');
