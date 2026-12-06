@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سهم وعده: طرح‌های منطق تازه</title>
+<!-- Mockups only (2026-12-06): three ways to show «سهم وعده» starting from the member's usual amounts and changing as
+     little as it can (SAHM.md). Not used by the app. The amounts are made up for the example. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* the app's «انار» palette, dark (css/app.css) */
+  :root { --bg: #160d0f; --surface: #211417; --surface-2: #2b1b1f; --line: #3a2529; --text: #f3e9ea; --muted: #b09a9c;
+    --accent: #bd2139; --accent-ink: #fff; --accent-soft: rgba(189, 33, 57, .2); --protein: #e6b25c; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #070405; color: var(--text); font-family: Vazirmatn, Tahoma, sans-serif; padding: 24px 12px 60px; }
+  h1.top { text-align: center; font-size: 20px; margin-bottom: 6px; }
+  p.top { text-align: center; color: var(--muted); font-size: 13px; margin: 0 auto 28px; max-width: 760px; line-height: 1.9; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; }
+  .opt { width: 375px; }
+  .opt > h2 { font-size: 15px; font-weight: 800; margin: 0 4px 4px; }
+  .opt > p { font-size: 12.5px; color: var(--muted); margin: 0 4px 10px; line-height: 1.8; min-height: 68px; }
+  .phone { position: relative; width: 375px; height: 720px; background: #0b0607; border-radius: 30px; overflow: hidden; border: 1px solid #2a1a1d; }
+  .under { text-align: center; padding: 26px 0 0; opacity: .35; } .under b { font-size: 20px; } .under small { display: block; font-size: 12px; color: var(--muted); }
+  svg { display: block; }
+
+  /* the meal sheet (css/app.css: .sheet, .eat-*) */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 92px; background: var(--surface); border-radius: 22px 22px 0 0;
+    padding: 6px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 4px auto 0; }
+  .sheet-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; min-height: 44px; }
+  .sheet-head h2 { text-align: center; font-size: 1.1rem; }
+  .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--text); }
+  .eat-answer { background: var(--surface-2); border-radius: 20px; padding: 2px 16px; }
+  .eat-line + .eat-line { border-top: 1px solid var(--line); }
+  .eat-ltop { display: flex; align-items: center; gap: 10px; min-height: 76px; }
+  .eat-lname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .eat-lname b { font-size: 1.02rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eat-lname small { font-size: .78rem; color: var(--muted); }
+  .eat-q { flex: none; min-width: 92px; display: flex; flex-direction: column; align-items: center; padding: 6px 8px; color: var(--text); }
+  .eat-q .num { display: flex; align-items: baseline; gap: 8px; }
+  .eat-q b { font-size: 1.85rem; font-weight: 800; line-height: 1.15; }
+  .eat-q s { position: relative; font-size: 1.15rem; font-weight: 700; color: var(--muted); text-decoration: none; padding: 0 2px; }
+  .eat-q s::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; border-radius: 2px; background: var(--muted); transform: rotate(-18deg); }
+  .eat-q small { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; color: var(--muted); }
+  .eat-q small svg { width: 12px; height: 12px; }
+  .eat-line.app .eat-q b { color: var(--accent); }
+  .eat-total { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: .9rem; }
+  .eat-total b { color: var(--text); font-size: 1.05rem; }
+  .eat-total b.over { color: var(--protein); }
+  .eat-suggest { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+  .eat-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent;
+    background: var(--accent-soft); color: var(--text); font-size: .85rem; font-weight: 600; }
+  .eat-chip svg { width: 14px; height: 14px; color: var(--accent); }
+  .eat-chip.fix { border-color: var(--accent); min-height: 42px; padding: 0 14px; font-size: .9rem; }
+  .eat-chip.fix svg { width: 16px; height: 16px; }
+  .eat-savebar { margin-top: auto; display: flex; gap: 10px; }
+  .btn { flex: 1; height: 56px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; }
+  .eat-edit { flex: none; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: var(--surface-2); color: var(--text); }
+  .tap { position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(255,255,255,.12); pointer-events: none; }
+</style>
+</head>
+<body>
+<h1 class="top">سهم وعده: منطق تازه</h1>
+<p class="top">مثال: شام، سهم ۶۰۰ کالری. همیشه ۲ کفگیر برنج، ۲۵۰ گرم قورمه‌سبزی و یک لیوان دوغ ثبت کرده‌اید: ۶۸۰ کالری.
+  در هر سه طرح، عدد سفید یعنی همان مقدار همیشگی خودتان و عدد قرمز یعنی اپ عوضش کرده. عددها فقط برای مثال‌اند.</p>
+
+<div class="row" id="row"></div>
+
+<script>
+const icon = {
+  chevR: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+};
+const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]).replace('.', '٫');
+
+// one food row: name, calories, amount (and, when the app changed it, the usual amount struck through)
+const line = ({ name, kcal, q, unit, was, app }) => `
+  <div class="eat-line${app ? ' app' : ''}"><div class="eat-ltop">
+    <div class="eat-lname"><b>${name}</b><small>${fa(kcal)} کالری</small></div>
+    <div class="eat-q"><span class="num">${was != null ? `<s>${fa(was)}</s>` : ''}<b>${fa(q)}</b></span><small>${unit}${icon.swap}</small></div>
+  </div></div>`;
+
+const RICE = { name: 'برنج کته', kcal: 300, q: 2, unit: 'کفگیر' };
+const RICE_CUT = { name: 'برنج کته', kcal: 225, q: 1.5, unit: 'کفگیر', was: 2, app: true };
+const STEW = { name: 'قورمه‌سبزی', kcal: 300, q: 250, unit: 'گرم' };
+const DOOGH = { name: 'دوغ', kcal: 80, q: 1, unit: 'لیوان' };
+const veg = `<div class="eat-suggest"><span class="eat-chip">${icon.leaf}خیار</span><span class="eat-chip">${icon.leaf}سالاد شیرازی</span></div>`;
+
+const phone = ({ rows, kcal, budget, protein, over, extra = '', tap }) => `
+  <div class="phone">
+    <div class="under"><b>امروز</b><small>۱۵ آذر</small></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="sheet-head"><span class="icon-btn">${icon.chevR}</span><h2>شام</h2><span class="icon-btn">${icon.bookmark}</span></div>
+      <div class="eat-answer">${rows.map(line).join('')}</div>
+      <div class="eat-total"><span><b class="${over ? 'over' : ''}">${fa(kcal)}</b> از ${fa(budget)} کالری · <b>${fa(protein)}</b> از ${fa(30)} گرم پروتئین</span></div>
+      ${extra}
+      ${veg}
+      <div class="eat-savebar"><span class="btn">ثبت ${fa(rows.length)} مورد</span><span class="eat-edit">${icon.edit}</span></div>
+    </div>
+    ${tap ? `<span class="tap" style="${tap}"></span>` : ''}
+  </div>`;
+
+const opts = [
+  { h: 'الف: خودکار، یک تغییر',
+    p: 'اپ خودش کمترین تغییر را می‌دهد: فقط برنج نصف کفگیر کم شده و عدد همیشگی خط خورده کنارش است. بقیه همان همیشگی‌اند. ثبت با یک لمس.',
+    ph: { rows: [RICE_CUT, STEW, DOOGH], kcal: 605, budget: 600, protein: 31 } },
+  { h: 'ب: همیشگی، با یک پیشنهاد',
+    p: 'همه همان همیشگی می‌مانند و جمع زرد می‌شود. زیرش یک پیشنهاد: با لمسش برنج ۱٫۵ می‌شود (مثل الف). بی‌لمس هم می‌شود همان‌طور ثبت کرد.',
+    ph: { rows: [RICE, STEW, DOOGH], kcal: 680, budget: 600, protein: 33, over: true,
+          extra: `<div class="eat-suggest"><span class="eat-chip fix">${icon.minus}برنج ۱٫۵ کفگیر</span></div>` } },
+  { h: 'ج: همیشگی، با چند راه',
+    p: 'مثل ب، ولی دو یا سه راه، هر کدام یک تغییر که جمع را به سهم می‌رساند. خودتان انتخاب می‌کنید کدام کم شود؛ دوغ را هیچ‌وقت پیشنهاد نمی‌دهد.',
+    ph: { rows: [RICE, STEW, DOOGH], kcal: 680, budget: 600, protein: 33, over: true,
+          extra: `<div class="eat-suggest"><span class="eat-chip fix">${icon.minus}برنج ۱٫۵ کفگیر</span><span class="eat-chip fix">${icon.minus}قورمه‌سبزی ۱۸۵ گرم</span></div>` } },
+  { h: 'در هر سه: وقتی در سهم است',
+    p: 'اگر همیشگی‌تان در سهم جا شود (اینجا سهم ۷۰۰)، اپ به هیچ چیز دست نمی‌زند: نه عدد قرمزی، نه پیشنهادی.',
+    ph: { rows: [RICE, STEW, DOOGH], kcal: 680, budget: 700, protein: 33 } },
+];
+document.getElementById('row').innerHTML = opts.map(o => `<div class="opt"><h2>${o.h}</h2><p>${o.p}</p>${phone(o.ph)}</div>`).join('');
+</script>
+</body>
+</html>
