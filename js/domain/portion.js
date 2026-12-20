@@ -138,7 +138,10 @@ export function foodBounds(f, usual = null) {
   const [lo, hi] = RANGE[role];
   // the least is from its usual helping (8 dates are not «at least 80 grams of fruit»), never under a step
   const min = Math.max(lim.step, Math.min(lim.max, roundTo(base * lo, lim.step) || lim.step));
-  const max = Math.max(min, Math.min(lim.max, Math.floor(base * hi / lim.step) * lim.step));
+  // their own usual helping (logged at least twice) is never cut down to the role's most: two and a half
+  // glasses of milk or دوغ are what they drink, not «more than 300 grams of dairy» (SAHM.md, 2026-12-20)
+  const own = f.id && usual?.get?.(f.id) > 0 ? roundTo(base, lim.step) : 0;
+  const max = Math.max(min, own, Math.min(lim.max, Math.floor(base * hi / lim.step) * lim.step));
   return { role, step: lim.step, min, max, base };
 }
 

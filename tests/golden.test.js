@@ -25,7 +25,7 @@ const FLOOR_V2 = {
 // it) are far under version 2's and are not compared; the hard measures (safety, steps, bounds) stay at 100.
 const FLOOR_V4 = {
   safety: 100, calories: 54.4, measurable: 100, bounds: 100, realism: 99.6, pairs: 97.9,
-  protein: 72.4, sodium: 89.5, personal: 92.6, monotonic: 97.9, smooth: 99.5, collapse: 80.3,
+  protein: 72.4, sodium: 89.5, personal: 100, monotonic: 97.9, smooth: 99.5, collapse: 80.3, // personal 92.6 → 100 on 2026-12-20 (own usual past the role's most)
 };
 // Version 2 may be a little less calm than version 1 on these plates (8 of 3000 against 4): no weights kept
 // it at 99.9 without losing calories; on 1500 held-out random plates it is the calmer one (99.6 against 99.5).

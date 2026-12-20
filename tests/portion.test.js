@@ -1,6 +1,6 @@
 import { suite, test, eq, ok } from './harness.js';
 import { roleOf, fitMeal, mealBudget, mealStanding, usualCombos, mealPacks, packKey, MEAL_SHARES, usualAmounts, usualHelping, fitMark, FIT_VERSION, openPart, MEAL_SHARES5 } from '../js/domain/portion.js';
-import { fitPlate } from '../js/domain/fit.js';
+import { fitPlate, fitUsual } from '../js/domain/fit.js';
 import { SEED_FOODS } from '../js/data/seedFoods.js';
 
 const seed = name => {
@@ -194,6 +194,16 @@ suite('portion', () => {
     eq(usualHelping(dates, 'fruit'), 3, 'without history: the app\'s');
     // one log is not a habit yet
     eq(usualAmounts(es.slice(0, 1), [dates], day).size, 0);
+  });
+
+  test('their own usual glasses of milk stay theirs, past the dairy role\'s most (2026-12-20)', () => {
+    const milk = seed('شیر کم‌چرب'); // a 240 g glass: dairy's most (300 g) is one glass
+    const rice = seed('برنج سفید (کته یا چلو)');
+    const es = [1, 2, 3].map(n => ({ day: `2026-12-0${n}`, meal: 'lunch', food_id: milk.id, unit: milk.unit, qty: 2.5 }));
+    const usual = usualAmounts(es, [milk, rice], '2026-12-20', { meal: 'lunch' });
+    eq(fitUsual([rice, milk], 900, {}, { usual }).items[1].usual, 2.5);
+    // without a habit of theirs, the role's most still holds
+    eq(fitUsual([rice, milk], 900, {}, {}).items[1].usual, 1);
   });
 
   test('usual amounts read grams and the second unit back into the food\'s own unit', () => {
