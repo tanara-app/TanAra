@@ -248,6 +248,9 @@ suite('portion', () => {
     // version 2 shown, with what version 1 would have said
     const two = fitMark({ v: 2, sug: 2, sugKcal: 220, qty: 2, budget: 400, sodiumMax: 500, sug1: 1.5 });
     eq([two.v, two.sug1, two.sodiumMax], [2, 1.5, 500]);
+    // «ثبت»: marked plain, so it is never counted as a suggestion taken or turned down; others carry no mark
+    eq(fitMark({ v: 4, plain: true, sug: 1, sugKcal: 80, qty: 2, budget: 600, usual: 1 }).plain, true);
+    ok(!('plain' in two) && !('plain' in d));
   });
 });
 

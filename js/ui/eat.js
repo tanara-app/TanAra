@@ -13,6 +13,10 @@
   over what the meal has left does the app cut, as few foods as it can, and a food it cut shows its usual
   amount struck through beside the new one in red (the user's mockup «الف», art/sahm/mockups.html). The
   pencil turns the amounts into boxes to type in; the others are fitted again around one typed. The bookmark keeps the foods as a pack (or updates the pack they came from).
+
+  «ثبت» beside «چقدر بخورم؟» (from 2026-12-20, the user's mockup «الف», art/sahm/two-buttons.html): just logging what was
+  eaten, with no app amounts. The amounts open as boxes at their usual helpings, nothing is fitted, cut or suggested, and the
+  entries are marked `fit.plain`, so they stay out of how often the app's amounts are taken (SAHM.md).
 */
 import * as store from '../data/store.js';
 import { MEALS5, mealLabel, baseMeal, frequentFoods, lastAmountFor } from '../domain/stats.js';
@@ -73,6 +77,7 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
   let why = null;           // the food whose «why» line is open
   let editing = false;      // the pencil: amounts can be changed and foods taken off
   let making = false;       // «+ بسته»: the foods ticked become a new pack instead of a meal
+  let plain = false;        // «ثبت»: their own amounts, no app suggestion
   const locks = new Map();  // food → amount set by a tap, in its own unit
   const shown = new Map();  // food → the unit it is shown in now: 'u', 'u2' or 'g'
   let unsub = null;
@@ -110,8 +115,10 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           ${aiAvailable() ? `<button type="button" class="eat-sbtn" data-via="photo" aria-label="عکس">${cameraIcon}</button>` : ''}`}
         </label>
         <div class="eat-main"></div>
-        ${picked.length ? `<button type="button" class="eat-bar${making ? ' making' : ''}" ${making ? 'data-make' : 'data-amounts'} ${making && packable().length < 2 ? 'disabled' : ''}>
-          ${making ? `${icon.bookmark}<b>ذخیره‌ی بسته</b>` : '<b>چقدر بخورم؟</b>'}<span>${picked.map(f => esc(shortName(f.name))).join('، ')}</span></button>` : ''}`;
+        ${!picked.length ? '' : making ? `<button type="button" class="eat-bar making" data-make ${packable().length < 2 ? 'disabled' : ''}>
+          ${icon.bookmark}<b>ذخیره‌ی بسته</b><span>${picked.map(f => esc(shortName(f.name))).join('، ')}</span></button>`
+          : `<div class="eat-bars"><p>${picked.map(f => esc(shortName(f.name))).join('، ')}</p>
+          <button type="button" class="eat-bar" data-amounts><b>چقدر بخورم؟</b></button><button type="button" class="eat-bar plain" data-plain><b>ثبت</b></button></div>`}`;
       const input = body.querySelector('input');
       const main = body.querySelector('.eat-main');
       drawMain(main);
@@ -125,7 +132,8 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       body.querySelector('[data-close]').onclick = () => sheet.close();
       body.querySelector('[data-pick-meal]').onclick = pickMeal;
       body.querySelector('[data-clear]')?.addEventListener('click', () => { query = ''; why = null; drawHome(); });
-      body.querySelector('[data-amounts]')?.addEventListener('click', drawPlate);
+      body.querySelector('[data-amounts]')?.addEventListener('click', () => { plain = false; drawPlate(); });
+      body.querySelector('[data-plain]')?.addEventListener('click', () => { plain = true; editing = false; drawPlate(); });
       body.querySelector('[data-make]')?.addEventListener('click', makePack);
       body.querySelectorAll('[data-via]').forEach(b => b.onclick = e => {
         e.preventDefault();
@@ -301,7 +309,10 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       const budget = Math.max(0, Math.round(b.kcal));
       const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: usualAmounts(store.get().entries, store.get().foods, day, { meal: cur }), carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0, sweetOf: f => isSweet(f, foodTags(f)) };
       // the amounts: version 4, their usual plate cut as little as it can be (fit.js; SAHM.md, the user's choice of 2026-12-06)
-      const r = fitUsual(picked, budget, Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null)), opts);
+      const fitted = fitUsual(picked, budget, Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null)), opts);
+      // «ثبت»: each food at its usual helping, or as they typed it; nothing fitted around it
+      const r = plain ? { ...fitted, items: fitted.items.map((it, i) => ({ ...it, qty: locks.get(picked[i]) ?? it.usual, cut: false })), over: 0, drop: null, proteinShort: false, carbOver: false } : fitted;
+      const typing = editing || plain;
       const views = picked.map((f, i) => view(f, r.items[i]));
       const total = views.reduce((t, v) => t + v.kcal, 0);
       const protein = views.reduce((t, v) => t + v.protein, 0);
@@ -315,7 +326,7 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           <button type="button" class="eat-title" data-pick-meal aria-label="وعده‌ی دیگر"><h2>${labelOf(cur)}</h2>${from ? `<small>${esc(from.name)}</small>` : ''}</button>
           ${ids.length >= 2 ? `<button class="icon-btn" data-keep ${canKeep ? '' : 'disabled'} aria-label="${own ? 'به‌روز کردن بسته' : 'ذخیره به‌عنوان بسته'}">${own ? icon.bookmarkOn : icon.bookmark}</button>` : '<span></span>'}
         </div>
-        <div class="eat-answer${editing ? ' editing' : ''}">${picked.map((f, i) => {
+        <div class="eat-answer${typing ? ' editing' : ''}">${picked.map((f, i) => {
           const it = r.items[i];
           const v = views[i];
           const bad = f.id && avoid(f.id);
@@ -325,9 +336,9 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           const wasText = was && amountText(was.q, was.unit) !== amountText(v.q, v.unit) ? amountText(was.q, was.unit) : null;
           return `<div class="eat-line${locks.has(f) ? ' hand' : ''}${wasText ? ' cut' : ''}">
             <div class="eat-ltop">
-              ${editing ? `<button type="button" class="eat-x" data-drop="${i}" aria-label="برداشتن ${esc(f.name)}">${icon.close}</button>` : ''}
+              ${typing ? `<button type="button" class="eat-x" data-drop="${i}" aria-label="برداشتن ${esc(f.name)}">${icon.close}</button>` : ''}
               <div class="eat-lname"><b>${esc(shortName(f.name))}${bad ? '<i class="sick-dot"></i>' : ''}</b><small>${it.free ? 'کالری ندارد' : `${fa(Math.round(v.kcal))} کالری`}</small></div>
-              ${editing
+              ${typing
                 // the pencil turns the amount into a box to type in, in the unit under it (a tap on the unit: another one)
                 ? `<label class="eat-q typing"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-type="${i}" value="${amountText(v.q, v.unit)}" aria-label="مقدار ${esc(shortName(f.name))} به ${esc(v.unit)}">
                     ${more ? `<button type="button" class="eat-qu" data-unit="${i}" aria-label="واحد دیگر">${esc(v.unit)}${icon.swap}</button>` : `<small>${esc(v.unit)}</small>`}</label>`
@@ -337,21 +348,24 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
             </div>
           </div>`;
         }).join('')}</div>
+        ${plain ? `<div class="eat-total"><span><b>${fa(Math.round(total))}</b> کالری · <b>${fa(Math.round(protein))}</b> گرم پروتئین</span>
+          ${locks.size ? `<button type="button" class="icon-btn sm" data-reset aria-label="مقدارهای همیشگی">${icon.undo}</button>` : ''}</div>` : `
         <div class="eat-total"><span><b>${fa(Math.round(total))}</b>${budget ? ` از ${fa(budget)}` : ''} کالری · <b class="${r.proteinShort || (b.proteinMax != null && protein > b.proteinMax + 0.5) ? 'short' : ''}">${fa(Math.round(protein))}</b>${b.proteinMin ? ` از ${fa(b.proteinMin)}` : b.proteinMax != null ? ` از ${fa(b.proteinMax)}` : ''} گرم پروتئین</span>
           ${editing && locks.size ? `<button type="button" class="icon-btn sm" data-reset aria-label="مقدارهای اپ">${icon.undo}</button>` : ''}</div>
         ${b.carbMax != null ? `<div class="eat-total eat-carb"><span><b class="${r.carbOver ? 'short' : ''}">${fa(Math.round(r.carbs))}</b> از ${fa(b.carbMax)} گرم کربوهیدرات</span></div>` : ''}
-        ${suggestRow(b, r)}
+        ${suggestRow(b, r)}`}
         ${r.over ? `<p class="small warn-text eat-over">${fa(r.over)} کالری بیشتر${r.drop != null && picked.length > 1 ? `؛ بدون «${esc(shortName(picked[r.drop].name))}» جا می‌شود` : ''}</p>` : ''}
-        ${editing ? `<button type="button" class="eat-more" data-more>${icon.plus} خوراکی دیگر</button>` : ''}
+        ${typing ? `<button type="button" class="eat-more" data-more>${icon.plus} خوراکی دیگر</button>` : ''}
         <div class="eat-savebar">
           <button class="btn primary big grow" data-save>${picked.length > 1 ? `ثبت ${fa(picked.length)} مورد` : 'ثبت'}</button>
-          <button type="button" class="eat-edit${editing ? ' on' : ''}" data-edit aria-label="${editing ? 'تمام' : 'تغییر مقدارها'}" aria-pressed="${editing}">${editing ? icon.check : icon.edit}</button>
+          ${plain ? '' : `<button type="button" class="eat-edit${editing ? ' on' : ''}" data-edit aria-label="${editing ? 'تمام' : 'تغییر مقدارها'}" aria-pressed="${editing}">${editing ? icon.check : icon.edit}</button>`}
         </div>`;
 
       // back from a pack leaves it behind (its foods are not left ticked under «چقدر بخورم؟»); back
       // from foods they ticked themselves keeps the ticks, to add or take away one
       body.querySelector('[data-back]').onclick = () => {
         editing = false;
+        if (plain) { plain = false; locks.clear(); }
         if (from) { picked = []; from = null; edited = false; locks.clear(); shown.clear(); }
         drawHome();
       };
@@ -360,8 +374,8 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
         if (f) { picked.push(f); if (from) edited = true; drawPlate(); }
       });
       body.querySelector('[data-pick-meal]').onclick = pickMeal;
-      body.querySelector('[data-edit]').onclick = () => { editing = !editing; drawPlate(); };
-      body.querySelector('[data-more]')?.addEventListener('click', () => { query = ''; editing = false; drawHome(); body.querySelector('input').focus(); });
+      body.querySelector('[data-edit]')?.addEventListener('click', () => { editing = !editing; drawPlate(); });
+      body.querySelector('[data-more]')?.addEventListener('click', () => { query = ''; editing = false; plain = false; drawHome(); body.querySelector('input').focus(); });
       body.querySelector('[data-reset]')?.addEventListener('click', () => { locks.clear(); drawPlate(); });
       body.querySelector('[data-keep]')?.addEventListener('click', keep);
       // another unit: only how it is shown (and remembered for this food), never the amount
@@ -396,12 +410,13 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       body.querySelector('[data-save]').onclick = () => {
         // the app's own answer for these foods, with nothing set by hand, in the unit each is logged in (SAHM.md, phase 1),
         // the usual amount it started from, and version 2's answer (fitPlate) beside it, to compare the two on what is really eaten
-        const app = locks.size ? fitUsual(picked, budget, {}, opts) : r;
-        const old = fitPlate(picked, budget, {}, opts);
+        const app = locks.size || plain ? fitUsual(picked, budget, {}, opts) : r;
+        const old = plain ? null : fitPlate(picked, budget, {}, opts);
         picked.forEach((f, i) => {
           const v = views[i];
           const s = view(f, app.items[i], v.m, false);
-          const fit = fitMark({ v: FIT_V4, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null,
+          // «ثبت»: no suggestion was shown; only what was logged beside their usual helping
+          const fit = plain ? fitMark({ v: FIT_V4, plain: true, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, usual: view(f, { qty: app.items[i].usual }, v.m, false).q }) : fitMark({ v: FIT_V4, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null,
             usual: view(f, { qty: app.items[i].usual }, v.m, false).q, sug2: view(f, old.items[i], v.m, false).q });
           store.saveEntry({ day, meal: cur, food_id: f.id || null, name: f.name, unit: v.unit, qty: v.q, kcal: v.kcal, protein: v.protein, is_veg: !!f.is_veg, fit });
         });

@@ -377,7 +377,7 @@ export const FIT_VERSION = 1;
   the one shown (versions 2 and 3). From version 4: `usual`, the usual amount the app started from, and
   `sug2`, what fitPlate (version 3) would have said. Taken as it is: qty equal to sug and not by hand.
 */
-export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null, usual = null, sug2 = null }) {
+export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null, usual = null, sug2 = null, plain = false }) {
   const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
   const out = { v, sug: r2(sug), sugKcal: Math.round(Number(sugKcal) || 0), qty: r2(qty), hand: !!hand, budget: Math.round(Number(budget) || 0) };
   if (proteinMin != null) out.proteinMin = proteinMin;
@@ -387,6 +387,8 @@ export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budg
   if (sug1 != null) out.sug1 = r2(sug1);
   if (usual != null) out.usual = r2(usual);
   if (sug2 != null) out.sug2 = r2(sug2);
+  // logged with «ثبت»: no suggestion shown, so not counted as one taken or turned down (SAHM.md)
+  if (plain) out.plain = true;
   return out;
 }
 

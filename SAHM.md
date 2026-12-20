@@ -160,7 +160,8 @@ with f as (
          (fit->>'v')::int as v, (fit->>'sug')::numeric as sug, (fit->>'qty')::numeric as logged,
          coalesce((fit->>'hand')::boolean, false) as hand
   from public.entries
-  where fit is not null and day between date '2026-11-20' and date '2026-12-31'
+  where fit is not null and not fit ? 'plain'   -- «ثبت» without a suggestion shown (from 2026-12-20)
+    and day between date '2026-11-20' and date '2026-12-31'
 ), p as (
   select v, user_id, day, meal, date_trunc('minute', created_at) as at,
          bool_and(logged = sug and not hand) as taken
@@ -484,4 +485,7 @@ from (select (fit->>'sug')::numeric as sug, (fit->>'sug1')::numeric as sug1, (fi
   (الف آیکن کنار مداد، ب همان مداد، ج دو گزینه زیر اسم وعده). ~~منتظر انتخاب کاربر~~: **کاربر هیچ‌کدام را نپسندید.**
   از سه ایده‌ی تازه (دو دکمه «چقدر بخورم؟» و «ثبت» بعد از تیک زدن؛ اپ از روی ساعت بفهمد ثبت بعد از غذاست؛ ثبت یک‌لمسی با نگه داشتن در
   جست‌وجو) ایده‌ی دو دکمه را خواست ببیند: [art/sahm/two-buttons.html](art/sahm/two-buttons.html) (الف دو دکمه‌ی هم‌اندازه، ب دکمه‌ی امروز با
-  «ثبت» کوچک کنارش؛ بعد از «ثبت» مقدارها جعبه با مقدار همیشگی، بی‌پیشنهاد). **منتظر نظر کاربر.**
+  «ثبت» کوچک کنارش؛ بعد از «ثبت» مقدارها جعبه با مقدار همیشگی، بی‌پیشنهاد). **کاربر «الف» را انتخاب کرد؛ ساخته شد (۲۰۲۶-۱۲-۲۰):**
+  [js/ui/eat.js](js/ui/eat.js) (`plain`)؛ هر خوراکی با مقدار همیشگی (`fitUsual` … `.usual`) یا آنچه تایپ شد، بی‌جور کردن بقیه، بی‌عدد قرمز،
+  بی‌پیشنهاد سبزی و پروتئین، بی‌«از سهم»؛ ثبت با `fit.plain = true` (و `sug`، جواب اپ که نشان داده نشد، برای مقایسه). «سنجش هفتگی» بالا این‌ها را
+  کنار می‌گذارد. بسته‌ها هنوز مستقیم به «چقدر بخورم؟» می‌روند.

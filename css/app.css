@@ -435,6 +435,11 @@ dl.calc dd { margin: 0; text-align: left; }
 .eat-bar > svg { flex: none; width: 18px; height: 18px; }
 .eat-bar:disabled { opacity: .55; cursor: default; }
 .eat-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-align: left; }
+/* «چقدر بخورم؟» and «ثبت» side by side, the foods ticked named above them (2026-12-20, art/sahm/two-buttons.html «الف») */
+.eat-bars { position: sticky; bottom: calc(var(--safe-b) + 4px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: -8px; padding-top: 6px; background: var(--surface); }
+.eat-bars p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eat-bars .eat-bar { position: static; margin: 0; justify-content: center; }
+.eat-bar.plain { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); }
 .eat-answer { background: var(--surface-2); border-radius: 20px; padding: 2px 16px; }
 .eat-line + .eat-line { border-top: 1px solid var(--line); }
 .eat-ltop { display: flex; align-items: center; gap: 10px; min-height: 76px; }
