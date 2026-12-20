@@ -478,3 +478,7 @@ from (select (fit->>'sug')::numeric as sug, (fit->>'sug1')::numeric as sug1, (fi
   `fit.sug2` (جواب `fitPlate`)؛ `sug1` دیگر نوشته نمی‌شود.
   **سنجش نسخه‌ی ۴** همان «سنجش هفتگی» فاز ۱ است (ستون `v`)؛ کنارش، جایی که v4 و v3 فرق دارند:
   `select count(*) filter (where sug <> sug2) as differ, count(*) filter (where sug <> sug2 and logged = sug and not hand) as kept_v4, count(*) filter (where sug <> sug2 and logged = sug2) as chose_v3 from (select (fit->>'sug')::numeric sug, (fit->>'sug2')::numeric sug2, (fit->>'qty')::numeric logged, coalesce((fit->>'hand')::boolean, false) hand from public.entries where fit ? 'sug2') x;`
+- ۲۰۲۶-۱۲-۲۰: **کاربر: «فقط ثبت»** جدا از پیشنهاد اپ ساخته شود (گاهی فقط می‌خواهد بنویسد چه خورد و پیشنهاد برایش مهم نیست؛ این ثبت‌ها نباید
+  پیشنهادِ ردشده حساب شوند). از سه راه (آیکن هر بار، آیکنی که یادش می‌ماند، گزینه‌ی تنظیمات) راه اول را خواست: یک کنترل در برگه‌ی وعده، هر بار
+  به انتخاب خودش؛ ثبت‌هایش در `fit` نشان می‌خورند و از سنجش بیرون می‌مانند. طرح جای کنترل: [art/sahm/log-only.html](art/sahm/log-only.html)
+  (الف آیکن کنار مداد، ب همان مداد، ج دو گزینه زیر اسم وعده). **منتظر انتخاب کاربر.**
