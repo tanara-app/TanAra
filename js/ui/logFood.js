@@ -5,19 +5,16 @@ import * as store from '../data/store.js';
 import { MEALS, MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
 import { meal5ForNow } from '../domain/meals.js';
 import { CATEGORIES, GRAM } from '../data/seedFoods.js';
-import { norm, esc, fa, qtyLabel } from '../lib/fa.js';
+import { norm, esc, fa } from '../lib/fa.js';
 import { mealForNow, today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, icon } from './dom.js';
 import { openFoodBank, openFoodForm } from './foodBank.js';
-import { foodMeta, amountLabel, unitFields, bindUnitFields, mountAmount, hasGrams, hasUnit2 } from './units.js';
+import { foodMeta, amountLabel, unitFields, bindUnitFields, mountAmount } from './units.js';
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { cheer } from './mascot.js';
 import { photoItems } from '../domain/photo.js';
 import { pickPhoto, foodPhoto, cameraIcon } from './photo.js';
 import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
-import { portionsFor } from '../domain/plan.js';
-import { fitMeal, usualAmounts } from '../domain/portion.js';
-import { packs, savePack, askPackName } from './packs.js';
 
 // the rebuilt «امروز» (REDESIGN.md; on for everyone from 2026-11-17) has five meals: two snacks
 const fiveOn = () => !(store.profile()?.beta || []).includes('one');
@@ -43,39 +40,16 @@ const foodRow = (f, extra = '') => `
 
 const aiEstBtn = () => (aiAvailable() ? `<button type="button" class="btn ai-btn" data-ai-est>${sparkle()} تخمین کالری با هوشواره</button><p class="muted small ai-est-note" hidden></p>` : '');
 
-// `onSaved` is called with every entry the sheet logs (the diet plan notes which occasion it was for).
-// `room.smart` («سهم وعده», beta): any meal, its calories from `room.budgetFor(meal)`; the chosen
-// foods get amounts by their role on the plate (fitMeal), which + / − can change.
-// `room` ({ kcal, label }): from the diet plan's «+» — the meal is fixed, and the foods chosen
-// (from the bank or typed in) are given the amounts that fit what is left of the occasion
-// together (drawPortions) instead of an amount to pick.
-// `start` (with room.smart): foods to begin with, from a pack (`pack`: its id) on the today screen.
+// `onSaved` is called with every entry the sheet logs.
 // `onPick(food)` (the single meal screen): a food chosen here (from the list, a barcode or typed in)
 // is handed back instead of asking an amount, and the sheet closes. `via`: 'photo', 'scan' or
 // 'custom' starts there; a photo or scan given up closes the sheet.
-export function openLogSheet({ day = today(), meal = null, onSaved = null, room = null, start = null, pack = null, onPick = null, via = null, query: q0 = '' } = {}) {
+export function openLogSheet({ day = today(), meal = null, onSaved = null, onPick = null, via = null, query: q0 = '' } = {}) {
   let curMeal = meal || (day === today() ? (fiveOn() ? meal5ForNow(mealForNow()) : mealForNow()) : 'lunch');
   let query = q0; // a name typed in the meal screen's search, for «غذای دلخواه»
   const save = e => { const row = store.saveEntry(e); onSaved?.(row); cheer('entry'); return row; };
-  const smart = !!room?.smart;
-  if (smart) room = { ...room, ...room.budgetFor(curMeal) };
-  const seg = () => (room && !smart ? `<p class="muted small portion">ثبت در ${room.label}</p>` : mealSeg(curMeal));
-  const onMeal = (root, set) => {
-    if (room && !smart) return;
-    bindMeal(root, v => { if (smart) room = { ...room, ...room.budgetFor(v) }; set(v); });
-  };
-  const locks = new Map(); // «سهم وعده»: amounts set with + / −, by chosen food
-  const shown = new Map(); // «سهم وعده»: the unit each chosen food's amount is shown in: 'u', 'u2' or 'g'
-  let chosen = start && room?.smart ? [...start] : []; // with `room`: the foods to be eaten together (a typed-in one may have no id)
-  let packId = pack; // «بسته‌ها»: the pack these foods came from, which the bookmark updates
-  // in the list, next to each food: how much of it fits, beside what is already chosen
-  const fits = f => {
-    if (!room) return '';
-    if (chosen.some(c => c.id === f.id)) return ' · <b>انتخاب شد</b>';
-    if (smart) return '';
-    const p = portionsFor([...chosen, f], room.kcal).at(-1);
-    return p ? ` · <b>تا ${amountLabel(p.qty, f.unit)}</b>` : ' · جا نمی‌شود';
-  };
+  const seg = () => mealSeg(curMeal);
+  const onMeal = (root, set) => bindMeal(root, set);
 
   sheet.open(body => {
     function drawList() {
@@ -85,7 +59,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
           <button class="icon-btn" data-close aria-label="بستن">${icon.close}</button>
         </div>
         ${seg()}
-        ${room && chosen.length ? `<div class="chosen-bar"><span class="small">کنارِ ${chosen.map(c => esc(c.name)).join('، ')}</span><button class="btn primary sm" data-portions>مقدارها</button></div>` : ''}
         <div class="search">${icon.search}<input type="search" placeholder="جست‌وجو در بانک غذا" value="${esc(query)}" autocomplete="off"></div>
         <div class="food-list"></div>
         <div class="sheet-foot">
@@ -107,7 +80,7 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
           const hits = foods.filter(f => norm(f.name).includes(q))
             .sort((a, b) => norm(a.name).indexOf(q) - norm(b.name).indexOf(q));
           list.innerHTML = hits.length
-            ? hits.map(f => foodRow(f, fits(f))).join('')
+            ? hits.map(f => foodRow(f)).join('')
             : `<div class="empty">پیدا نشد. <button class="link" data-custom>«${esc(query)}» را دستی ثبت کنید</button></div>`;
           return;
         }
@@ -116,10 +89,10 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
         const groups = {};
         foods.forEach(f => (groups[f.category] ||= []).push(f));
         list.innerHTML = `
-          ${freq.length ? `<h3 class="list-h">پرتکرارهای من در ${mealLabel(curMeal)}</h3>${freq.map(x => foodRow(x.food, room ? fits(x.food) : ` · معمولاً ${amountLabel(x.last.qty, x.last.grams ? GRAM : x.food.unit)}`)).join('')}` : ''}
+          ${freq.length ? `<h3 class="list-h">پرتکرارهای من در ${mealLabel(curMeal)}</h3>${freq.map(x => foodRow(x.food, ` · معمولاً ${amountLabel(x.last.qty, x.last.grams ? GRAM : x.food.unit)}`)).join('')}` : ''}
           ${Object.keys(CATEGORIES).filter(c => groups[c]).map(c => `
             <h3 class="list-h">${CATEGORIES[c]}</h3>
-            ${groups[c].sort((a, b) => a.name.localeCompare(b.name, 'fa')).map(f => foodRow(f, fits(f))).join('')}`).join('')}
+            ${groups[c].sort((a, b) => a.name.localeCompare(b.name, 'fa')).map(f => foodRow(f)).join('')}`).join('')}
           ${!foods.length ? '<div class="empty">بانک غذا خالی است. از «بانک غذا» غذا اضافه کنید.</div>' : ''}`;
       }
       drawResults();
@@ -135,7 +108,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
       });
       body.querySelector('.sheet-foot [data-custom]').onclick = () => drawCustom();
       body.querySelector('[data-scan]').onclick = () => scan();
-      body.querySelector('[data-portions]')?.addEventListener('click', drawPortions);
       body.querySelector('[data-photo]')?.addEventListener('click', () => takePhoto());
     }
 
@@ -223,16 +195,8 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
       });
     }
 
-    /*
-      `eaten`: from the plan's «+», what was actually eaten (more than fits, often): the usual
-      amount picker, whatever is left of the occasion. Back goes to the portions.
-    */
-    function drawQty(food, eaten = false) {
-      if (onPick && !eaten) { sheet.close(); onPick(food); return; }
-      if (room && !eaten) {
-        if (!chosen.some(c => c.id === food.id)) chosen.push(food);
-        return drawPortions();
-      }
+    function drawQty(food) {
+      if (onPick) { sheet.close(); onPick(food); return; }
       body.innerHTML = `
         <div class="sheet-head">
           <button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button>
@@ -255,8 +219,7 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
       });
       const amount = mountAmount(body.querySelector('[data-amount]'), () => food,
         lastAmountFor(store.get().entries, food, curMeal), { onEditFood: edit });
-      body.querySelector('[data-back]').onclick = eaten ? drawPortions : drawList;
-      if (eaten) body.querySelector('[data-amount]').insertAdjacentHTML('beforebegin', `<p class="muted small portion">هر مقداری که واقعاً خورده‌ای را ثبت کن؛ اگر از سهم ${room.label} بیشتر شود، اپ خودش حساب می‌کند.</p>`);
+      body.querySelector('[data-back]').onclick = drawList;
       body.querySelectorAll('[data-edit]').forEach(b => b.onclick = edit);
       body.querySelector('[data-save]').onclick = () => {
         const a = amount.get();
@@ -269,7 +232,7 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
     /*
       A food that isn't in the bank: describe one unit, say how much was eaten, optionally keep it.
       From a barcode it is filled in from the product and kept by default, with its barcode.
-      With `room` there is no amount: the food joins the chosen ones (drawPortions).
+      With `onPick` there is no amount: the food is handed back.
     */
     function drawCustom(code = null) {
       body.innerHTML = `
@@ -283,11 +246,11 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
           ${code ? barcodeBox(code) : ''}
           ${aiEstBtn()}
           ${unitFields({ unit: 'پرس', grams: 300, kcal: '', protein: '' })}
-          ${room || onPick ? '' : '<div class="qty-box"><div class="stack" data-amount></div></div>'}
+          ${onPick ? '' : '<div class="qty-box"><div class="stack" data-amount></div></div>'}
           <label class="check"><input type="checkbox" name="veg"><span>جزو وعده‌ی سبزی حساب شود</span></label>
           <label class="check"><input type="checkbox" name="save" ${code ? 'checked' : ''}><span>به بانک غذا هم اضافه شود${code ? ' (دفعه‌ی بعد با همین بارکد مستقیم می‌آید)' : ''}</span></label>
           <p class="err" hidden></p>
-          <button class="btn primary block big">${room || onPick ? 'بگو چقدر بخورم' : 'ثبت'}</button>
+          <button class="btn primary block big">${onPick ? 'بگو چقدر بخورم' : 'ثبت'}</button>
         </form>`;
       onMeal(body, v => { curMeal = v; });
       const form = body.querySelector('form');
@@ -298,7 +261,7 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
         const r = units.read();
         return r.error ? { unit: F.unit.value === GRAM ? GRAM : 'پرس', grams: null, kcal: 0, protein: 0 } : r;
       };
-      if (!room && !onPick) amount = mountAmount(body.querySelector('[data-amount]'), base, { qty: 1, grams: false });
+      if (!onPick) amount = mountAmount(body.querySelector('[data-amount]'), base, { qty: 1, grams: false });
       bindEstimate(body, F, units);
       // the form has no category field; a product's category still reaches the bank
       let category = null;
@@ -320,10 +283,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
           onPick({ id: food_id, name, ...r, is_veg: F.veg.checked });
           return;
         }
-        if (room) {
-          chosen.push({ id: food_id, name, ...r, is_veg: F.veg.checked });
-          return drawPortions();
-        }
         save({ day, meal: curMeal, food_id, name, ...amount.get(), is_veg: F.veg.checked });
         sheet.close();
         toast(`${name} ثبت شد`);
@@ -331,161 +290,7 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, room 
       if (!code) F.name.focus();
     }
 
-    /*
-      The diet plan's «+»: the chosen foods with how much of each fits what is left of the
-      occasion when eaten together (portionsFor) — nothing to pick. Another food can be put
-      beside them, or one taken off, and the amounts are shared out again.
-    */
-    function drawPortions() {
-      // a bank food corrected meanwhile comes back with its new values
-      chosen = chosen.map(c => (c.id && store.get().foods.find(f => f.id === c.id)) || c);
-      if (!chosen.length) return drawList();
-      if (smart) return drawSmart();
-      const left = Math.max(0, Math.round(room.kcal));
-      const ps = portionsFor(chosen, left);
-      const amt = (f, p) => p && { unit: f.unit, qty: p.qty, kcal: f.kcal * p.qty, protein: f.protein * p.qty };
-      const all = chosen.map((f, i) => amt(f, ps[i]));
-      const on = all.filter(Boolean);
-      const sum = k => on.reduce((t, a) => t + a[k], 0);
-      const many = chosen.length > 1;
-      body.innerHTML = `
-        <div class="sheet-head">
-          <button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button>
-          <h2>${many ? `${fa(chosen.length)} خوراکی در ${room.label}` : esc(chosen[0].name)}</h2><span></span>
-        </div>
-        <p class="muted small portion">${left ? `از <b>${fa(left)}</b> کالری‌ای که از سهم ${room.label} مانده${many ? '، با هم' : ''} این‌قدر می‌توانی بخوری:` : `سهم ${room.label} پر شده؛ چیزی با کالری در آن جا نمی‌شود.`}</p>
-        <div class="qty-box portions">${chosen.map((f, i) => {
-          const a = all[i];
-          const g = a && f.unit !== GRAM && Number(f.grams) > 0 ? ` (حدود ${fa(Math.round(a.qty * f.grams))} گرم)` : '';
-          return `<div class="portion-row">
-            <span class="grow"><b>${esc(f.name)}</b>
-              <small class="muted">${!a ? `حتی ${qtyLabel(0.25)} ${esc(f.unit)} هم جا نمی‌شود`
-                : ps[i].free ? `${amountLabel(a.qty, a.unit)} · کالری ندارد و از سهم کم نمی‌کند`
-                : `تا <b>${amountLabel(a.qty, a.unit)}</b>${g} · ${fa(Math.round(a.kcal))} کالری`}</small>
-              ${f.id ? `<button type="button" class="link small eaten-btn" data-eaten="${i}">بیشتر خورده‌ام؛ مقدار واقعی</button>` : ''}</span>
-            ${f.id ? `<button class="icon-btn sm" data-fix="${i}" aria-label="ویرایش ${esc(f.name)}">${icon.edit}</button>` : ''}
-            <button class="icon-btn sm" data-drop="${i}" aria-label="برداشتن ${esc(f.name)}">${icon.close}</button>
-          </div>`;
-        }).join('')}
-          ${on.length ? `<div class="preview"><b>${fa(Math.round(sum('kcal')))}</b> کالری · <b>${fa(Math.round(sum('protein') * 10) / 10, 1)}</b> گرم پروتئین</div>` : ''}
-          ${ps.some(p => p?.capped) ? '<small class="muted portion">بیشتر از این هم جا می‌شود، ولی برای یک وعده همین اندازه بس است.</small>' : ''}
-        </div>
-        <button class="btn block" data-beside>${icon.plus} یک خوراکی دیگر هم کنارش می‌خورم</button>
-        <button class="btn primary block big" data-save ${on.length ? '' : 'disabled'}>${many && on.length ? `ثبت ${fa(on.length)} مورد` : 'ثبت'}</button>`;
-      body.querySelector('[data-back]').onclick = drawList;
-      body.querySelector('[data-beside]').onclick = () => { query = ''; drawList(); };
-      body.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { chosen.splice(Number(b.dataset.drop), 1); drawPortions(); });
-      body.querySelectorAll('[data-eaten]').forEach(b => b.onclick = () => drawQty(chosen[Number(b.dataset.eaten)], true));
-      body.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => openFoodForm(chosen[Number(b.dataset.fix)], drawPortions));
-      body.querySelector('[data-save]').onclick = () => {
-        chosen.forEach((f, i) => all[i] && save({ day, meal: curMeal, food_id: f.id || null, name: f.name, ...all[i], is_veg: !!f.is_veg }));
-        sheet.close();
-        toast(on.length > 1 ? `${fa(on.length)} مورد ثبت شد` : `${chosen.find((_, i) => all[i]).name} ثبت شد`);
-      };
-    }
-
-    /*
-      «سهم وعده»: how much of each chosen food, by its role on the plate (fitMeal). + / − sets a
-      food's amount by hand and the others share what is left around it.
-    */
-    // a pack keeps bank foods only (a typed-in food has no id)
-    const packIds = () => [...new Set(chosen.map(f => f.id).filter(Boolean))];
-    function drawSmart() {
-      for (const k of [...locks.keys()]) if (!chosen.includes(k)) locks.delete(k);
-      const left = Math.max(0, Math.round(room.kcal));
-      const lockIdx = Object.fromEntries(chosen.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null));
-      const r = fitMeal(chosen, left, lockIdx, { usual: usualAmounts(store.get().entries, store.get().foods, day) });
-      const many = chosen.length > 1;
-      // the amount in the unit it is shown in (fitMeal works in the food's own unit)
-      const view = (f, it) => {
-        const ms = [f.unit !== GRAM && 'u', hasUnit2(f) && 'u2', f.unit !== GRAM && hasGrams(f) && 'g'].filter(Boolean);
-        const m = ms.includes(shown.get(f)) ? shown.get(f) : ms[0] || 'u';
-        const gIn = m === 'g' ? 1 : m === 'u2' ? Number(f.grams2) : 1; // grams in one shown unit ('u': in food units)
-        const per = m === 'u' ? 1 : Number(f.grams) / gIn;              // shown units in one food unit
-        const val = m === 'g' ? Math.round(it.qty * per) : Math.round(it.qty * per * 100) / 100;
-        const step = m === 'g' ? (val >= 100 ? 25 : 10) : m === 'u2' ? 0.5 : it.step;
-        return { ms, m, per, val, step, min: m === 'g' ? 5 : step, unit: m === 'g' ? GRAM : m === 'u2' ? f.unit2 : f.unit };
-      };
-      const views = chosen.map((f, i) => view(f, r.items[i]));
-      body.innerHTML = `
-        <div class="sheet-head">
-          <button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button>
-          <h2>چقدر بخورم؟</h2>${packIds().length >= 2 ? `<button class="icon-btn" data-pack-save aria-label="${packId ? 'به‌روز کردن بسته' : 'ذخیره به‌عنوان بسته'}">${packId ? icon.bookmarkOn : icon.bookmark}</button>` : '<span></span>'}
-        </div>
-        ${mealSeg(curMeal)}
-        ${left ? '' : `<p class="muted small portion">از کالری امروز چیزی برای ${room.label} نمانده.</p>`}
-        <div class="qty-box portions">${chosen.map((f, i) => {
-          const it = r.items[i];
-          const v = views[i];
-          // a food whose unit has a weight: tapping its amount shows it in grams (and back)
-          const val = `<b>${v.unit === GRAM ? fa(Math.round(v.val)) : qtyLabel(v.val)}</b><small><span>${esc(v.unit)}</span>${v.ms.length > 1 ? icon.swap : ''}</small>`;
-          const amt = v.ms.length > 1
-            ? `<button type="button" class="pval punit" data-unit="${i}" aria-label="${esc(amountLabel(v.val, v.unit))}، واحد دیگر">${val}</button>`
-            : `<span class="pval">${val}</span>`;
-          return `<div class="portion-row smart">
-            <span class="grow"><b>${esc(f.name)}</b>
-              <small class="muted">${it.free ? 'کالری ندارد' : `${fa(Math.round(it.kcal))} کالری`}${it.locked ? ' · دستی' : ''}</small></span>
-            <span class="pstep">
-              <button class="icon-btn sm" data-dec="${i}" aria-label="کمتر" ${v.val - v.step < v.min - 1e-9 ? 'disabled' : ''}>${icon.minus}</button>
-              ${amt}
-              <button class="icon-btn sm" data-inc="${i}" aria-label="بیشتر">${icon.plus}</button>
-            </span>
-            <button class="icon-btn sm" data-drop="${i}" aria-label="برداشتن ${esc(f.name)}">${icon.close}</button>
-          </div>`;
-        }).join('')}
-          <div class="preview ptotal"><span><b>${fa(Math.round(r.total))}</b>${left ? ` از ${fa(left)}` : ''} کالری · <b>${fa(Math.round(r.protein))}</b> گرم پروتئین</span>
-            ${locks.size ? `<button type="button" class="icon-btn sm" data-reset aria-label="برگشت به پیشنهاد اپ">${icon.undo}</button>` : ''}</div>
-          ${r.over ? `<p class="small warn-text">${fa(r.over)} کالری بیشتر از سهم ${room.label}${r.drop != null ? `؛ بدون «${esc(chosen[r.drop].name)}» جا می‌شود` : ''}. می‌توانی همین را بخوری؛ از وعده‌های بعد کم می‌شود.</p>` : ''}
-          ${r.spare > 50 ? `<p class="small muted">همه به اندازه‌ی یک وعده رسیدند و ${fa(r.spare)} کالری از سهم ماند.</p>` : ''}
-        </div>
-        <button class="btn block" data-beside>${icon.plus} یک خوراکی دیگر هم کنارش می‌خورم</button>
-        <button class="btn primary block big" data-save>${many ? `ثبت ${fa(chosen.length)} مورد` : 'ثبت'}</button>`;
-      bindMeal(body, v => { curMeal = v; room = { ...room, ...room.budgetFor(v) }; drawSmart(); });
-      body.querySelector('[data-back]').onclick = drawList;
-      body.querySelector('[data-beside]').onclick = () => { query = ''; drawList(); };
-      body.querySelector('[data-reset]')?.addEventListener('click', () => { locks.clear(); drawSmart(); });
-      body.querySelector('[data-pack-save]')?.addEventListener('click', async () => {
-        const old = packId && packs().find(p => p.id === packId);
-        if (old) { savePack({ ...old, ids: packIds() }); return toast('بسته به‌روز شد'); }
-        const name = await askPackName();
-        if (!name) return;
-        packId = savePack({ name, meal: curMeal, ids: packIds() }).id;
-        toast('بسته ذخیره شد');
-        drawSmart();
-      });
-      const nudge = (i, dir) => {
-        const it = r.items[i];
-        const v = views[i];
-        if (v.m === 'u') locks.set(chosen[i], Math.max(it.step, Math.round((it.qty + dir * it.step) * 100) / 100));
-        else {
-          // grams go to the next round 5 / 10 / 25; the amount is kept in the food's own unit
-          const to = Math.max(v.min, v.m === 'g' ? (dir > 0 ? Math.floor(v.val / v.step) + 1 : Math.ceil(v.val / v.step) - 1) * v.step : v.val + dir * v.step);
-          locks.set(chosen[i], to / v.per);
-        }
-        drawSmart();
-      };
-      body.querySelectorAll('[data-unit]').forEach(x => x.onclick = () => {
-        const i = Number(x.dataset.unit);
-        const { ms, m } = views[i];
-        shown.set(chosen[i], ms[(ms.indexOf(m) + 1) % ms.length]);
-        drawSmart();
-      });
-      body.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => nudge(Number(b.dataset.dec), -1));
-      body.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => nudge(Number(b.dataset.inc), 1));
-      body.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { chosen.splice(Number(b.dataset.drop), 1); drawPortions(); });
-      body.querySelector('[data-save]').onclick = () => {
-        chosen.forEach((f, i) => {
-          const it = r.items[i];
-          const v = views[i];
-          save({ day, meal: curMeal, food_id: f.id || null, name: f.name, unit: v.unit, qty: v.m === 'u' ? it.qty : v.val, kcal: it.kcal, protein: it.protein, is_veg: !!f.is_veg });
-        });
-        sheet.close();
-        toast(many ? `${fa(chosen.length)} مورد ثبت شد` : `${chosen[0].name} ثبت شد`);
-      };
-    }
-
-    if (chosen.length) drawPortions();
-    else if (via === 'custom') drawCustom();
+    if (via === 'custom') drawCustom();
     else {
       drawList();
       if (via === 'photo') takePhoto(true);

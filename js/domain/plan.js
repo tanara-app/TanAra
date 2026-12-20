@@ -1,7 +1,7 @@
 /*
   What is left of the old diet-plan mode («رژیم», removed on 2026-12-20; nobody had seen it since the
   rebuilt «امروز» of 2026-11-17): the five eating occasions, how much of one food is sensible, foods
-  free to eat, amounts for a calorie budget, and Ramadan fasting. Pure functions: no DOM, no storage.
+  free to eat, and Ramadan fasting. Pure functions: no DOM, no storage.
 
   A day's note under 'pick:<day>' (kind 'pick') keeps whether they fast that day (`fast`) and, for days
   of the old plan, the options they ticked (`slots`).
@@ -57,32 +57,6 @@ export function picksOn(notes, entries, day) {
     if (live.length) out[k] = live;
   }
   return out;
-}
-
-/*
-  How much of each food fits in `kcal` calories (what is left of an occasion) when they are
-  eaten together: the calories are handed out one measurable step at a time (a quarter, then
-  half units, or 5 g), always to the food with the fewest calories so far, until no step fits —
-  so the foods end up with about equal calories. None goes past a sensible helping (3 units,
-  400 g; `capped` when more would still have fitted). Null for a food not even a step of which
-  fits. A food with no calories gets one unit (100 g), marked `free`.
-*/
-export function portionsFor(foods, kcal) {
-  const per = foods.map(f => Number(f.kcal) || 0);
-  const g = foods.map(f => f.unit === GRAM);
-  const max = i => (g[i] ? 400 : 3);
-  const next = i => (g[i] ? qty[i] + 5 : qty[i] < 0.5 ? qty[i] + 0.25 : qty[i] + 0.5);
-  const qty = foods.map(() => 0);
-  let left = kcal + 1e-9;
-  const fits = i => per[i] > 0 && next(i) <= max(i) && (next(i) - qty[i]) * per[i] <= left;
-  for (;;) {
-    const i = foods.map((_, n) => n).filter(fits).sort((a, b) => qty[a] * per[a] - qty[b] * per[b])[0];
-    if (i == null) break;
-    left -= (next(i) - qty[i]) * per[i];
-    qty[i] = next(i);
-  }
-  return foods.map((_, i) => (per[i] <= 0 ? { qty: g[i] ? 100 : 1, free: true, capped: false }
-    : qty[i] > 0 ? { qty: qty[i], free: false, capped: qty[i] === max(i) && (g[i] ? 5 : 0.5) * per[i] <= left } : null));
 }
 
 /*
