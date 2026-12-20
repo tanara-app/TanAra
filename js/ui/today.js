@@ -29,7 +29,7 @@ import { pausePill, bindPausePill } from './pause.js';
 import { weekCard, bindWeekCard } from './review.js';
 import { greetCard, bindGreet } from './mascot.js';
 import { mealBudget, mealSharesFrom, mealShares5From, mealStanding, openPart } from '../domain/portion.js';
-import { planAvoid, foodTags, foodNutr } from '../ai/foodTags.js';
+import { planAvoid, foodTags, foodNutr, ensureTags } from '../ai/foodTags.js';
 import { nutrTotals, countsCarbs, countsSalt, carbLimit, SALT_MAX_G, mealLimits } from '../domain/nutrients.js';
 import { dayQuality, hasVeg } from '../domain/quality.js';
 import { TAG_SAYS } from '../domain/health.js';
@@ -66,6 +66,7 @@ function fastNotes(conditions) {
 }
 export const setDay = d => { day = d; };
 let moreOpen = false;
+let tagging = false; // their own foods are getting their health tags (foodTags.js)
 
 // Today's cards, most important first: what asks something of them, then what is there to read.
 const dayCards = () => [
@@ -332,6 +333,9 @@ export function renderToday(root) {
   root.querySelectorAll('[data-entry]').forEach(b => b.onclick = () => openEntrySheet(s.entries.find(e => e.id === b.dataset.entry)));
   const onToday = () => !!root.querySelector('.meal-rows');
   const redraw = () => { if (onToday()) renderToday(root); };
+  // a food of their own not tagged yet (or changed): its health tags come in the background; saving them
+  // redraws the screen through the store. Quiet when no condition of theirs needs tags, offline, or failing.
+  if (!tagging) { tagging = true; ensureTags().finally(() => { tagging = false; }); }
   bindMotivation(root);
   bindGreet(root);
   bindPhase(root);
