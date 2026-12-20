@@ -5,3 +5,6 @@ __pycache__/
 
 # Wrangler's local cache (workers/)
 .wrangler/
+
+# Supabase CLI cache
+supabase/.temp/
