@@ -435,7 +435,7 @@ dl.calc dd { margin: 0; text-align: left; }
 .eat-bar > svg { flex: none; width: 18px; height: 18px; }
 .eat-bar:disabled { opacity: .55; cursor: default; }
 .eat-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; text-align: left; }
-/* «چقدر بخورم؟» and «ثبت» side by side, the foods ticked named above them (2026-12-20, art/sahm/two-buttons.html «الف») */
+/* «چقدر بخورم؟» and «ثبت» side by side, the foods ticked named above them (2026-12-20, mockup «الف») */
 .eat-bars { position: sticky; bottom: calc(var(--safe-b) + 4px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: -8px; padding-top: 6px; background: var(--surface); }
 .eat-bars p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eat-bars .eat-bar { position: static; margin: 0; justify-content: center; }
@@ -669,8 +669,6 @@ button.pval:active { background: var(--surface-2); }
 .chips { flex-wrap: wrap; }
 
 /* progress */
-.weigh-form { align-items: flex-end; }
-.weigh-form .btn { min-height: 50px; }
 .chart { width: 100%; height: auto; display: block; margin-top: 10px; direction: ltr; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
 .chart .ax { fill: var(--muted); font-size: 10px; font-family: inherit; }
@@ -770,7 +768,6 @@ img[data-img]:not([src]) { visibility: hidden; }
 .mag-item:not(.unread):not(.lead) b { font-weight: 500; }
 .mag-teaser { background: linear-gradient(135deg, var(--ai-soft), var(--surface) 65%); touch-action: pan-y; user-select: none; transition: transform .22s ease, opacity .22s ease; }
 .mag-ask { margin-top: 4px; }
-.mag-next { text-align: center; margin: 4px 0 0; }
 .mag-article { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
 .mag-article > h2 { font-size: 1.45rem; font-weight: 800; line-height: 1.5; }
 .mag-lede { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.9; }
@@ -852,76 +849,8 @@ body.kb .chat-bar { padding-bottom: 8px; }
 .send { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: var(--ai); color: var(--ai-ink); display: grid; place-items: center; cursor: pointer; }
 .send:disabled { opacity: .4; }
 
-/* diet-plan mode */
-.mode-seg { margin-bottom: 12px; }
-.tile.wide { grid-column: 1 / -1; }
-.plan-card .bar { margin: 6px 0 8px; }
-.plan-bar i { background: var(--accent); transition: width .3s; }
-.plan-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
-.plan-note summary { list-style: none; cursor: pointer; display: inline-block; }
-.plan-note summary::-webkit-details-marker { display: none; }
-.plan-note .ai-text { margin-top: 4px; color: var(--muted); }
-.slot .meal-head .muted svg { color: var(--accent); display: block; }
-.slot .list-h { margin-top: 12px; }
-.popt {
-  width: 100%; display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; padding: 12px;
-  border: 1.5px solid var(--line); border-radius: 14px; background: transparent; text-align: right; cursor: pointer;
-  transition: border-color .15s, background .15s, opacity .15s;
-}
-.popt:active { background: var(--surface-2); }
-.popt.on { border-color: var(--accent); background: var(--accent-soft); }
-.slot.full .popt:not(.on) { opacity: .5; }
-.tick {
-  flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--line);
-  display: grid; place-items: center; color: var(--accent-ink);
-}
-.popt.on .tick { background: var(--accent); border-color: var(--accent); }
-button.tick { padding: 0; background: transparent; cursor: pointer; }
-.tick svg { width: 16px; height: 16px; }
-.popt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.popt-body strong { font-size: .95rem; }
-.popt-head { display: flex; align-items: center; gap: 8px; }
-.popt-head strong { flex: 1; min-width: 0; }
-.popt-head .chev-d { flex: none; margin-inline-start: auto; color: var(--muted); transition: transform .15s; }
-.popt.open .popt-head .chev-d { transform: rotate(180deg); }
-.popt.open .popt-head.plain strong { display: none; }
-.popt.on .popt-head.plain { display: none; }
-.popt-sum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.popt.open .popt-sum { display: none; }
-.popt-more { display: none; flex-direction: column; gap: 4px; }
-.popt.open .popt-more { display: flex; }
-.popt-more > .was { font-size: .76rem; color: var(--ai); }
-button.tick { position: relative; }
-button.tick::after { content: ''; position: absolute; inset: -12px; }
-.fold-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; color: var(--muted); }
-.fold-btn .chev-d { width: 16px; height: 16px; transition: transform .15s; }
-.fold-btn[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
-.room { margin-top: 8px; color: var(--muted); }
-.room b { color: var(--text); }
-.room.lock { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
-.room.lock svg { flex: none; margin-top: 2px; }
-.slot.locked .meal-head .muted svg { color: var(--muted); }
-.popt-body ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.popt-body li { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; }
-.popt-body li span { color: var(--muted); min-width: 0; }
-.popt-body li b { font-weight: 600; white-space: nowrap; }
-.popt-body li small { color: var(--muted); font-weight: 400; }
-.popt-body li { align-items: center; }
-.popt-body li span { flex: 1; }
-.popt-body li .was { display: block; font-size: .76rem; color: var(--ai); }
-.popt-body li.new span, .popt-body li.new b { color: var(--accent); font-weight: 700; }
-.swap-btn {
-  flex: none; width: 32px; height: 32px; margin: -3px 0; margin-inline-end: -6px; border: 0; border-radius: 50%; background: transparent;
-  color: var(--muted); display: grid; place-items: center; cursor: pointer;
-}
-.swap-btn:active { background: var(--surface-2); color: var(--text); }
-.swap-prev { cursor: default; margin: 4px 0 12px; }
-.swap-hint { margin-top: 12px; text-align: center; }
-.swap-go { margin-top: 14px; }
+/* the estimate button under search results (logFood.js) */
 .food-list .ai-btn { margin-top: 12px; }
-.ai-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; color: var(--ai); }
-.pills.free { margin: 8px 0 0; }
-.pills.free .pill { background: var(--surface-2); }
 
 /* left+right+fit-content: centred, as wide as its text, never squeezed into half the screen */
 .toast {
@@ -1059,7 +988,6 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .hint summary::-webkit-details-marker { display: none; }
 .hint[open] { flex-basis: 100%; }
 .hint p { margin-top: 6px; }
-.range-seg { margin-top: 10px; }
 .mrow { display: grid; grid-template-columns: 1fr 4.2rem 4.2rem; gap: 8px; align-items: center; width: 100%; text-align: start; }
 .mrow > :not(:first-child) { text-align: center; }
 .mhead { color: var(--muted); font-size: .8rem; padding: 0 2px 4px; border-bottom: 1px solid var(--line); }
@@ -1108,8 +1036,6 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .me-tile small { font-size: .8rem; }
 
 /* shopping list */
-.pill-btn { border: 0; cursor: pointer; font-family: inherit; }
-.pill-btn:active { background: var(--surface-2); }
 .shop-add { display: flex; align-items: flex-end; gap: 8px; }
 .shop-amt { width: 6.2rem; flex: none; }
 .shop-plus { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
@@ -1121,6 +1047,11 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .shop-name small { color: var(--muted); font-size: .8rem; font-weight: 400; }
 .shop-name .shop-who { color: var(--accent); }
 .shop-row.done .shop-who { color: var(--muted); }
+.tick {
+  flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--line);
+  display: grid; place-items: center; color: var(--accent-ink);
+}
+.tick svg { width: 16px; height: 16px; }
 .shop-row .tick { margin: 0; }
 .shop-row.done .tick { background: var(--accent); border-color: var(--accent); }
 .shop-row.done .shop-name { color: var(--muted); font-weight: 400; text-decoration: line-through; }
@@ -1130,10 +1061,9 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .shop-row.shop-edit input.shop-amt { flex: none; width: 5.5rem; }
 .shop-got-h { display: flex; align-items: baseline; justify-content: space-between; margin-top: 6px; }
 .shop-acts { margin-top: 16px; gap: 8px; }
-.shop-note, .shop-link { display: flex; align-items: center; gap: 6px; }
+.shop-note { display: flex; align-items: center; gap: 6px; }
 .shop-note { color: var(--muted); margin: 0 0 8px; }
-.shop-note svg, .shop-link svg { flex: none; }
-.shop-link { margin-top: 10px; }
+.shop-note svg { flex: none; }
 
 /* barcode scanner (ui/barcode.js): full-screen camera above the sheets, below toasts */
 .scan { position: fixed; inset: 0; z-index: 70; background: #000; color: #fff; }
@@ -1270,8 +1200,6 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
   content: ''; position: absolute; top: 8px; inset-inline-start: calc(50% + 8px);
   width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--nav-bg);
 }
-.fam-card > h2 { margin-bottom: 10px; }
-.fam-card summary h2 { margin: 0; }
 .fam-how-link { display: block; margin: 4px auto 0; }
 .fam-how { margin: 4px 0 10px; padding-inline-start: 18px; display: grid; gap: 6px; }
 .fam-how + p { margin-bottom: 14px; }
@@ -1322,7 +1250,7 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 /* ---------------- «پرنیان»: a finish earned in «جوایز» (js/domain/rewards.js), over any palette ----------------
    Deep fabric colour, a fine matte grain, a soft sheen falling across the page and the cards, and plush
    cards and buttons with a gentle inner shadow. Made only of the palette's own variables, so it works
-   with نعنا, انار and کاشی, light or dark. Sample it came from: art/themes/plush.html. */
+   with نعنا, انار and کاشی, light or dark. */
 :root {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -1669,7 +1597,7 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 @media (prefers-reduced-motion: reduce) { .rw-buddy { animation: none; } }
 
 /* «تنگاتنگ» (a game in «جوایز»): the poster's picture (js/ui/ttArt.js) — its own night sky in every palette,
-   since it is a poster; design 1 «سفر به خانه» of art/promo/tangatang.html */
+   since it is a poster; design 1 «سفر به خانه» */
 .rw-show.rw-tangatang { background: #07061c; }
 .rw-tangatang::before { display: none; }
 .tt-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

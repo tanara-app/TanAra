@@ -14,9 +14,6 @@
               down from text or a photo, a lighter version of one, or a new and simple
               dish to try that fits what is left of the day
     title     a short name for a chat conversation
-    plan      a two-week diet plan: options with amounts for each meal, from the food bank
-    plan_option  one more option for one meal of the current plan
-    plan_swap    foods that can replace one food inside an option of the plan
     food_tags    health tags (purine, sugary, fatty…) of the foods they added or wrote as recipes
     magazine  one magazine article, researched with real web search limited to trusted
               health sources; every source link shown comes from the search results
@@ -58,8 +55,8 @@ const json = (body: unknown, status = 200) =>
 // Frozen, so it stays a cacheable prefix. Anything that changes goes in the data block.
 // What each medical condition of the profile (profile.conditions, by key) means for food and
 // advice. Only well-established guidance; the app itself keeps the tagged foods (AVOID in
-// js/domain/health.js) out of diet plans, this is everything else. Kept in step with that file.
-const CONDITION_GUIDE = `Medical conditions (profile.conditions holds these keys). Apply what fits the ones they have, in everything: the chat, diet plans, swaps, recipes, shopping, tips and articles. Foods in the bank may carry health tags: purine (organ meats, کله‌پاچه, سیرابی, anchovy/sardine, shellfish), sweetDrink (soda, any juice, sweetened drinks), sugary (sweets, jam, honey, sugar, dishes cooked with sugar), fatty (fried, fatty or processed red meat, butter, cream), salty (pickles, sausage, chips, کشک, دوغ, Iranian white cheese, instant soups), potassium (200 mg or more a serving: banana, orange and its juice, dates and dried fruit, pomegranate, melon, tomato, potato, spinach, legumes, milk and yoghurt, nuts), phosphorus (dark cola, processed meat, dairy, nuts, chocolate, cheesy fast food). The app drops options with a tag their condition keeps out, so never build one around such a food; an own food without tags may still be one of these, so judge it by its name the same way.
+// js/domain/health.js) out of what it suggests, this is everything else. Kept in step with that file.
+const CONDITION_GUIDE = `Medical conditions (profile.conditions holds these keys). Apply what fits the ones they have, in everything: the chat, recipes, shopping, tips and articles. Foods in the bank may carry health tags: purine (organ meats, کله‌پاچه, سیرابی, anchovy/sardine, shellfish), sweetDrink (soda, any juice, sweetened drinks), sugary (sweets, jam, honey, sugar, dishes cooked with sugar), fatty (fried, fatty or processed red meat, butter, cream), salty (pickles, sausage, chips, کشک, دوغ, Iranian white cheese, instant soups), potassium (200 mg or more a serving: banana, orange and its juice, dates and dried fruit, pomegranate, melon, tomato, potato, spinach, legumes, milk and yoghurt, nuts), phosphorus (dark cola, processed meat, dairy, nuts, chocolate, cheesy fast food). The app drops options with a tag their condition keeps out, so never build one around such a food; an own food without tags may still be one of these, so judge it by its name the same way.
 - diabetes / prediabetes: no sugary or sweetDrink foods; whole grains, legumes, vegetables, protein and fibre at every meal; spread carbohydrate evenly over the day; fruit whole, not juice. Prediabetes: losing 5–7% of weight and 150 minutes of activity a week roughly halve the risk of diabetes (DPP) — say so when it helps. With diabetes drugs (insulin, glibenclamide, gliclazide) no skipped meals.
 - lipids (high LDL cholesterol or triglycerides, or low HDL): less saturated fat (fatty red meat, butter, cream, کله‌پاچه, fried food, full-fat cheese in big amounts), none of sugary or sweetDrink (sugar and refined carbohydrate raise triglycerides most); more oats, barley (جو), legumes, vegetables, nuts, olive or liquid vegetable oil, and fish twice a week. Weight loss lowers triglycerides a lot. Regular activity is part of the treatment: it is the main thing that raises a low HDL (under 40 mg/dL in men, 50 in women) and it lowers triglycerides too, so encourage at least 150 minutes a week of brisk walking or more, spread over the week and built up slowly, and ask what they do now if they log none. No food raises HDL much; not smoking does. On a statin (atorvastatin, simvastatin, lovastatin): no grapefruit.
 - liver (fatty liver, MASLD): losing 7–10% of weight is the treatment and reverses it, so steady loss matters, at most about 1 kg a week; no sugary or sweetDrink (fructose feeds liver fat), less saturated fat and fried food; a Mediterranean-style pattern; coffee without sugar is fine. Never fast loss or crash dieting.
@@ -179,7 +176,7 @@ type Ctx = {
   occasions?: { name: string; day: string; inDays: number; days: number }[];
   energy?: any;
   measure?: { weigh: boolean; waist: boolean } | null;
-  mode?: string; plan?: any; magazine?: any[]; focus?: string; tip?: { title: string; body: string } | null; recipes?: any[];
+  magazine?: any[]; focus?: string; tip?: { title: string; body: string } | null; recipes?: any[];
   shopping?: { name: string; amount?: string; for?: string }[];
   checkins?: any[];
   labs?: any[];
@@ -237,7 +234,6 @@ function signText(s: any) {
   if (s.logging) out.push(`logged ${s.logging.now} days last week, usually ~${r1(s.logging.before)}`);
   if (s.scale) out.push(`no weigh-in for ${Math.round(Number(s.scale.days)) || 0} days (last ${isDay(s.scale.last) ? s.scale.last : "-"}), after weighing regularly`);
   if (s.over) out.push(`${s.over.days} well-logged days last week ~${s.over.by} kcal over target`);
-  if (s.plan) out.push(`diet plan followed ${s.plan.now}% of occasions last week, ${s.plan.before}% before`);
   return out.join("; ") || "nothing (they opened it themselves)";
 }
 
@@ -261,7 +257,6 @@ function sections(c: Ctx) {
   };
   const { rows: foods, toId } = foodAliases(c);
   const kinds: Record<string, string> = { event: "upcoming event", image: "inspiring photo", before: "photo of themselves before", quote: "motivational sentence" };
-  const pl = c.plan;
   const detailFrom = addDays(c.today, -(DETAIL_DAYS - 1));
   const between = (from: string, to: string) => `# Every food logged from ${from} to ${to} (day | meal | food | qty unit | kcal | protein)\n${entries.filter(e => e.day >= from && e.day <= to).sort((a, b) => (a.day + a.created_at < b.day + b.created_at ? -1 : 1)).map(entryLine).join("\n") || "none"}`;
 
@@ -272,15 +267,11 @@ function sections(c: Ctx) {
     now: () => `# Now\ntoday: ${c.today}${c.todayFa ? ` (${c.todayFa})` : ""}${c.now ? `, local time ${c.now}` : ""}${c.lateNight ? `\nIt is after midnight, but the app's day starts at 05:00: this is still the night of ${c.today}, and what they eat or log now belongs to that day.` : ""}`,
     profile: () => `# Profile (from the onboarding questionnaire)\n${JSON.stringify(c.profile || {})}${c.targets?.teen ? `\n\n${TEEN}` : ""}${c.targets?.hold && HOLDS[c.targets.hold] ? `\n\n${HOLDS[c.targets.hold]}` : ""}${c.targets?.nursing ? `\n\n${NURSING}` : ""}${(c.profile as any)?.glucoseMeds ? `\n\n${GLUCOSE}` : ""}${(c.profile as any)?.glucoseMeds || SGLT2_RE.test(String((c.profile as any)?.medications || "")) ? `\n\n${SGLT2}` : ""}`,
     targets: () => c.targets ? `# Daily targets\ncalories: ${c.targets.kcal} kcal, protein: ${c.targets.protein} g, safety floor (never go below): ${c.targets.floor} kcal` : "",
-    mode: () => `# Mode they are using now\n${c.mode === "plan" ? "رژیم (diet plan)" : "شمارش کالری (calorie counting)"}`,
-    plan: () => pl ? `# Current diet plan (you designed it), ${pl.start} to ${pl.end}, for ${pl.kcal} kcal/day\n${(pl.slots || []).map((s: any) => `## ${s.slot} — they pick ${s.pick}\n${s.options.map((o: string, n: number) => `${n + 1}. ${o}`).join("\n")}`).join("\n")}\nFree when hungry: ${(pl.free || []).join("، ") || "-"}\nWhat you told them about it: ${pl.note || "-"}${pl.previous ? `\nPlan before it: from ${pl.previous.start}, ${pl.previous.kcal} kcal/day, ${pl.previous.adherence.done} of ${pl.previous.adherence.of} occasions eaten as planned` : ""}` : "",
     pattern: () => {
       const m = c.pattern;
       if (!m) return "";
-      const use = m.use?.days ? `\nOptions of the current plan, times picked over ${m.use.days} days with a tick: ${m.use.options.map((o: any) => `${o.slot} «${o.title}» ${o.n}`).join("، ")}` : "";
-      return `# How they really eat (the app worked this out from ${m.days} full days they chose for themselves, in the last 60)\nShare of the day's calories: ${Object.entries(m.eaten).map(([k, v]) => `${k} ${v}%`).join(", ")}\nUsual foods, by meal (food: usual amount, times logged):\n${Object.entries(m.usual).map(([k, l]: any) => `${k}: ${l.map((u: any) => `${u.name} ${u.qty} ${u.unit}, ${u.n}×`).join("؛ ")}`).join("\n")}${use}`;
+      return `# How they really eat (the app worked this out from ${m.days} full days they chose for themselves, in the last 60)\nShare of the day's calories: ${Object.entries(m.eaten).map(([k, v]) => `${k} ${v}%`).join(", ")}\nUsual foods, by meal (food: usual amount, times logged):\n${Object.entries(m.usual).map(([k, l]: any) => `${k}: ${l.map((u: any) => `${u.name} ${u.qty} ${u.unit}, ${u.n}×`).join("؛ ")}`).join("\n")}`;
     },
-    adherence: () => pl ? `# Following the plan, last 4 weeks (day | occasions eaten as planned of that day's occasions: 5, or 3 on a Ramadan fasting day; the last row, today, is still in progress)\n${(pl.days || []).map((d: any) => `${d.day} | ${d.done}/${d.of}`).join("\n") || "none"}${(pl.rooms || []).length ? `\n\n# Today's occasions changed by off-plan food (the app takes calories eaten over an occasion's share first from earlier occasions of the same day that were skipped or left short, then from the later ones, at most 30% of each, and shows their options smaller)\n${pl.rooms.map((r: any) => `${r.slot}: ${r.left >= 0 ? `${r.left} kcal left` : `${-r.left} kcal over`}${r.owed ? `, after ${r.owed} kcal taken off for ${r.back ? "a later occasion's excess" : "earlier occasions"}` : ""}${r.locked ? ", options locked" : ""}`).join("\n")}` : ""}` : "",
     weights: () => `${c.trend ? `# The app's weight figures (what the Progress screen, «پیشرفت», shows them)\nchange since the first weigh-in (${c.trend.first}): ${c.trend.change > 0 ? "+" : ""}${c.trend.change} kg; pace over the last 4 weeks (a straight line through those weigh-ins): ${c.trend.rate4w == null ? "not enough weigh-ins yet" : `${c.trend.rate4w > 0 ? "+" : ""}${c.trend.rate4w} kg/week`}\nWhen you give a change or a pace, use these exact figures (they see them on «پیشرفت»); never work out your own from the list below. If you need a different window, name it plainly (e.g. "since 1 Aban") so it is not mistaken for these.\n\n` : ""}# Weigh-ins (day | kg), all\n${[...(c.weights || [])].sort((a, b) => (a.day < b.day ? -1 : 1)).map(w => `${w.day} | ${r1(w.kg)}`).join("\n") || "none yet"}${(c.waists || []).length ? `\n\n# Waist measurements (day | cm)${(c.profile as any)?.heightCm ? `; height ${(c.profile as any).heightCm} cm` : ""}\n${[...c.waists!].sort((a, b) => (a.day < b.day ? -1 : 1)).map(w => `${w.day} | ${r1(w.cm)}`).join("\n")}` : ""}${c.measure?.weigh || c.measure?.waist ? `\n\nDue today in the app's check-in (one form on the Progress screen, «پیشرفت», takes both): ${[c.measure.weigh ? "weight" : "", c.measure.waist ? "waist" : ""].filter(Boolean).join(" and ")}` : ""}`,
     phase: () => {
       const ph = c.phase;
@@ -671,37 +662,6 @@ function correction(tool: string, input: any, c: Ctx, toId: Map<string, string>)
 /* ---------------- one-shot modes ---------------- */
 
 const str = (d = "") => ({ type: "string", description: d });
-const planItems = {
-  type: "array",
-  items: {
-    type: "object",
-    properties: { food_id: str("exact id from the food bank"), qty: { type: "number", description: "in that food's own unit, a multiple of 0.5; grams when its unit is گرم" } },
-    required: ["food_id", "qty"], additionalProperties: false,
-  },
-};
-const planOption = {
-  type: "object",
-  properties: { title: str("2–4 Persian words naming the option"), items: planItems },
-  required: ["title", "items"], additionalProperties: false,
-};
-const planSlot = {
-  type: "object",
-  properties: { pick: { type: "integer", enum: [1, 2], description: "how many of the options they eat at this occasion" }, options: { type: "array", items: planOption } },
-  required: ["pick", "options"], additionalProperties: false,
-};
-const PLAN_RULES = `Rules for every option:
-- Use ONLY foods from their food bank, by exact food_id. Quantity is in that food's own unit (as listed in the bank), in multiples of 0.5 — or in grams (multiples of 10) for foods whose unit is «گرم».
-- Work out the calories from the bank (kcal per unit × qty) and land within ±10% of the budget. The app recomputes every number and drops options that miss, so do the arithmetic.
-- Every option must be a meal an Iranian household would actually put on the table together at that time of day — the way it is really eaten, not a list of foods that only adds up on paper. Before keeping an option, ask: would someone serve these on one tray? If not, drop it.
-  - A ready dish is a meal on its own: حلیم، عدسی، آش، کله‌پاچه، خوراک لوبیا، املت، کوکو، خورش with rice, کباب with rice or bread. Pair it only with what traditionally goes beside it (bread, the usual garnish, salad, yogurt, دوغ, tea) — never with another protein that has nothing to do with it (حلیم with egg, عدسی with chicken, آش with tuna). If a dish is short on protein, lower its amount and choose another option for protein, don't bolt on an unrelated protein.
-  - Respect the time of day: breakfast foods (نان و پنیر، تخم‌مرغ، عدسی، حلیم، املت، کره و مربا) at breakfast; rice and خورش at lunch or dinner, not at breakfast or as a snack.
-  - Keep the parts of an option from the same kind of meal: نان و پنیر و گردو، نان و پنیر و گوجه و خیار، املت با نان، برنج و خورش و سالاد، ساندویچ مرغ و خیارشور، ماست و میوه. Not bread with fruit and tuna, not rice with egg and cheese.
-  - The title names the meal as people call it (e.g. «عدسی با نان»، «چلو جوجه و سالاد»), not a list of ingredients.
-- Household amounts a person can measure without a scale; 1–4 foods per option. At most 2 pieces of fruit in one option, and a sweet only as a small portion: the app caps these and drops an option that then misses its budget, so pair a fruit with dairy or nuts instead of piling it up.
-- Home-cooked خورش and fried dishes in the bank are listed without their cooking oil (their name says «بدون روغن»). Wherever an option has one, add the bank's oil food («روغن خورش / غذا») at 0.5 قاشق غذاخوری, so the calories are what is really on the plate — unless planPrefs.notes says they cook without oil.
-- Respect profile.planPrefs (dislikes, allergies, notes) strictly, and their medical conditions as the "Medical conditions" rules say: no food with a tag their condition keeps out (gout: purine, sweetDrink; diabetes and prediabetes: sweetDrink, sugary; lipids and liver: fatty, sweetDrink, sugary; heart: fatty, salty; bp, stones, kidney: salty; gallstone and reflux: fatty; potassium: potassium; phosphorus: phosphorus), and the same for an own food without tags that is plainly one of those — the app drops such options anyway. Constipation: legumes, whole grains, vegetables and fruit across the options. Reflux: dinner options light, not large. Kidney (reduced function): protein is a limit, keep each meal's protein moderate. Prefer foods they actually log and like over foods they never eat.
-- Foods marked «own» in the bank are ones they added themselves: what they really buy and eat, so these come first. Wherever an own food suits the occasion and can play the same role as a starter food (their bread for a starter bread, their yogurt, cheese, drink or fruit for a starter one), use the own food. Use a variety of them across the plan, not the same one or two everywhere, and fall back on starter foods only for what their own foods don't cover (a main dish, a vegetable, a protein they haven't added). All the rules above still apply. Own foods that work against the goal (soda, ice cream, chips, sweets) get no special treatment: at most the one modest treat option among the snacks, and no soda.`;
-
 // `data`: the sections this mode needs — nothing else is sent. `shared`: sections that stay
 // the same between calls made in a row (the food bank); only those are worth caching.
 // `image`: the request carries a photo (input.image, base64 JPEG) for the model to look at;
@@ -711,64 +671,6 @@ type OneShot = {
   system?: string; shared?: (S: Sections) => string[]; data?: (S: Sections, i: any) => string[];
 };
 const ONE_SHOT: Record<string, OneShot> = {
-  plan: {
-    effort: "medium",
-    max_tokens: 20000,
-    data: (S) => [S.now(), S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.mode(), S.foods(), S.plan(), S.pattern(), S.adherence(), S.weights(), S.totals(), S.recent(), S.reviews(), S.checkins()],
-    schema: {
-      type: "object",
-      properties: {
-        note: str("2–3 short Persian sentences for the person"),
-        slots: {
-          type: "object",
-          properties: { breakfast: planSlot, snack1: planSlot, lunch: planSlot, snack2: planSlot, dinner: planSlot },
-          required: ["breakfast", "snack1", "lunch", "snack2", "dinner"], additionalProperties: false,
-        },
-        free: { type: "array", items: { type: "object", properties: { food_id: str() }, required: ["food_id"], additionalProperties: false } },
-      },
-      required: ["note", "slots", "free"], additionalProperties: false,
-    },
-    prompt: (i) => `Design their diet plan for the next ${Number(i.days) || 14} days, the way a dietitian's choice list works: not a day-by-day menu, but one fixed pattern — for each of five eating occasions a list of interchangeable options, each with exact amounts. They choose among the options every day, so the options of one occasion must be nutritionally equivalent.
-
-Daily target: ${i.kcal} kcal, ${i.proteinMax ? `protein about ${i.protein} g and NOT more (reduced kidney function: this is a limit, not a minimum; a moderate protein source per main meal, no protein-heavy options)` : `protein at least ${i.protein} g`}. Calorie budget per occasion: breakfast ${i.budgets?.breakfast}, snack1 (morning) ${i.budgets?.snack1}, lunch ${i.budgets?.lunch}, snack2 (afternoon) ${i.budgets?.snack2}, dinner ${i.budgets?.dinner}.
-
-For each occasion:
-- pick: 1 means they eat one option, and each option equals the whole budget. 2 means they eat any two, and each option equals HALF the budget (use this where mixing two small things is natural, e.g. snacks, or a breakfast of two parts). Decide per occasion.
-- options: 5–6 for breakfast, lunch and dinner; 4–5 for each snack. Make them genuinely different from each other (different protein source, different base), so two weeks don't get boring.
-- Breakfast, lunch and dinner options each contain a real protein source (the options of one meal close to each other in protein, so whichever they pick the day adds up), and lunch and dinner options include a vegetable or salad from the bank, so that any combination they choose reaches the protein target and at least 3 vegetable servings a day. Snacks: fruit, dairy, nuts and the like; one modest treat option is fine.
-
-${PLAN_RULES}
-
-If the data has "How they really eat", this plan is for that person, not for an average one. The budgets above already follow their habits, so don't fight them. At each occasion build about two options out of three around the foods they usually have at that meal, near their usual amounts (the app fits the amounts to the budget), and make the rest something new from the bank that suits them, their own foods first. An option of the current plan they never picked (when they have ticked for a while) is not worth keeping as it is. Their habits are where you start, not the goal: the protein target and the vegetables still have to be met, so where their usual food falls short, change it. When an occasion's budget is under about 150 kcal use pick 1 and simple options (a piece of fruit, a small dairy).
-
-${i.ramadan ? `Ramadan falls within this plan. On a day they fast the app shows three occasions made from these same options, amounts refitted: سحری from the LUNCH options (40% of the day), افطار from the BREAKFAST options (30%), شام from the DINNER options (30%). So make most breakfast options work as an Iranian iftar too (e.g. نان و پنیر و سبزی، عدسی، آش، حلیم، شیر، with a date or tea where the bank has them), and most lunch options filling and fine before a long fast (protein and whole grains or legumes, not salty or very sweet). Say this in the note in one sentence.
-
-` : ""}free: up to 8 foods from the bank that are so low in calories they can be eaten freely when hungry: non-starchy vegetables (raw or cooked), salad without dressing, and drinks with next to no calories (unsweetened tea, water). No fruit, nuts, dates, sugar, biscuits or anything sweetened, however small one piece is — the app drops them.
-
-note: 2–3 short Persian sentences to them: the idea behind this plan, naming a few of their own foods it uses; if it is built on how they really eat, say in plain words what you took from their habits and what you changed. ${i.include?.length ? `They just added these foods to the bank and want them in the plan: ${i.include.map((n: string) => `«${n}»`).join("، ")} — work each into at least one suitable option and say so. Keep the rest close to the current plan in the data.` : "If the data has an earlier plan, look at the weight change over it and how closely it was followed (the adherence table and what they logged), keep what worked, change what they skipped, and say in the note what you changed and why."}`,
-  },
-  plan_option: {
-    effort: "low",
-    shared: (S) => [S.profile(), S.targets(), S.foods()],
-    data: (S) => [S.plan(), S.pattern()],
-    schema: planOption,
-    prompt: (i) => `${i.fill ? `A new diet plan is being made and «${i.slot}» needs one more option.` : `They have none of the current options for «${i.slot}» at hand or don't feel like them.`} Give ONE more option for that occasion of their diet plan, worth about ${i.kcal} kcal, clearly different from these existing ones:\n${(i.existing || []).map((o: string) => `- ${o}`).join("\n")}\n\n${PLAN_RULES}`,
-  },
-  plan_swap: {
-    effort: "low",
-    shared: (S) => [S.profile(), S.targets(), S.foods()],
-    schema: {
-      type: "object",
-      properties: {
-        foods: {
-          type: "array",
-          items: { type: "object", properties: { food_id: str("exact id from the food bank"), why: str("2–5 Persian words: why it fits") }, required: ["food_id", "why"], additionalProperties: false },
-        },
-      },
-      required: ["foods"], additionalProperties: false,
-    },
-    prompt: (i) => `In their diet plan, one option for «${i.slot}» is: ${i.option}. They like it but don't have «${i.food}» or don't want it, and want to replace only that food (about ${Math.round(Number(i.kcal)) || "?"} kcal of it); the rest stays. Suggest up to 3 foods from their food bank that can take its place: the same role in the meal (bread for bread, a protein source for a protein source, fruit for fruit), something an Iranian would really eat together with the rest of the option (no egg next to حلیم, no tuna next to آش), and not already in it. Best first, and among equally good ones their own foods (marked «own») before starter foods. The app sets the amounts itself (same calories), so give only the foods. Respect profile.planPrefs (dislikes, allergies, notes) and medical conditions in the profile strictly. If nothing in the bank fits, return an empty list.`,
-  },
   // health tags of the foods they added or wrote as a recipe (see js/ai/foodTags.js)
   food_tags: {
     effort: "low",
@@ -814,7 +716,7 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
   },
   review: {
     effort: "medium",
-    data: (S, i) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.activity(), S.mode(), S.plan(), S.adherence(), S.weights(), S.totals(), S.entries(String(i.week_start), addDays(String(i.week_start), 6)), S.reviews(), S.checkins()],
+    data: (S, i) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.activity(), S.weights(), S.totals(), S.entries(String(i.week_start), addDays(String(i.week_start), 6)), S.reviews(), S.checkins()],
     schema: {
       type: "object",
       properties: { analysis: str("Persian, simple Markdown, max ~110 words"), next_goal: str("one small, concrete goal, max ~14 words") },
@@ -824,7 +726,7 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
   },
   progress: {
     effort: "medium",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.energy(), S.mode(), S.adherence(), S.weights(), S.totals(), S.reviews(), S.checkins()],
+    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.energy(), S.weights(), S.totals(), S.reviews(), S.checkins()],
     schema: { type: "object", properties: { text: str("Persian, simple Markdown, max ~110 words") }, required: ["text"], additionalProperties: false },
     prompt: () => `Analyse their weight trend for the Progress screen: the overall direction and pace (the pace is the app's 4-week figure shown right above your text, so give that one; read the direction from weekly averages, not single weigh-ins — daily water swings are normal), how it relates to their eating, whether the pace is healthy (0.25–1 kg/week is a good range while losing; in maintenance or on a diet break, holding steady is the aim), and one encouraging, practical next step. If there are waist measurements, read them together with the weight: a shrinking waist with a flat weight is progress. If measured energy use is in the data and differs from the formula by more than about 150 kcal, say in one sentence what that means for their target. If there are too few weigh-ins, say what's needed.`,
   },
@@ -839,7 +741,7 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
   checkin: {
     effort: "medium",
     max_tokens: 6000,
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.mode(), S.plan(), S.adherence(), S.activity(), S.occasions(), S.weights(), S.totals(), S.recent(), S.reviews(), S.motivations(), S.checkins()],
+    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.activity(), S.occasions(), S.weights(), S.totals(), S.recent(), S.reviews(), S.motivations(), S.checkins()],
     schema: {
       type: "object",
       properties: {
@@ -864,7 +766,7 @@ In their own words: ${i.said ? `«${String(i.said).slice(0, 1500)}»` : "-"}
 ${f ? `This follows the check-in of ${f.day}, whose plan ${f.outcome === "some" ? "only partly worked" : "did not work"} (plan: ${(f.steps || []).join(" / ")}; goal: ${f.goal || "-"}). Find what got in the way; keep what helped, change or shrink what didn't — a smaller, easier plan beats a better one they won't do.` : ""}
 
 1. cause: Find the most likely root cause (or two that feed each other), not the symptom. "Eating more" is a symptom; tiredness, stress or low mood, poor sleep, boredom, loneliness, a changed routine, social pressure, a monotonous diet, all-or-nothing thinking after one bad day, hunger from too strict a target, or results that seem to stall are causes. Put what they said next to the record: which days, meals and times went over or went unlogged (evenings? weekends? after a certain date?), whether logging stopped first, sleep- or work-related patterns, how activity changed, what their weekly reviews said was hard, events around those dates. Quote one or two concrete facts from the data. If their words and the data point different ways, say so gently. If they picked «نمی‌دانم چرا», offer your best reading from the data as a question to consider. If the data is thin, say what you are inferring from. Kind, no blame; a slip is information, not failure.
-2. steps: exactly 3, each an "if/when …, then I …" plan aimed at THAT cause, small enough to do this week and specific to their life and food (their food bank, plan, schedule). Examples of matching a cause: stress or low mood → a non-food way to wind down at the hour it hits, and a planned satisfying snack instead of grazing; poor sleep → a sleep anchor plus a protein-rich breakfast; boredom or evening grazing → a plan for that hour; a monotonous diet → new options («برنامه‌ی تازه» or «یک گزینه‌ی دیگر» in «رژیم», a new recipe in «رسپی‌ها»); tired of logging → make it lighter (a photo of the plate, or just the main meals, for now); social events → a plan for the next one; lost motivation → reconnect with their own saved motivations (quote one if they have it), and a visible small win; no visible results → remind that the waist and the weekly mean matter more than one weigh-in; too hungry → check the target is not too strict, more protein and volume. Use app features where they truly help (photo logging, reminders, the «تحرک» pill, «انگیزه‌ها», the diet plan), by their names.
+2. steps: exactly 3, each an "if/when …, then I …" plan aimed at THAT cause, small enough to do this week and specific to their life and food (their food bank, schedule). Examples of matching a cause: stress or low mood → a non-food way to wind down at the hour it hits, and a planned satisfying snack instead of grazing; poor sleep → a sleep anchor plus a protein-rich breakfast; boredom or evening grazing → a plan for that hour; a monotonous diet → new options («برنامه‌ی تازه» or «یک گزینه‌ی دیگر» in «رژیم», a new recipe in «رسپی‌ها»); tired of logging → make it lighter (a photo of the plate, or just the main meals, for now); social events → a plan for the next one; lost motivation → reconnect with their own saved motivations (quote one if they have it), and a visible small win; no visible results → remind that the waist and the weekly mean matter more than one weigh-in; too hungry → check the target is not too strict, more protein and volume. Use app features where they truly help (photo logging, reminders, the «تحرک» pill, «انگیزه‌ها», the diet plan), by their names.
 3. first_step: one tiny thing to do today that starts it.
 4. goal: one small checkable goal for the week, connected to the cause.
 Never suggest eating less to "make up" for the slip, skipping meals, or anything under the safety floor. In maintenance, the aim is back into the band, not a new diet.${care ? " They may have a history of disordered eating: no restriction, counting, compensating or weighing advice at all; focus on regular meals, feelings, self-kindness and support, and suggest staying in touch with a professional in support." : ""}
@@ -879,7 +781,7 @@ support: leave it EMPTY unless one of these applies, then write it warmly and pl
   // a few days before an occasion that makes eating harder (یلدا، نوروز، رمضان، their own events)
   occasion: {
     effort: "low",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.mode()],
+    data: (S) => [S.now(), S.profile(), S.targets(), S.phase()],
     schema: { type: "object", properties: { text: str("Persian, simple Markdown, max ~90 words") }, required: ["text"], additionalProperties: false },
     prompt: (i, c) => `«${i.name}» is ${Number(i.inDays) === 0 ? "today" : `in ${i.inDays} days`} (${i.day}${Number(i.days) > 1 ? `, lasting about ${i.days} days` : ""}). Write them a short, practical plan for it as 3–4 "if this happens, I will…" lines (implementation intentions), specific to this occasion and to Iranian customs around it (e.g. آجیل و شیرینی و میوه‌ی شب یلدا، دید و بازدید نوروز، افطار و سحری), plus one line on what to do the day after if it went over: back to the usual routine, no making up for it by eating less. ${["yes", "unsure"].includes((c.profile as any)?.edHistory) ? "They may have a history of disordered eating: nothing about restricting, counting, compensating or weighing; focus on regular meals, enjoying the occasion and being kind to themselves." : "Enjoying the occasion is part of the plan; no banning foods."} Fit it to their phase. No greeting.`,
   },
@@ -1311,7 +1213,7 @@ async function runMagazine(ctx: Ctx, input: any, use: Use) {
   const S = sections(ctx);
   // No food bank and no article list (the prompt already names the earlier titles). Cached:
   // the search loop re-reads this prefix on every step.
-  const system = systemBlocks(block([S.now(), S.profile(), S.targets(), S.phase(), S.energy(), S.mode(), S.plan(), S.adherence(), S.weights(), S.totals(), S.recent(), S.reviews()]), "", NOTE);
+  const system = systemBlocks(block([S.now(), S.profile(), S.targets(), S.phase(), S.energy(), S.weights(), S.totals(), S.recent(), S.reviews()]), "", NOTE);
   const seen = new Set<string>(); // every URL the search really returned
   for (let turn = 0; turn < 5; turn++) {
     const msg: any = await (anthropic.beta.messages.stream({
@@ -1370,10 +1272,10 @@ function runChat(ctx: Ctx, history: any[], images: unknown, use: Use) {
   const S = sections(ctx);
 
   // Cached prefix: tools, prompt, and everything that doesn't change while they chat.
-  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.mode(), S.foods(), S.recipes(), S.magazine(), S.motivations(), S.reviews(), S.checkins(), S.notes(), S.plan(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
+  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.magazine(), S.motivations(), S.reviews(), S.checkins(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
   // What changes by the minute goes after the conversation, so it never breaks the cache:
   // the next message finds everything up to this one already cached.
-  const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.adherence(), S.shopping(), S.tip(), S.focus()])}\n</live_data>`;
+  const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.shopping(), S.tip(), S.focus()])}\n</live_data>`;
   // Photos ride only on the message they were sent with; later turns see the «[عکس غذا]» mark.
   const list = Array.isArray(images) ? images : images != null ? [images] : [];
   const photo = list.filter(okImage).slice(0, MAX_CHAT_PHOTOS).map(v => imageBlock(v as string));

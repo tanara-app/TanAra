@@ -25,8 +25,7 @@ import { foodBounds, STRETCH, SHRINK, DROP_ORDER, isSweet } from './portion.js';
 
 // The version written beside each suggestion (entries.fit.v): 2 from the release on 2026-11-20, 3 from that evening
 // (the clinical review's weights and limits, the whole day of phase 4, habits per meal of phase 5). Raise it whenever
-// the answers change, so the weeks of each can be measured apart (SAHM.md).
-export const FIT_V2 = 3;
+// the answers change, so the weeks of each can be measured apart (SAHM.md). Since version 4 (FIT_V4, below) it is fitUsual's.
 const EPS = 1e-9;
 const OVER = 15;                                   // calories over the budget a plate may go (fitMeal's TOL)
 export const underBand = b => Math.max(20, 0.05 * b);
@@ -189,7 +188,7 @@ export function fitPlate(foods, kcal, locked = {}, { proteinMax = null, proteinM
 }
 
 /*
-  «سهم وعده», version 4 (the user, 2026-12-06, mockup «الف» in art/sahm/mockups.html): the member's own plate,
+  «سهم وعده», version 4 (the user, 2026-12-06, mockup «الف»): the member's own plate,
   changed as little as it can be. After two weeks of fitPlate, 41% of its amounts were taken as they were and
   three of four changed by hand were made bigger (SAHM.md, «اولین عددهای دو هفته»): scaling the whole plate to
   the meal's calories gave amounts no one eats (half a glass of دوغ, more date syrup than ارده).

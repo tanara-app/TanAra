@@ -4,7 +4,7 @@
   they sign in if they have to, see which app is asking and what it will be able to do, and allow it or not.
   The answer goes back to Supabase Auth, which sends them on to the app with a code (or a refusal).
 
-  The look is the user's choice of 2026-12-01 (mockup 2 in art/mcp/consent.html). Before signing in the app's
+  The look is the user's choice of 2026-12-01 (mockup 2 of its three). Before signing in the app's
   name can't be shown (Supabase gives it only to a signed-in member), so sign-in comes first and the consent
   screen after it, never an approval without seeing the app's name.
 

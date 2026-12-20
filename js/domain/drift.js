@@ -14,7 +14,6 @@
     (while losing, and never with a possible eating-disorder history; breaks of a month or more in
     weighing go with regain: Helander et al. 2014);
   - over: OVER_DAYS or more well-logged days OVER_KCAL above the target;
-  - plan: in the diet plan, under half the occasions eaten as planned, after keeping to it.
 */
 import { addDays, diffDays } from '../lib/dates.js';
 import { baseMeal } from './meals.js';
@@ -83,15 +82,6 @@ export function overSign(entries, day, kcalOn, marks) {
   return over.length >= OVER_DAYS ? { days: over.length, by: Math.round(mean(over)) } : null;
 }
 
-// adherence(from, to) → { done, of } over the days a plan was in force.
-export function planSign(adherence, day) {
-  const now = adherence(addDays(day, -7), addDays(day, -1));
-  const before = adherence(addDays(day, -21), addDays(day, -8));
-  if (now.of < 15 || before.of < 25) return null;
-  const a = now.done / now.of, b = before.done / before.of;
-  return a < 0.5 && b >= 0.7 ? { before: Math.round(b * 100), now: Math.round(a * 100) } : null;
-}
-
 /*
   Every sign showing on `day`, or null when there are none. `phase` is today's phase: no signs
   on a diet break (its first days bring water weight back), and in maintenance no weight sign.
@@ -99,7 +89,7 @@ export function planSign(adherence, day) {
   disorder history, so stopping weighing is no sign. `paused`: the days of a «مکث» (pause.js); no signs during
   one or in the week after it, since that week's record is the pause.
 */
-export function drift({ entries = [], weights = [], waists = [], phase = 'loss', light = false, kcalOn, adherence = null, marks, care = false, paused = new Set() }, day) {
+export function drift({ entries = [], weights = [], waists = [], phase = 'loss', light = false, kcalOn, marks, care = false, paused = new Set() }, day) {
   if (phase === 'break') return null;
   for (let k = 0; k <= 7; k++) if (paused.has(addDays(day, -k))) return null;
   const signs = {
@@ -108,7 +98,6 @@ export function drift({ entries = [], weights = [], waists = [], phase = 'loss',
     waist: waistSign(waists, day),
     logging: light ? null : loggingSign(entries, day),
     over: light || !kcalOn ? null : overSign(entries, day, kcalOn, marks),
-    plan: adherence ? planSign(adherence, day) : null,
   };
   for (const k of Object.keys(signs)) if (!signs[k]) delete signs[k];
   return Object.keys(signs).length ? signs : null;

@@ -11,10 +11,10 @@
 
   Amounts (fitUsual, version 4, from 2026-12-06): each food at their usual helping; only when the plate is
   over what the meal has left does the app cut, as few foods as it can, and a food it cut shows its usual
-  amount struck through beside the new one in red (the user's mockup «الف», art/sahm/mockups.html). The
+  amount struck through beside the new one in red (the user's mockup «الف»). The
   pencil turns the amounts into boxes to type in; the others are fitted again around one typed. The bookmark keeps the foods as a pack (or updates the pack they came from).
 
-  «ثبت» beside «چقدر بخورم؟» (from 2026-12-20, the user's mockup «الف», art/sahm/two-buttons.html): just logging what was
+  «ثبت» beside «چقدر بخورم؟» (from 2026-12-20, the user's mockup «الف»): just logging what was
   eaten, with no app amounts. The amounts open as boxes at their usual helpings, nothing is fitted, cut or suggested, and the
   entries are marked `fit.plain`, so they stay out of how often the app's amounts are taken (SAHM.md).
 */

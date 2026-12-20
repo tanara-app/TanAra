@@ -7,12 +7,10 @@ import { hideCalls } from '../domain/chatText.js';
 import { chat, ask, aiAvailable, md, focusArticle } from '../ai/hooshvareh.js';
 import { MEALS, mealLabel } from '../domain/stats.js';
 import { CATEGORIES } from '../data/seedFoods.js';
-import { SLOTS, planOn, swapsOn, swapItem, swapAllowed } from '../domain/plan.js';
-import { fa, esc, qtyLabel, norm } from '../lib/fa.js';
+import { fa, esc, qtyLabel } from '../lib/fa.js';
 import { today, relLabel, faDMY, weekLabel } from '../lib/dates.js';
 import { toast, confirmBox, sheet, icon } from './dom.js';
 import { pickPhotos, foodPhoto, cameraIcon } from './photo.js';
-import { applySwap, planRules } from './plan.js';
 import { amountLabel, foodMeta } from './units.js';
 import { saveRecipe } from './recipes.js';
 import { recipeFrom, perUnit } from '../domain/recipe.js';
@@ -103,30 +101,6 @@ const isISO = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 /* ---------------- proposals ---------------- */
 
-// Where a proposed swap lands in today's plan as it is now (null when it no longer fits):
-// the option by its number, the food to replace by its name.
-function swapTarget(a) {
-  const s = store.get();
-  const plan = planOn(s.ai_notes, today());
-  const stored = plan?.slots[a.slot]?.options[Number(a.option) - 1];
-  const food = s.foods.find(f => f.id === a.food_id);
-  if (!stored || !food) return null;
-  const shown = swapsOn(s.ai_notes, today())[stored.id] || stored;
-  const is = i => norm(i.name) === norm(a.from);
-  const index = stored.items.findIndex(is) >= 0 ? stored.items.findIndex(is) : shown.items.findIndex(is);
-  if (index < 0 || shown.items.some(i => i.food_id === food.id)) return null;
-  const next = swapItem(shown, index, food, stored.items[index].kcal);
-  // with kidney disease, not a swap that takes the option past the protein limit
-  if (!swapAllowed(next, a.slot, plan, planRules())) return null;
-  return { opt: stored.id, index, food, item: next.items[index] };
-}
-
-// A proposal as it arrives: a swap gets the amount the app worked out, so the card can show it.
-function arrived(a) {
-  const t = a.type === 'plan_swap' && swapTarget(a);
-  return t ? { ...a, name: t.food.name, qty: t.item.qty, unit: t.item.unit } : a;
-}
-
 // What a correction changes, as «قبل ← بعد». `was` is the record when it was proposed.
 function changesText(was = {}, set = {}, { food = false } = {}) {
   const next = { ...was, ...set };
@@ -188,8 +162,6 @@ function describe(a) {
       const got = a.status ? (a.bought || []).map(name => ({ name })) : shopMatch(shopping(), a.bought);
       return [add.length ? `افزودن به لیست خرید: ${names(add)}` : '', got.length ? `خریده‌شده در لیست خرید: ${names(got)}` : ''].filter(Boolean).join('<br>') || 'لیست خرید همین حالا همین‌طور است';
     }
-    case 'plan_swap':
-      return `جایگزینی در ${SLOTS[a.slot]?.label || 'رژیم'}: <b>${esc(a.name)}</b> به‌جای ${esc(a.from)}<br><small>${a.qty ? `${amountLabel(a.qty, a.unit)} · ` : ''}${a.scope === 'plan' ? 'از این به بعد در رژیم' : 'فقط امروز'}</small>`;
     case 'review_goal':
       return `هدف هفته‌ی بعد${isISO(a.week_start) ? ` (${weekLabel(a.week_start)})` : ''}:<br><b>${esc(a.next_goal)}</b>`;
     default:
@@ -277,12 +249,6 @@ function apply(a) {
       if (!Array.isArray(a.add) || !Array.isArray(a.bought)) return 'این پیشنهاد کامل نیست.';
       if (addToShopping(a.add) + markBought(a.bought) === 0) return 'لیست خرید همین حالا همین‌طور است.';
       return null;
-    case 'plan_swap': {
-      const at = swapTarget(a);
-      if (!at) return 'این جایگزینی دیگر با برنامه‌ات جور نیست.';
-      applySwap({ day: t, slot: a.slot, opt: at.opt, index: at.index, food: at.food, scope: a.scope === 'plan' ? 'plan' : 'day' });
-      return null;
-    }
     case 'review_goal': {
       if (!isISO(a.week_start) || !a.next_goal) return 'این پیشنهاد کامل نیست.';
       const r = store.get().reviews.find(x => x.week_start === a.week_start) || { week_start: a.week_start };
@@ -560,7 +526,7 @@ async function send() {
   try {
     await chat(history, {
       onText: d => { live.text += d; cancelAnimationFrame(raf); raf = requestAnimationFrame(paintLive); },
-      onAction: a => { live.actions.push(arrived(a)); paintLive(); },
+      onAction: a => { live.actions.push(a); paintLive(); },
       images,
     });
   } catch (e) {

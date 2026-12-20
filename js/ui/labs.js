@@ -254,13 +254,6 @@ async function readSheet(file, redraw) {
   showConfirm(merged, file, redraw);
 }
 
-// For tests and screenshots: the confirm sheet for reads given by hand.
-export function confirmReads(reads, file = null) {
-  const merged = mergeReads(reads, { today: today() });
-  if (merged) showConfirm(merged, file, () => {});
-  return merged;
-}
-
 /*
   What came out of the sheet. Doubtful rows first, each with why and the values to pick from (the
   first read, the second, or one typed in); every other row folded under one line, still there to

@@ -11,7 +11,7 @@
 */
 import { addDays } from '../lib/dates.js';
 import { baseMeal } from './meals.js';
-import { SLOTS, planOn, picksOn, planEnd, fastOn } from './plan.js';
+import { SLOTS, picksOn, fastOn } from './plan.js';
 import { logMarks, fullDay } from './stats.js';
 
 export const PATTERN = {
@@ -89,31 +89,4 @@ export function eatingPattern(entries, notes, day) {
     usual,
     foods: new Set(list.flatMap(e => [e.food_id, e.name]).filter(Boolean)),
   };
-}
-
-// How often each option of the plan in force was picked: { days (with any tick), options: [{ slot, title, n }] }.
-export function optionUse(notes, entries, day) {
-  const plan = planOn(notes, day);
-  if (!plan) return null;
-  const n = new Map();
-  let days = 0;
-  const end = planEnd(plan) < day ? planEnd(plan) : day;
-  for (let d = plan.start; d <= end; d = addDays(d, 1)) {
-    const picks = picksOn(notes, entries, d);
-    const ids = Object.values(picks).flatMap(l => l.map(p => p.o));
-    if (ids.length) days++;
-    ids.forEach(id => n.set(id, (n.get(id) || 0) + 1));
-  }
-  return {
-    days,
-    options: Object.entries(plan.slots).flatMap(([k, s]) => s.options.filter(o => !o.slot).map(o => ({ slot: SLOTS[k].label, title: o.title || o.items.map(i => i.name).join(' + '), n: n.get(o.id) || 0 }))),
-  };
-}
-
-// Marks the options built on a food they have not been eating, so the plan can say so.
-export function markFresh(plan, pattern) {
-  if (!pattern?.ready) return plan;
-  const eaten = o => o.items.every(i => i.is_veg || pattern.foods.has(i.food_id) || pattern.foods.has(i.name));
-  for (const s of Object.values(plan.slots)) s.options = s.options.map(o => (eaten(o) ? o : { ...o, fresh: true }));
-  return plan;
 }

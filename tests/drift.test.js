@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { weightSign, waistSign, loggingSign, scaleSign, overSign, planSign, drift, checkinState } from '../js/domain/drift.js';
+import { weightSign, waistSign, loggingSign, scaleSign, overSign, drift, checkinState } from '../js/domain/drift.js';
 import { addDays } from '../js/lib/dates.js';
 
 const D = '2026-03-01';
@@ -48,12 +48,6 @@ suite('drift', () => {
     const day = (n, kcal) => [e(back(n), 'lunch', kcal / 2), e(back(n), 'dinner', kcal / 2)];
     eq(overSign([...day(1, 2400), ...day(2, 2300), ...day(3, 2500), ...day(4, 1800)], D, () => 1800), { days: 3, by: 600 });
     eq(overSign([...day(1, 2400), ...day(2, 2300), e(back(3), 'dinner', 3000)], D, () => 1800), null); // one meal: not a full day
-  });
-
-  test('plan: kept to it, then dropped under half', () => {
-    const adh = (from, to) => (to === back(1) ? { done: 12, of: 35 } : { done: 60, of: 70 });
-    eq(planSign(adh, D), { before: 86, now: 34 });
-    eq(planSign(() => ({ done: 10, of: 35 }), D), null); // never kept to it: a different problem
   });
 
   test('drift gathers the signs, none on a diet break, no weight sign in maintenance', () => {

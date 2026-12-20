@@ -14,11 +14,9 @@
 import { addDays } from '../lib/dates.js';
 import { daysLoggedInWeek, activityWeek, ACTIVITY_GOAL } from './stats.js';
 import { phaseOn } from './targets.js';
-import { adherence } from './plan.js';
 
 export const LOG_GOAL = 5;
 
-const edCare = p => ['yes', 'unsure'].includes(p?.edHistory);
 
 // The row this member sends for the week starting `ws` (counted up to `to`, today for the current week).
 export function weekRow({ entries = [], activity = [], notes = [], profile: p }, ws, to = addDays(ws, 6)) {
@@ -31,12 +29,6 @@ export function weekRow({ entries = [], activity = [], notes = [], profile: p },
     plan_done: 0,
     plan_of: 0,
   };
-  // the rebuilt «امروز» (2026-11-17) has no «رژیم» to tick, so no plan part
-  if (false && p?.mode === 'plan' && !edCare(p)) {
-    const a = adherence(notes, entries, ws, end);
-    row.plan_done = a.done;
-    row.plan_of = a.of;
-  }
   row.score = score(row);
   return row;
 }

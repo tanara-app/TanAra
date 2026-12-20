@@ -220,7 +220,7 @@ function card({ reward: r, earned, now, of, active }) {
 /*
   A game's own page in «جوایز»: a poster (picture, a badge, the name, two lines), then while locked the goal as
   one cell per day with how many are left, or once earned «بازی کن»; three things about the game; who made it.
-  Design 1 «سفر به خانه» of art/promo/tangatang.html, chosen by the owner on 2026-11-18.
+  Design 1 «سفر به خانه», chosen by the owner on 2026-11-18.
   Since 2026-11-20 every reward has this page: the others show their card's showcase as the poster,
   their `about` as the kicker and one line under the name; all of them end with «قانون‌ها».
 */

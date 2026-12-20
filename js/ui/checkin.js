@@ -11,7 +11,6 @@ import * as store from '../data/store.js';
 import { ask, aiAvailable, aiOnline, md, sparkle } from '../ai/hooshvareh.js';
 import { drift, lastCheckin, checkinState } from '../domain/drift.js';
 import { effectiveTargets, phaseOn } from '../domain/targets.js';
-import { adherence } from '../domain/plan.js';
 import { lightOn } from '../domain/phase.js';
 import { sortedWeights, logMarks } from '../domain/stats.js';
 import { today, addDays, weekStart, faDM } from '../lib/dates.js';
@@ -46,8 +45,6 @@ export function signsNow() {
     marks: logMarks(s.ai_notes),
     care: edCare(p),
     paused: pausedDays(p.pauses, t),
-    // the rebuilt «امروز» (2026-11-17) has no «رژیم» to tick, so no plan adherence
-    adherence: null,
   }, t);
 }
 
@@ -62,7 +59,6 @@ function signLines(signs, p) {
   if (signs.over && !care) out.push(`${fa(signs.over.days)} روز از هفته‌ی گذشته به‌طور میانگین ${fa(signs.over.by)} کالری بالاتر از هدف بوده.`);
   if (signs.scale && !care) out.push(`${fa(signs.scale.days)} روز است وزن نکرده‌ای؛ قبلاً مرتب وزن می‌کردی.`);
   if (signs.logging) out.push(`هفته‌ی گذشته ${fa(signs.logging.now)} روز ثبت کرده‌ای؛ معمولاً حدود ${fa(Math.round(signs.logging.before))} روز.`);
-  if (signs.plan) out.push(`هفته‌ی گذشته ${fa(signs.plan.now)}٪ وعده‌ها طبق رژیم بوده؛ قبلش ${fa(signs.plan.before)}٪.`);
   if (!out.length) out.push('این روزها روالت کمی به هم خورده.');
   return out;
 }

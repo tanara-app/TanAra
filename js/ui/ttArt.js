@@ -1,6 +1,6 @@
 /*
   The poster of «تنگاتنگ» (the game in «جوایز», design 1 «سفر به خانه», chosen by the owner on 2026-11-18;
-  the three options are in art/promo/tangatang.html): a rocket full of blocky creatures flying home through a
+  three options were drawn): a rocket full of blocky creatures flying home through a
   nebula, more of them floating around it and one being pulled in. Drawn here as SVG, no pictures. The motion
   is in css/app.css (.tt-*), off with «کاهش حرکت».
 

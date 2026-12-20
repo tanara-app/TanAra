@@ -1,6 +1,6 @@
 import { suite, test, eq, ok, near } from './harness.js';
-import { eatingPattern, sharesFrom, optionUse, markFresh, PATTERN } from '../js/domain/pattern.js';
-import { budgets, buildPlan, optionBudget, dayRooms, slotExtras, SLOTS } from '../js/domain/plan.js';
+import { eatingPattern, sharesFrom, PATTERN } from '../js/domain/pattern.js';
+import { SLOTS } from '../js/domain/plan.js';
 import { addDays } from '../js/lib/dates.js';
 
 const DAY = '2026-03-01';
@@ -52,15 +52,6 @@ suite('pattern', () => {
     eq(eatingPattern(log(10, { lunch: 800 }), notes, DAY).days, 4);
   });
 
-  test('a day with a ticked plan option shows the plan, not the habit, so it does not count', () => {
-    const entries = log(20, { lunch: 800, dinner: 600 });
-    const notes = Array.from({ length: 10 }, (_, i) => {
-      const day = addDays(DAY, -1 - i);
-      return { key: `pick:${day}`, kind: 'pick', data: { slots: { lunch: [{ o: 'lunch-1', e: [`${day}-lunch-lunch`] }] } } };
-    });
-    eq(eatingPattern(entries, notes, DAY).days, 10);
-  });
-
   test('usual foods per meal, most logged first, with the usual amount; one-offs are left out', () => {
     const e = (i, meal, name, qty) => ({ ...entry(addDays(DAY, -1 - i), meal, 300, name), qty });
     const entries = [...log(20, { lunch: 800, dinner: 600 })];
@@ -73,46 +64,4 @@ suite('pattern', () => {
     eq(m.usual.lunch[0].name, 'lunch'); // logged 20 times
   });
 
-  test('a plan keeps its own shares: budgets, an option and what is left all follow them', () => {
-    const shares = { breakfast: 0.25, snack1: 0.05, lunch: 0.4, snack2: 0.05, dinner: 0.25 };
-    eq(budgets(2000, shares), { breakfast: 500, snack1: 100, lunch: 800, snack2: 100, dinner: 500 });
-    eq(budgets(2000).lunch, 600); // a plan without them stays as it was
-    const raw = { slots: {
-      breakfast: opts(['egg', 6.5], ['bread', 6]), snack1: opts(['milk', 1], ['egg', 1.5]),
-      lunch: opts(['rice', 8], ['stew', 5.5]), snack2: opts(['milk', 1], ['egg', 1.5]), dinner: opts(['rice', 5], ['stew', 3.5]),
-    } };
-    const plan = buildPlan(raw, FOODS, 2000, DAY, shares);
-    ok(plan);
-    eq(plan.shares, shares);
-    eq(optionBudget(plan, 'lunch'), 800);
-    const rooms = dayRooms(plan, {}, slotExtras([], {}, {}, DAY), []);
-    eq(rooms.lunch.budget, 800);
-  });
-
-  test('how often each option was picked, in the plan in force', () => {
-    const plan = { start: addDays(DAY, -5), days: 14, kcal: 2000, slots: { lunch: { pick: 1, options: [{ id: 'a', title: 'چلو', items: [] }, { id: 'b', title: 'خوراک', items: [] }] } } };
-    const notes = [{ key: `plan:${plan.start}`, kind: 'plan', data: plan, text: '' }];
-    const entries = [];
-    for (const i of [1, 2]) {
-      const d = addDays(DAY, -i);
-      entries.push({ id: `e${i}`, day: d, meal: 'lunch', kcal: 500 });
-      notes.push({ key: `pick:${d}`, kind: 'pick', data: { slots: { lunch: [{ o: 'a', e: [`e${i}`] }] } } });
-    }
-    const u = optionUse(notes, entries, DAY);
-    eq(u.days, 2);
-    eq(u.options.map(o => [o.title, o.n]), [['چلو', 2], ['خوراک', 0]]);
-    eq(optionUse([], [], DAY), null);
-  });
-
-  test('an option with a food they have not been eating is marked; vegetables do not count', () => {
-    const pattern = { ready: true, foods: new Set(['rice']) };
-    const plan = { slots: { lunch: { options: [
-      { id: 'a', items: [{ food_id: 'rice', name: 'rice' }, { food_id: 's', name: 'salad', is_veg: true }] },
-      { id: 'b', items: [{ food_id: 'tofu', name: 'tofu' }] },
-    ] } } };
-    markFresh(plan, pattern);
-    eq(plan.slots.lunch.options.map(o => !!o.fresh), [false, true]);
-    const same = { slots: { lunch: { options: [{ id: 'c', items: [{ food_id: 'tofu', name: 'tofu' }] }] } } };
-    eq(markFresh(same, { ready: false }).slots.lunch.options[0].fresh, undefined);
-  });
 });

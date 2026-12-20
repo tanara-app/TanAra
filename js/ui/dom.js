@@ -2,7 +2,6 @@
 import { esc } from '../lib/fa.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export function on(root, event, selector, fn) {
   root.addEventListener(event, e => {

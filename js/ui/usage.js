@@ -127,7 +127,7 @@ function members(rows, open) {
         <details class="usage-member"><summary>${head(u)}</summary>${modes(u.rows)}</details>`).join('')}</div>`;
 }
 
-export function months(rows, everyone) { // exported for .claude/usage-check.html
+function months(rows, everyone) {
   if (!rows) return `<div class="empty">${everyone ? 'مصرف اعضا' : 'مصرف'} خوانده نشد. اینترنت را بررسی کن.</div>`;
   if (!rows.length) return '<div class="empty">هنوز مصرفی ثبت نشده. از این به بعد هر بار که هوشواره کاری بکند، این‌جا حساب می‌شود.</div>';
   const now = jParts(iso(new Date()));

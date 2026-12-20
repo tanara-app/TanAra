@@ -13,7 +13,6 @@
 import { SEED_FOODS, UNIT_GRAMS, GRAM } from './seedFoods.js';
 import { parseNum } from '../lib/fa.js';
 
-export const TABLES = ['profile', 'foods', 'entries', 'weights', 'waists', 'activity', 'reviews', 'motivations', 'chat', 'ai_notes'];
 export const KEY = { profile: 'user_id', foods: 'id', entries: 'id', weights: 'day', waists: 'day', activity: 'day', reviews: 'week_start', motivations: 'id', chat: 'id', ai_notes: 'key' };
 
 const empty = () => ({ profile: null, foods: [], entries: [], weights: [], waists: [], activity: [], reviews: [], motivations: [], chat: [], ai_notes: [] });
@@ -446,12 +445,6 @@ export function saveChat(m) {
   put('chat', row);
   commit({ op: 'upsert', table: 'chat', row });
   return row;
-}
-
-export function clearChat() {
-  state.chat = [];
-  persist(); emit();
-  enqueue({ op: 'clear', table: 'chat' });
 }
 
 // Deletes one conversation. thread null is the conversation from before threads existed.

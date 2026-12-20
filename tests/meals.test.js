@@ -2,7 +2,7 @@ import { suite, test, eq } from './harness.js';
 import { baseMeal, mealLabel, meal5, meal5ForNow, MEALS5 } from '../js/domain/meals.js';
 import { mealStanding, MEAL_SHARES5, mealShares5From } from '../js/domain/portion.js';
 import { frequentFoods } from '../js/domain/stats.js';
-import { slotExtras, dayFromMidnight } from '../js/domain/plan.js';
+import { dayFromMidnight } from '../js/domain/plan.js';
 import { dayAt, setFastingDay } from '../js/lib/dates.js';
 
 // a local time on a day, as an ISO string (meal5 reads the hour in local time)
@@ -72,10 +72,4 @@ suite('meals', () => {
     eq(frequentFoods(es, [food], '2026-11-14', 'snack1').map(x => x.food.id), ['f1']);
   });
 
-  test('the diet plan puts a named snack in its own slot', () => {
-    const day = '2026-11-14';
-    const es = [{ id: 'a', day, meal: 'snack2', kcal: 100, created_at: at(day, 9) }, { id: 'b', day, meal: 'snack1', kcal: 50, created_at: at(day, 20) }];
-    const x = slotExtras(es, {}, {}, day);
-    eq([x.snack1.map(e => e.id), x.snack2.map(e => e.id)], [['b'], ['a']]);
-  });
 });

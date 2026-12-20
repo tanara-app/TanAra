@@ -35,7 +35,6 @@ export function parseNum(s) {
 }
 
 export const round50 = x => Math.round(x / 50) * 50;
-export const round5 = x => Math.round(x / 5) * 5;
 
 // Calories are estimates; daily figures are shown to the nearest 50.
 export const kcal50 = x => fa(round50(x));
