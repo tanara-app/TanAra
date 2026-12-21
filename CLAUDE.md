@@ -118,5 +118,5 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `LABS.md`: «آزمایش خون». `TIPS.md`: the daily tips (data of the app). `IDEAS.md`: ideas and which the owner picked.
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in
   `js/ui/buddies.js`; when one changes, update these docs).
-- `FEEDBACK.md`: reading members' reports. `art/STYLE.md`: how the «بیشتر» icons are made.
+- `FEEDBACK.md`: reading members' reports. `art/STYLE.md`: the line icons of «بیشتر».
 - `research/`: the clinical review of «سهم وعده», the energy review, the teen-mode report.

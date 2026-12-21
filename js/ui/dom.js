@@ -204,6 +204,20 @@ export function confirmBox(message, okLabel = 'بله', cancelLabel = 'انصر�
   });
 }
 
+// the «بیشتر» tiles (and the new-reward card): line icons like the bottom bar's
+const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const toolIcon = {
+  shop: line('<path d="M4 9h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8z"/><path d="M8.5 9l2.5-5M15.5 9L13 4M9.5 13v3M14.5 13v3"/>'),
+  bank: line('<path d="M12 8c-1.5-1.4-6-2-7.3 1.8C3.4 14 6.6 20 9.3 20c1.2 0 1.6-.7 2.7-.7s1.5.7 2.7.7c2.7 0 5.9-6 4.6-10.2C18 6 13.5 6.6 12 8z"/><path d="M12 8c0-2.5 1-4 3-4.5"/>'),
+  recipes: line('<path d="M7 14.5a4 4 0 0 1-.8-7.9 6 6 0 0 1 11.6 0 4 4 0 0 1-.8 7.9V19a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19z"/><path d="M7 16.5h10"/>'),
+  mag: line('<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/>'),
+  share: line('<path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M12 3v6M9 6h6"/>'),
+  rewards: line('<rect x="3.5" y="8" width="17" height="4" rx="1.2"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7M12 8v12.5"/><path d="M12 8C8 8 6.5 3.5 9 3.5S12 8 12 8zm0 0c4 0 5.5-4.5 3-4.5S12 8 12 8z"/>'),
+  labs: line('<path d="M7.5 3.5h7M8.5 3.5v13a2.5 2.5 0 0 0 5 0v-13M8.5 11h5"/><path d="M18.5 12.5s-2.5 2.8-2.5 4.6a2.5 2.5 0 0 0 5 0c0-1.8-2.5-4.6-2.5-4.6z"/>'),
+  tangatang: line('<path d="M4 4h5v11h5v5H4z"/><rect x="14" y="8" width="6" height="6" rx=".8"/>'),
+  feedback: line('<path d="M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-7L7 21v-3.5H6A2.5 2.5 0 0 1 3.5 15V7A2.5 2.5 0 0 1 6 4.5z"/><path d="M12 8v3.5M12 14.5v.01"/>'),
+};
+
 export const icon = {
   chevR: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   chevL: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',

@@ -11,7 +11,7 @@
 */
 import { pausedDays } from '../domain/pause.js';
 import * as store from '../data/store.js';
-import { sheet, icon, toast } from './dom.js';
+import { sheet, icon, toast, toolIcon } from './dom.js';
 import { fa } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { progress, goalText, goalRules, rewardOf, pick, activeKey, REWARDS, PHOENIX_DAYS } from '../domain/rewards.js';
@@ -143,7 +143,7 @@ export function newRewardCard() {
   const names = fresh.map(r => r.name);
   const title = one ? one.name : `${names.slice(0, -1).join('، ')} و ${names[names.length - 1]}`;
   return `<section class="card rw-new" data-rw-new>
-    <img src="${one?.key === 'pfeffer' ? 'img/pfeffer/wave.webp' : 'img/tools/rewards.webp'}" alt="" width="52" height="52">
+    ${one?.key === 'pfeffer' ? '<img src="img/pfeffer/wave.webp" alt="" width="52" height="52">' : `<span class="rw-ic">${toolIcon.rewards}</span>`}
     <div class="grow"><small>${one ? 'جایزه‌ی تازه' : 'جوایز تازه'}</small><b>${title}</b></div>
     <button class="btn sm" data-rw-new-open>ببین</button>
     <button class="icon-btn" data-rw-new-close aria-label="بستن">${icon.close}</button>

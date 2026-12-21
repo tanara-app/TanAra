@@ -23,9 +23,6 @@ const DOWN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke
 const DOC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4" stroke-linecap="round"/></svg>';
 const ARROW = up => `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="${up ? 'M6 2l4 6H2z' : 'M6 10l4-6H2z'}" fill="currentColor"/></svg>`;
 const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-// the tile in «بیشتر»: a test tube and a drop of blood
-export const LAB_ICON = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="18" height="6" rx="2.5" fill="#f7efe2"/><path d="M22.5 12h13v36a6.5 6.5 0 0 1-13 0z" fill="#f7efe2"/><path d="M22.5 30h13v18a6.5 6.5 0 0 1-13 0z" fill="#c9363a"/><path d="M47 30c0 0-7.5 8-7.5 12.5a7.5 7.5 0 0 0 15 0C54.5 38 47 30 47 30z" fill="#c9363a"/><circle cx="44.5" cy="42" r="1.8" fill="#fff" opacity=".6"/></svg>';
-
 const closeBtn = '<button class="icon-btn" data-close aria-label="بستن">' + icon.close + '</button>';
 const sexOf = () => store.profile()?.sex;
 // up to the test's decimals, or 2 (a lab prints 88.32 or 0.95; whole numbers stay whole)
