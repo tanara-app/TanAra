@@ -2,7 +2,7 @@
 // Or one photo: Hooshvareh lists what is on the plate and it is logged after a look.
 // Or a packaged food's barcode: from the bank if scanned before, else looked up (barcode.js).
 import * as store from '../data/store.js';
-import { MEALS, MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
+import { MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
 import { meal5ForNow } from '../domain/meals.js';
 import { CATEGORIES, GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa } from '../lib/fa.js';
@@ -17,10 +17,8 @@ import { pickPhoto, foodPhoto, cameraIcon } from './photo.js';
 import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
 
 // the rebuilt «امروز» (REDESIGN.md; on for everyone from 2026-11-17) has five meals: two snacks
-const fiveOn = () => !(store.profile()?.beta || []).includes('one');
-const five = meal => fiveOn() || meal === 'snack1' || meal === 'snack2';
-export const mealSeg = meal => `<div class="seg meal-seg${five(meal) ? ' five' : ''}" data-meal>
-  ${Object.entries(five(meal) ? MEALS5 : MEALS).map(([k, l]) => `<button type="button" data-v="${k}" class="${k === meal ? 'on' : ''}">${l}</button>`).join('')}
+export const mealSeg = meal => `<div class="seg meal-seg five" data-meal>
+  ${Object.entries(MEALS5).map(([k, l]) => `<button type="button" data-v="${k}" class="${k === meal ? 'on' : ''}">${l}</button>`).join('')}
 </div>`;
 
 export function bindMeal(root, set) {
@@ -45,7 +43,7 @@ const aiEstBtn = () => (aiAvailable() ? `<button type="button" class="btn ai-btn
 // is handed back instead of asking an amount, and the sheet closes. `via`: 'photo', 'scan' or
 // 'custom' starts there; a photo or scan given up closes the sheet.
 export function openLogSheet({ day = today(), meal = null, onSaved = null, onPick = null, via = null, query: q0 = '' } = {}) {
-  let curMeal = meal || (day === today() ? (fiveOn() ? meal5ForNow(mealForNow()) : mealForNow()) : 'lunch');
+  let curMeal = meal || (day === today() ? meal5ForNow(mealForNow()) : 'lunch');
   let query = q0; // a name typed in the meal screen's search, for «غذای دلخواه»
   const save = e => { const row = store.saveEntry(e); onSaved?.(row); cheer('entry'); return row; };
   const seg = () => mealSeg(curMeal);
