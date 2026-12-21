@@ -1,5 +1,5 @@
 /*
-  «سهم وعده» (beta): they eat what they like; they pick the foods of a meal and the app says how
+  «سهم وعده»: they eat what they like; they pick the foods of a meal and the app says how
   much of each fits. Pure functions — no DOM, no storage, no AI, so it costs nothing.
 
   Sharing the calories out by kind of food gave as many calories of ارده as of شیره خرما, so half as
@@ -428,8 +428,6 @@ export function mealStanding(entries, day, meal, target, shares = MEAL_SHARES) {
 export const MEAL_SHARES5 = { breakfast: 0.25, snack1: 0.1, lunch: 0.3, snack2: 0.1, dinner: 0.25 };
 export const mealShares5From = s => (s ? { breakfast: s.breakfast, snack1: s.snack1 || 0, lunch: s.lunch, snack2: s.snack2 || 0, dinner: s.dinner } : MEAL_SHARES5);
 
-// Plan occasions' shares (pattern.js) per meal.
-export const mealSharesFrom = s => (s ? { breakfast: s.breakfast, lunch: s.lunch, dinner: s.dinner, snack: (s.snack1 || 0) + (s.snack2 || 0) } : MEAL_SHARES);
 
 /*
   Combinations eaten again and again: the same two or more bank foods together in one meal, on
@@ -462,15 +460,5 @@ export function usualCombos(entries, foods, day, meal, { days = 60, limit = 6 } 
     .slice(0, limit);
 }
 
-/*
-  «بسته‌ها»: the meal's own packs (saved by the user: { id, name, meal, ids }), then up to `max`
-  suggestions: combos eaten in this meal on two days or more that are neither a pack already
-  (in any meal) nor turned down («پیشنهاد نکن»; `hidden` holds their sorted ids joined by ',').
-*/
+// The key of a pack or a combo: its food ids, sorted and joined by ',' (as `pack_hide` keeps them).
 export const packKey = ids => [...ids].sort().join(',');
-export function mealPacks(packs, combos, hidden, meal, max = 2) {
-  const own = packs.filter(p => p.meal === meal);
-  const taken = new Set([...packs.map(p => packKey(p.ids)), ...hidden]);
-  const sug = combos.filter(c => (c.meals[meal] || 0) >= 2 && !taken.has(packKey(c.ids))).slice(0, max);
-  return { own, sug };
-}

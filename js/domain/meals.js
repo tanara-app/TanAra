@@ -2,8 +2,8 @@
   The meals an entry is logged in. Pure; it imports only lib/dates.js (which imports nothing), so any
   module can use it.
 
-  The four everyone sees: صبحانه، ناهار، شام، میان‌وعده ('snack'). The rebuilt «امروز» (REDESIGN.md, beta
-  `eat`) shows five, each snack with its own name in the database (from 2026-11-12): 'snack1' (میان‌وعده‌ی
+  The four everyone sees: صبحانه، ناهار، شام، میان‌وعده ('snack'). The today screen
+  (REDESIGN.md) shows five, each snack with its own name in the database (from 2026-11-12): 'snack1' (میان‌وعده‌ی
   صبح, between breakfast and lunch) and 'snack2' (میان‌وعده‌ی عصر, between lunch and dinner). A plain
   'snack' (logged with four meals) is placed in one of them by the hour it was logged. Every view that
   knows four meals counts 'snack1' and 'snack2' as the snack (baseMeal).

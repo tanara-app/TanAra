@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { fullRuns, runsOver, progress, earnedFinishes, rewardOf, REWARDS, recipeDays, goalText, goalRules, pick, activeKey, turnDays } from '../js/domain/rewards.js';
+import { runsOver, progress, earnedFinishes, rewardOf, REWARDS, recipeDays, goalText, goalRules, pick, activeKey, turnDays } from '../js/domain/rewards.js';
 import { addDays } from '../js/lib/dates.js';
 
 // after every reward's `since`, so the goals below count all their days
@@ -12,23 +12,6 @@ const run = (from, n) => Array.from({ length: n }, (_, i) => full(addDays(from, 
 const ALL = REWARDS.map(r => ({ key: r.key, from: '2026-01-01', to: null }));
 
 suite('rewards', () => {
-  test('the longest run of full days, and the one going on now', () => {
-    const e = [...run('2027-01-01', 10), ...run('2027-02-20', 9)]; // up to 2027-02-28 = yesterday
-    eq(fullRuns(e, [], DAY), { best: 10, now: 9, total: 19 });
-  });
-
-  test('today counts once it is full; until then the run ends yesterday', () => {
-    const e = run('2027-02-25', 4);
-    eq(fullRuns(e, [], DAY).now, 4);
-    eq(fullRuns([...e, ...full(DAY)], [], DAY).now, 5);
-    eq(fullRuns([...e, { day: DAY, meal: 'breakfast' }], [], DAY).now, 4);
-  });
-
-  test('a day of one meal breaks the run, unless they said it was all they ate', () => {
-    const e = [...run('2027-02-20', 3), { day: '2027-02-23', meal: 'lunch' }, ...run('2027-02-24', 5)];
-    eq(fullRuns(e, [], DAY).best, 5);
-    eq(fullRuns(e, [{ key: 'logday:2027-02-23', kind: 'logday', data: { full: true } }], DAY).best, 9);
-  });
 
   test('earned at the full run, and stays earned; progress stops at the goal', () => {
     const of = rewardOf('parniyan').goal.of;

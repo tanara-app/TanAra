@@ -38,11 +38,6 @@ export function returnedAfter({ entries = [], weights = [], waists = [], activit
   return today && prev && diffDays(day, prev) >= GONE_DAYS ? prev : null;
 }
 
-export function stateOf(gap) {
-  if (gap === null || gap === undefined) return 'new';
-  return gap < BACK_DAYS ? 'current' : gap < AWAY_DAYS ? 'lapsed' : gap < GONE_DAYS ? 'away' : 'gone';
-}
-
 // A fresh start (Dai, Milkman & Riis 2014): the first day of a Persian month (Nowruz is the first of Farvardin).
 export const freshDay = day => jParts(day).d === 1;
 export const freshSoon = (day, within = FRESH_REST) => {

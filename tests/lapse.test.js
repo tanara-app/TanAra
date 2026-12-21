@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { awayDays, stateOf, lapsePush, freshDay, freshSoon, returnedAfter } from '../js/domain/lapse.js';
+import { awayDays, lapsePush, freshDay, freshSoon, returnedAfter } from '../js/domain/lapse.js';
 import { addDays } from '../js/lib/dates.js';
 
 // 2026-11-10 is 19 Aban 1405; 2026-11-22 is 1 Azar (a fresh start); 2026-12-22 is 1 Dey.
@@ -19,10 +19,6 @@ suite('lapse', () => {
     eq(returnedAfter({ entries: [{ day: back(20) }], weights: [{ day: D }] }, D), null);  // under a month
     eq(returnedAfter({ entries: [{ day: back(40) }] }, D), null);                         // nothing yet today
     eq(returnedAfter({ weights: [{ day: D }] }, D), null);                                // a first day, not a return
-  });
-
-  test('states', () => {
-    eq([null, 0, 2, 3, 6, 7, 29, 30].map(stateOf), ['new', 'current', 'current', 'lapsed', 'lapsed', 'away', 'away', 'gone']);
   });
 
   test('fresh starts: the first of a Persian month', () => {

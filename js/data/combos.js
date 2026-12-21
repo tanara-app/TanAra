@@ -1,6 +1,6 @@
 /*
-  Starter meal combinations for the single meal screen (beta «یکی»): foods only, never amounts —
-  the app fits the amounts to what the meal has left (fitMeal in domain/portion.js). Foods are
+  Starter meal combinations for the meal sheet (ui/eat.js): foods only, never amounts —
+  the app gives the amounts (fitUsual in domain/fit.js). Foods are
   the starter bank's exact names; a combo whose food is no longer in someone's bank is skipped.
   A first set, to be widened later. `meals`: where it is offered.
 */

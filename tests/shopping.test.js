@@ -1,5 +1,5 @@
 import { suite, test, eq } from './harness.js';
-import { shopList, toBuy, shopAdd, shopMatch, neededFoods, shopText } from '../js/domain/shopping.js';
+import { shopList, toBuy, shopAdd, shopMatch, shopText } from '../js/domain/shopping.js';
 
 const FOODS = [{ id: 'milk', name: 'شیر کم‌چرب' }, { id: 'egg', name: 'تخم‌مرغ' }];
 const item = o => ({ id: 'x', name: 'x', amount: '', food_id: null, done: false, at: '2026-10-01', ...o });
@@ -40,7 +40,6 @@ suite('shopping', () => {
 
   test('needed foods and the shared text only count what is still to buy', () => {
     eq(toBuy(LIST).length, 1);
-    eq(neededFoods(LIST), new Set(['egg']));
     eq(shopText(LIST), '▫️ تخم‌مرغ (۶ عدد)');
   });
 });

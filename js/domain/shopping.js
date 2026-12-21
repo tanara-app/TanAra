@@ -47,7 +47,6 @@ export function shopMatch(list, names) {
 }
 
 // Bank foods waiting to be bought, by id.
-export const neededFoods = list => new Set(toBuy(list).map(i => i.food_id).filter(Boolean));
 
 // «شیر (۲ بطری)» lines, for sharing the list with someone.
 export const shopText = list => toBuy(list).map(i => `▫️ ${i.name}${i.amount ? ` (${i.amount})` : ''}`).join('\n');

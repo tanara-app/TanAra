@@ -13,6 +13,9 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 4. Open questions for the owner: since 2026-12-20, whether to write new texts for the `last`, `fresh` and `nudge`
    pushes, which brought nobody back in the first review (BAZGASHT.md, phase 10). Ask once, record the answer there, and
    remove this line. Add any reminder the owner asks for here, with its date.
+5. From 2027-01-17: the old diet plan's ticks (`slots` in `pick:<day>` notes, all before 2026-11-17) fall outside the 60 days
+   `eatingPattern` looks at. Then remove `picksOn` (js/domain/plan.js) and its use in pattern.js, drop `slots` from those
+   notes (keep `fast`), and remove this line.
 
 ## Working rules (the owner's)
 
@@ -27,6 +30,10 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Every feature change updates the MCP** (2026-12-01, «هر قابلیتی کم یا زیاد شد حتما MCP آپدیت کنی»): the tool in
   `supabase/functions/mcp/tools.js`, its test in `tests/mcp.test.js`, the two tables in `MCP.md` (a row with the reason when a
   feature stays out), then commit, push and redeploy `mcp`. Check this before calling feature work done.
+- **Remove what is truly useless on your own, without asking item by item** (2026-12-21, «دیگه هی نپرس دونه دونه.
+  هر چی که واقعا به درد نمیخوره رو پاکش بکن»): dead code, unused CSS and files, stale docs, leftover data of removed
+  features. Check first that nothing reads it (code, MCP, Edge Functions, SQL). Members' data is never deleted without a
+  copy: move it to the `archive` schema first (not exposed to the API). Report what was removed afterwards.
 - **Build only what the owner agreed to.** When a reply could mean more than one of the options offered, ask which.
 - **A new screen: mockups first.** Show 2–3 static mockups and let the owner choose before writing app code; build in small
   steps; after each, look at a phone-width screenshot with realistic data (long names, big numbers). Measure icon centering
@@ -79,6 +86,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   --window-size=520,1700 --virtual-time-budget=20000 --dump-dom "http://localhost:<port>/.claude/check-sahm.html?local"` and read
   its `RESULT {…}` line (`--screenshot` comes out black). Or the Playwright MCP browser (viewport 375×812, keep each call short,
   delete `.playwright-mcp/` after).
+- **Archive:** the schema `archive` (no API access) keeps deleted members' data: `ai_notes_20261221` holds the old
+  diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21.
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)

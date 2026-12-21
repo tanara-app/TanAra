@@ -124,30 +124,6 @@ export function turnDays(plan, key, day, since = '') {
   return [...new Set(out)].sort();
 }
 
-/*
-  { best, now, total }: the longest run of full days so far (up to `day`), the run going on now —
-  ending today when today is already full, else ending yesterday (today is not over yet) — and all
-  the full days so far.
-*/
-export function fullRuns(entries, notes, day) {
-  const meals = new Map();
-  for (const e of entries) {
-    if (e.day > day) continue;
-    (meals.get(e.day) || meals.set(e.day, new Set()).get(e.day)).add(baseMeal(e.meal));
-  }
-  const marks = logMarks(notes);
-  const full = new Set([...meals].filter(([d, m]) => fullDay(d, m.size, marks)).map(([d]) => d));
-  let best = 0;
-  for (const d of full) {
-    if (full.has(addDays(d, -1))) continue; // not the start of a run
-    let n = 0;
-    for (let x = d; full.has(x); x = addDays(x, 1)) n++;
-    best = Math.max(best, n);
-  }
-  let now = 0;
-  for (let x = full.has(day) ? day : addDays(day, -1); full.has(x); x = addDays(x, -1)) now++;
-  return { best, now, total: full.size };
-}
 
 export const AMAN_EVERY = 7;
 export const AMAN_MAX = 2;

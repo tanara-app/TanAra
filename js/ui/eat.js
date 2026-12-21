@@ -1,5 +1,5 @@
 /*
-  The meal sheet of the rebuilt «امروز» (REDESIGN.md, step 2; beta `eat`). Opened from a meal card's «+»
+  The meal sheet of «امروز» (REDESIGN.md, step 2). Opened from a meal card's «+»
   or «ثبت غذا». Nothing here calls Hooshvareh or costs anything (a photo goes through the log sheet).
 
   Home: a search (with the photo and barcode buttons inside it) and the packs of this meal as cards:

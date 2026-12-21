@@ -1,5 +1,5 @@
 /*
-  The single meal screen (beta «یکی»): the combinations offered for one meal. Pure functions —
+  The meal sheet (ui/eat.js): the combinations offered for one meal. Pure functions —
   no DOM, no storage, no AI.
 
   Three sources, in this order:
