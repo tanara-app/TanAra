@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { comboFoods, dislikeTest, mealCombos, searchCombos, shortName, mealRows, libKey, freeFoods } from '../js/domain/combos.js';
+import { comboFoods, dislikeTest, mealCombos, shortName, libKey, freeFoods } from '../js/domain/combos.js';
 import { fitMeal, packKey } from '../js/domain/portion.js';
 import { COMBOS } from '../js/data/combos.js';
 import { SEED_FOODS } from '../js/data/seedFoods.js';
@@ -92,13 +92,6 @@ suite('combos', () => {
     ok(names.includes('کتلت و نان'));
   });
 
-  test('search by combo name or a food in it', () => {
-    const list = mealCombos({ meal: 'lunch', foods: BANK, starters: COMBOS });
-    ok(searchCombos(list, 'قیمه').some(c => c.name === 'چلو قیمه'));
-    ok(searchCombos(list, 'ماست').length >= 3);
-    eq(searchCombos(list, '').length, list.length);
-  });
-
   test('free foods: low-calorie vegetables and near-nothing drinks, the usual ones first, none their illness keeps out', () => {
     const list = freeFoods(BANK, [], '2026-11-14', 'dinner', { limit: 50 }).map(f => f.name);
     ok(list.includes('خیار') && list.includes('چای بدون قند'));
@@ -116,13 +109,4 @@ suite('combos', () => {
     eq(shortName('روغن خورش / غذا'), 'روغن خورش');
   });
 
-  test('meal rows: eaten kcal and names, the budget only for an empty meal', () => {
-    const entries = [
-      { day: '2026-11-12', meal: 'breakfast', name: 'نان سنگک', kcal: 220, created_at: '1' },
-      { day: '2026-11-12', meal: 'breakfast', name: 'پنیر سفید', kcal: 80, created_at: '2' },
-      { day: '2026-11-11', meal: 'lunch', name: 'قیمه', kcal: 400, created_at: '3' },
-    ];
-    const rows = mealRows(entries, '2026-11-12', { breakfast: 'صبحانه', lunch: 'ناهار' }, () => 500);
-    eq(rows.map(r => [r.meal, r.kcal, r.names, r.budget]), [['breakfast', 300, ['نان سنگک', 'پنیر سفید'], null], ['lunch', 0, [], 500]]);
-  });
 });

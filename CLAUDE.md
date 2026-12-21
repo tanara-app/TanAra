@@ -45,7 +45,8 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
   `LICENSE`), a downloaded game earned in «جوایز»; a downloaded game must not be on Google Play and must be new to members.
   «سرزمین خانواده» in «پیشرفت» is not a game.
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
-  code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files).
+  code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
+  removed 2026-12-20).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
   time: the member picks it (`profile.data.rewardPlan`), only that one fills, a left one keeps its days (2026-11-20). A run's
   mercies: «مکث», «امان» and «ققنوس» (`runsOver`, 2026-11-21). A new reward is announced by a number on «جوایز», a dot on

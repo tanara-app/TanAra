@@ -5,11 +5,11 @@ import * as store from '../data/store.js';
 import { effectiveTargets, isTeen, proteinFor } from '../domain/targets.js';
 import { phaseNotes, bindPhase, phaseLabel } from './phase.js';
 import { lightOn } from '../domain/phase.js';
-import { MEALS, MEALS5, mealLabel, baseMeal, meal5, entriesOn, totals, daysLoggedInWeek, sortedWeights, logMarks, fullDay, LOGDAY_KEY } from '../domain/stats.js';
+import { MEALS5, mealLabel, baseMeal, meal5, entriesOn, totals, daysLoggedInWeek, sortedWeights, logMarks, fullDay, LOGDAY_KEY } from '../domain/stats.js';
 import { underEating, rapidLoss, rapidLimit, slowPace, fastRisks, fastAllowed } from '../domain/safety.js';
 import { bmiOf, UNDERWEIGHT_BMI } from '../domain/targets.js';
 import { recalcTargets } from './profile.js';
-import { fa, kcal50, round50, esc, qtyLabel, norm } from '../lib/fa.js';
+import { fa, round50, esc, qtyLabel, norm } from '../lib/fa.js';
 import { amountLabel } from './units.js';
 import { today, addDays, relLabel, faDM, weekStart } from '../lib/dates.js';
 import { icon, confirmBox } from './dom.js';
@@ -28,12 +28,11 @@ import { backCard, bindBack } from './back.js';
 import { pausePill, bindPausePill } from './pause.js';
 import { weekCard, bindWeekCard } from './review.js';
 import { greetCard, bindGreet } from './mascot.js';
-import { mealBudget, mealSharesFrom, mealShares5From, mealStanding, openPart } from '../domain/portion.js';
+import { mealBudget, mealShares5From, mealStanding, openPart } from '../domain/portion.js';
 import { planAvoid, foodTags, foodNutr, ensureTags } from '../ai/foodTags.js';
 import { nutrTotals, countsCarbs, countsSalt, carbLimit, SALT_MAX_G, mealLimits } from '../domain/nutrients.js';
 import { dayQuality, hasVeg } from '../domain/quality.js';
 import { TAG_SAYS } from '../domain/health.js';
-import { mealRowsHtml, bindMealRows, openMeal } from './meal.js';
 import { openEat } from './eat.js';
 import { freeFoods, shortName } from '../domain/combos.js';
 import { eatingPattern } from '../domain/pattern.js';
@@ -46,7 +45,7 @@ function setFast(day, fast) {
 
 let day = today();
 
-// a fasting day of the rebuilt «امروز» (beta `eat`): its three meals and their part of the day
+// a fasting day: its three meals and their part of the day
 const FAST_MEALS = { breakfast: 'سحری', snack2: 'افطار', dinner: 'شام' };
 const FAST_SHARES5 = { breakfast: 0.4, snack2: 0.3, dinner: 0.3 };
 // the meals that carry protein (on a fasting day افطار is one: it sits in 'snack2', see fastNotes)
@@ -111,11 +110,6 @@ export function renderToday(root) {
   const isToday = day === today();
   const remaining = round50(t.kcal) - round50(tot.kcal);
   const logged = daysLoggedInWeek(s.entries, weekStart(today()));
-  // «یکی» (beta, accounts with `one`): one meal screen in place of the three modes (meal.js)
-  const one = (p.beta || []).includes('one');
-  // the rebuilt «امروز» (REDESIGN.md; was beta `eat`, on for everyone from 2026-11-17): no mode tabs;
-  // each meal card shows its share of the day and a line for it, and a dot by a food their illness keeps out
-  const eat = !one;
   const [top, ...more] = isToday ? dayCards() : [];
 
   // Safety notices only on today's view.
@@ -151,24 +145,23 @@ export function renderToday(root) {
   }
 
   // «سهم وعده»: the meal's calories for today, from what is left of the day
-  // the meals shown: five with `eat` (a plain snack placed by the hour it was logged), else four
-  // (either named snack counted as the snack); the entries get the meal they are shown in
+  // the meals shown: five (a plain snack placed by the hour it was logged); the entries get the meal they are shown in
   /*
     A fasting day in Ramadan (the moon in the pills row; remembered like the diet's «امروز روزه‌ام»,
     for the days after too): three meals, سحری in breakfast, افطار in the afternoon snack and شام,
     with 40 / 30 / 30 of the day. What was logged in another meal that day goes with the nearest one.
   */
-  const ramadan = eat && isRamadan(day);
+  const ramadan = isRamadan(day);
   const fast = ramadan && fastOn(s.ai_notes, day);
-  const meals = fast ? FAST_MEALS : eat ? MEALS5 : MEALS;
+  const meals = fast ? FAST_MEALS : MEALS5;
   const fastMeal = m => (m === 'snack1' ? 'breakfast' : m === 'lunch' || m === 'snack' ? 'snack2' : m);
-  const asShown = es => es.map(e => (eat ? { ...e, meal: fast && e.day === day ? fastMeal(meal5(e)) : meal5(e) } : e.meal !== baseMeal(e.meal) ? { ...e, meal: baseMeal(e.meal) } : e));
+  const asShown = es => es.map(e => ({ ...e, meal: fast && e.day === day ? fastMeal(meal5(e)) : meal5(e) }));
   const MAIN_MEALS = fast ? new Set(['breakfast', 'snack2', 'dinner']) : MAIN_MEALS_ALL;
   const sharesNow = () => {
     if (fast) return FAST_SHARES5;
     const st = store.get();
     const pat = eatingPattern(st.entries, st.ai_notes, day);
-    return (eat ? mealShares5From : mealSharesFrom)(pat.ready ? pat.shares : null);
+    return mealShares5From(pat.ready ? pat.shares : null);
   };
   // the meal's calories, and its limits and goals for the amounts (mealLimits in nutrients.js: carbohydrate with
   // diabetes, the kidney protein limit, a main meal's protein, sodium), from what is left of the day (SAHM.md phase 4)
@@ -189,7 +182,7 @@ export function renderToday(root) {
     };
   };
   // the quality of the day beside its calories (quality.js): in the summary card of the rebuilt «امروز»
-  const q = eat ? { ...dayQuality(list, s.foods, day, t.kcal, foodTags), ...dayNutr() } : null;
+  const q = { ...dayQuality(list, s.foods, day, t.kcal, foodTags), ...dayNutr() };
   const pct = (a, b) => (b ? Math.min(100, a / b * 100) : a ? 100 : 0);
   // with diabetes carbohydrate takes the place of sweets, with blood pressure (heart, kidney) salt comes under them (nutrients.js)
   function dayNutr() {
@@ -205,7 +198,7 @@ export function renderToday(root) {
         <div class="bar${cls ? ` ${cls}` : ''}"><i class="${over ? 'over' : ''}" style="width:${pct(val, max)}%"></i></div>`;
   const standing = m =>mealStanding(asShown(store.get().entries), day, m, t.kcal, sharesNow());
   const shownList = asShown(list);
-  const avoid = eat ? planAvoid() : null;
+  const avoid = planAvoid();
   // a meal whose share is used up: three foods free to eat anyway (a tap opens their amounts)
   const freeRow = m => {
     const free = freeFoods(s.foods, s.entries, day, m, { avoid, limit: 3 });
@@ -239,26 +232,18 @@ export function renderToday(root) {
             : `<b>${fa(-remaining)}</b><span>کالری بیشتر از هدف</span>`}
         </div>
       </div>
-      ${q ? `<div class="sum-side q">
+      <div class="sum-side q">
         ${qRow('پروتئین', fa(Math.round(tot.protein)), tot.protein, t.protein, 'گرم', '', false)}
         ${qRow('سبزی و میوه', qtyLabel(q.veg), q.veg, q.vegGoal, 'وعده', 'veg', false)}
         ${q.carbMax != null ? qRow('کربوهیدرات', fa(q.carbs), q.carbs, q.carbMax, 'گرم', 'carb', q.carbs > q.carbMax)
           : qRow('شیرینی', fa(q.sweet), q.sweet, q.sweetMax, 'کالری', 'sweet', q.sweet > q.sweetMax)}
         ${q.saltMax != null ? qRow('نمک', fa(q.salt, 1), q.salt, q.saltMax, 'گرم', 'salt', q.salt > q.saltMax) : ''}
-      </div>` : `<div class="sum-side">
-        <div class="kv"><span>خورده‌شده</span><b>${kcal50(tot.kcal)}</b></div>
-        <div class="kv"><span>هدف</span><b>${kcal50(t.kcal)}</b></div>
-        <div class="protein">
-          <div class="kv"><span>پروتئین</span><b>${fa(Math.round(tot.protein))} <small>از ${fa(t.protein)} گرم</small></b></div>
-          <div class="bar"><i style="width:${pct(tot.protein, t.protein)}%"></i></div>
-        </div>
-      </div>`}
+      </div>
     </section>
 
     <div class="pills">
       ${ramadan ? `<button type="button" class="pill fast-pill${fast ? ' on' : ''}" data-fast aria-pressed="${fast}" aria-label="${isToday ? 'امروز' : 'این روز'} روزه‌ام">${MOON}</button>` : ''}
       ${gapPill}
-      ${q ? '' : `<div class="pill">${icon.leaf}<span>سبزی ${isToday ? 'امروز' : ''}: <b>${qtyLabel(Math.round(tot.veg * 2) / 2)}</b> وعده</span></div>`}
       <div class="pill"><span>این هفته <b>${fa(logged)}</b> روز ثبت کرده‌اید${lightOn(p, sortedWeights(s.weights), today()) ? ' · ثبت سبک' : ''}</span></div>
       ${isToday ? pausePill() : ''}
       ${isToday ? rewardPill() : ''}
@@ -271,15 +256,14 @@ export function renderToday(root) {
     ${isToday ? greetCard() : ''}
     ${top ? `<div data-day-cards>${top[1]}</div>` : ''}
 
-    ${one ? mealRowsHtml(day, budgetFor) : ''}
-    ${!one ? `<section class="meals">
+    <section class="meals">
       ${Object.entries(meals).map(([k, label]) => {
         const items = shownList.filter(e => e.meal === k).sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
         const mt = totals(items);
-        const st = eat ? standing(k) : null;
+        const st = standing(k);
         return `<div class="meal card">
           <div class="meal-head">
-            <h2>${label}${eat && items.length && MAIN_MEALS.has(k) ? `<i class="meal-leaf${hasVeg(items) ? ' on' : ''}" aria-label="${hasVeg(items) ? 'سبزی دارد' : 'سبزی ندارد'}">${icon.leaf}</i>` : ''}</h2>
+            <h2>${label}${items.length && MAIN_MEALS.has(k) ? `<i class="meal-leaf${hasVeg(items) ? ' on' : ''}" aria-label="${hasVeg(items) ? 'سبزی دارد' : 'سبزی ندارد'}">${icon.leaf}</i>` : ''}</h2>
             ${st ? (items.length
               ? `<span class="meal-share"><b class="${st.over ? 'over' : ''}">${fa(st.eaten)}</b> از ${fa(st.share)}</span>`
               : `<span class="meal-share">${fa(st.share)}</span>`)
@@ -299,7 +283,7 @@ export function renderToday(root) {
           ${st && isToday && (st.share <= 0 || st.eaten >= st.share) ? freeRow(k) : ''}
         </div>`;
       }).join('')}
-    </section>` : ''}
+    </section>
     ${more.length ? `<details class="fold today-more"${moreOpen ? ' open' : ''}>
       <summary><span><h2>بیشتر برای امروز</h2><small>${more.map(([label]) => label).join('، ')}</small></span></summary>
       <div data-day-cards>${more.map(([, html]) => html).join('')}</div>
@@ -310,8 +294,7 @@ export function renderToday(root) {
   root.querySelector('[data-prev]').onclick = () => { day = addDays(day, -1); renderToday(root); };
   root.querySelector('[data-next]').onclick = () => { if (!isToday) { day = addDays(day, 1); renderToday(root); } };
   root.querySelector('[data-today]')?.addEventListener('click', () => { day = today(); renderToday(root); });
-  root.querySelector('[data-log]')?.addEventListener('click', () => (one ? openMeal({ day, budgetFor }) : openEat({ day, budgetFor })));
-  if (one) bindMealRows(root, day, budgetFor);
+  root.querySelector('[data-log]')?.addEventListener('click', () => openEat({ day, budgetFor }));
   // with a high-risk condition (IDF-DAR) the fast waits for their doctor's OK, asked once a Ramadan (safety.js)
   root.querySelector('[data-fast]')?.addEventListener('click', async () => {
     const pr = store.profile();
@@ -331,8 +314,9 @@ export function renderToday(root) {
   });
   root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openEat({ day, meal: b.dataset.add, budgetFor }));
   root.querySelectorAll('[data-entry]').forEach(b => b.onclick = () => openEntrySheet(s.entries.find(e => e.id === b.dataset.entry)));
-  const onToday = () => !!root.querySelector('.meal-rows');
-  const redraw = () => { if (onToday()) renderToday(root); };
+  // the store draws «امروز» again whenever anything changes (requestRender in app.js), so the cards need no redraw of
+  // their own. (Until 2026-12-20 this only redrew the «یکی» screen; with it gone it does nothing, as before.)
+  const redraw = () => {};
   // a food of their own not tagged yet (or changed): its health tags come in the background; saving them
   // redraws the screen through the store. Quiet when no condition of theirs needs tags, offline, or failing.
   if (!tagging) { tagging = true; ensureTags().finally(() => { tagging = false; }); }
@@ -343,8 +327,6 @@ export function renderToday(root) {
   bindCheckin(root, redraw);
   bindBack(root);
   bindPausePill(root, redraw);
-  // a card dismissed: draw again, so the next one moves up
-  root.querySelectorAll('[data-day-cards]').forEach(el => new MutationObserver(redraw).observe(el, { childList: true }));
   const fold = root.querySelector('.today-more');
   if (fold) fold.ontoggle = () => {
     moreOpen = fold.open;

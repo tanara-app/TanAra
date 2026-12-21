@@ -106,24 +106,3 @@ export function freeFoods(foods, entries, day, meal, { avoid = null, limit = 6 }
     .sort((a, b) => (inMeal.get(a.id) ?? 99) - (inMeal.get(b.id) ?? 99) || (used.has(b.id) ? 1 : 0) - (used.has(a.id) ? 1 : 0) || a.name.localeCompare(b.name, 'fa'))
     .slice(0, limit);
 }
-
-// Combos whose name or a food's name has `q` in it.
-export function searchCombos(combos, q) {
-  const n = norm(q).trim();
-  if (!n) return combos;
-  return combos.filter(c => norm(c.name).includes(n) || c.foods.some(f => norm(f.name).includes(n)));
-}
-
-
-/*
-  The meals as rows on the today screen: what was eaten (kcal and the foods' short names) and,
-  for a meal with nothing yet, the calories it has (`budgetFor(meal)`).
-*/
-export function mealRows(entries, day, meals, budgetFor) {
-  const list = entries.filter(e => e.day === day);
-  return Object.entries(meals).map(([k, label]) => {
-    const items = list.filter(e => e.meal === k).sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
-    const kcal = items.reduce((t, e) => t + (Number(e.kcal) || 0), 0);
-    return { meal: k, label, items, kcal, names: [...new Set(items.map(e => shortName(e.name)))], budget: items.length ? null : budgetFor(k) };
-  });
-}
