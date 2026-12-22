@@ -558,6 +558,18 @@ suite('mcp account', () => {
     ok(/turned on in the app/.test((await call('update_settings', { log_reminder: true }, ctx)).error));
   });
 
+  test('«فقط وزن»: on with a weekday, in the overview, off again', async () => {
+    const { ctx, tables } = member();
+    const s = (await call('update_settings', { weigh_only: 'saturday' }, ctx)).result;
+    eq(s.weigh_only, 'saturday');
+    eq([tables.profile[0].data.weighOnly.dow, tables.profile[0].data.weighOnly.from], [6, '2026-12-01']);
+    eq((await call('get_overview', {}, ctx)).result.settings.weigh_only.day, 'saturday');
+    eq((await call('update_settings', { weigh_only: 'off' }, ctx)).result.weigh_only, 'off');
+    eq(tables.profile[0].data.weighOnly, undefined);
+    tables.profile[0].data.edHistory = 'yes';
+    ok(/not for this member/.test((await call('update_settings', { weigh_only: 'monday' }, ctx)).error));
+  });
+
   test('rewards: the list, and picking one', async () => {
     const { ctx, tables } = member();
     const g = (await call('get_rewards', {}, ctx)).result;

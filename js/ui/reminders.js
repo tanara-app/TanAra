@@ -10,6 +10,7 @@ import { authToken } from '../ai/hooshvareh.js';
 import { fa, faDigits } from '../lib/fa.js';
 import { sheet, toast, icon } from './dom.js';
 import { quietOn } from '../domain/why.js';
+import { weighOnlyChosen, weighOnlyOn, dayName } from '../domain/weighOnly.js';
 import { today, faDM, iso } from '../lib/dates.js';
 import { dayEnds, logTimeFor, autoTime } from '../domain/timing.js';
 
@@ -117,7 +118,9 @@ export function remindersLine() {
   // «فعلاً نمی‌خواهم» (domain/why.js): a month with nothing sent
   if (quietOn(store.profile(), today())) return `ساکت تا ${faDM(store.profile().quietUntil)}`;
   if (supported() && Notification.permission !== 'granted') return 'روی این دستگاه بسته است';
-  return [s.log.on ? `ثبت غذا ${autoTime(s.log) ? 'خودکار، ' : ''}${faDigits(logTime(s.log))}` : null, s.weigh.on ? `اندازه‌گیری ${EVERY.find(e => e[0] === Number(s.weigh.every))?.[1] || 'هر هفته'}، ${faDigits(s.weigh.at)}` : null].filter(Boolean).join(' · ') || 'هر دو خاموش';
+  // «فقط وزن»: one reminder, on the day they picked (and the evening one only while food is logged)
+  const p = store.profile(), wo = weighOnlyChosen(p);
+  return [s.log.on && !weighOnlyOn(p, today()) ? `ثبت غذا ${autoTime(s.log) ? 'خودکار، ' : ''}${faDigits(logTime(s.log))}` : null, s.weigh.on ? `اندازه‌گیری ${wo ? `هر ${dayName(p.weighOnly.dow)}` : EVERY.find(e => e[0] === Number(s.weigh.every))?.[1] || 'هر هفته'}، ${faDigits(s.weigh.at)}` : null].filter(Boolean).join(' · ') || 'هر دو خاموش';
 }
 
 export function bindReminders(root) {
@@ -133,6 +136,7 @@ export function openReminders() {
       const s = settings();
       const sub = await subscription().catch(() => null);
       if (!body.isConnected) return;
+      const wo = weighOnlyChosen(store.profile());
       const denied = supported() && Notification.permission === 'denied';
       body.innerHTML = `
         <div class="sheet-head"><h2>یادآورها</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
@@ -148,15 +152,17 @@ export function openReminders() {
             </div>
           </div>
 
+          <div${wo ? ' hidden' : ''}>
           <label class="check"><input type="checkbox" name="log" ${s.log.on ? 'checked' : ''}><span>یادآور ثبت غذا <small class="muted">فقط اگر تا آن ساعت کمتر از دو وعده ثبت شده باشد</small></span></label>
           <label class="field"><span>ساعت</span><select name="logAt" aria-label="ساعت یادآور ثبت غذا"><option value="auto" ${autoTime(s.log) ? 'selected' : ''}>خودکار (${faDigits(logTime({ auto: true }))})</option>${autoTime(s.log) ? LOG_TIMES.map(t => `<option value="${t}">${faDigits(t)}</option>`).join('') : times(LOG_TIMES, s.log.at)}</select></label>
+          </div>
 
-          <label class="check"><input type="checkbox" name="weigh" ${s.weigh.on ? 'checked' : ''}><span>یادآور اندازه‌گیری (وزن و دور کمر) <small class="muted">فقط اگر در این فاصله وزنی ثبت نشده باشد</small></span></label>
+          <label class="check"><input type="checkbox" name="weigh" ${s.weigh.on ? 'checked' : ''}><span>یادآور اندازه‌گیری (وزن و دور کمر) <small class="muted">${wo ? `هر ${dayName(store.profile().weighOnly.dow)}` : 'فقط اگر در این فاصله وزنی ثبت نشده باشد'}</small></span></label>
           <div class="row gap">
-            <label class="field grow"><span>وزن‌کشی</span><select name="every" aria-label="فاصله‌ی وزن‌کشی">${EVERY.map(([v, l]) => `<option value="${v}" ${Number(s.weigh.every) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+            <label class="field grow"${wo ? ' hidden' : ''}><span>وزن‌کشی</span><select name="every" aria-label="فاصله‌ی وزن‌کشی">${EVERY.map(([v, l]) => `<option value="${v}" ${Number(s.weigh.every) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
             <label class="field grow"><span>ساعت</span><select name="weighAt" aria-label="ساعت یادآور وزن‌کشی">${times(WEIGH_TIMES, s.weigh.at)}</select></label>
           </div>
-          <p class="muted small">این فاصله برای وزن است؛ دور کمر هر دو هفته یک بار، در همان اعلان و همان فرم ثبت خواسته می‌شود. اعلان تا ${fa(10)} دقیقه بعد از ساعتی که انتخاب کرده‌ای می‌رسد.</p>
+          <p class="muted small"${wo ? ' hidden' : ''}>این فاصله برای وزن است؛ دور کمر هر دو هفته یک بار، در همان اعلان و همان فرم ثبت خواسته می‌شود. اعلان تا ${fa(10)} دقیقه بعد از ساعتی که انتخاب کرده‌ای می‌رسد.</p>
         </div>`;
       const q = sel => body.querySelector(sel);
       q('[data-close]').onclick = () => sheet.close();

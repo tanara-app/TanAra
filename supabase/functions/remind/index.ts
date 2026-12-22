@@ -23,6 +23,8 @@
     reward a reward in «جوایز» they have not seen yet (profile.data.rewardsSeen), once per newest
            such reward and device, between 9:00 and 22:00, to everyone with a subscription
            (the owner's request, 2026-11-20); it opens «جوایز» (./#/rewards)
+  «فقط وزن» (profile.data.weighOnly, js/domain/weighOnly.js): only the weigh-in, on the weekday they picked; no
+  evening reminder and no push of an absence. While food is logged for a few days (foodUntil), the evening one too.
   Times are in the person's own time zone (reminders.tz). The texts are fixed: no AI call.
   Every push that reached at least one device is a row in push_log (kind, mark, time).
 
@@ -288,6 +290,15 @@ const RESUME = "مکثت تمام شد. از همین امروز ادامه بد
 // «فعلاً نمی‌خواهم» (BAZGASHT.md phase 7): a copy of quietOn in js/domain/why.js. Until quietUntil, nothing at all.
 const quietOn = (data: any, day: string) => !!data?.quietUntil && day <= String(data.quietUntil);
 
+// «فقط وزن»: a copy of weighOnlyChosen, weighOnlyOn, schedOf and weighDue in js/domain/weighOnly.js (tested
+// there): change both together.
+const WO_EARLY = 2;
+const weighOnlyChosen = (data: any) => !!data?.weighOnly && !["yes", "unsure"].includes(data?.edHistory) && data?.pregnancy !== "pregnant";
+const weighOnlyOn = (data: any, day: string) => weighOnlyChosen(data) && !(data.weighOnly.foodUntil && day <= data.weighOnly.foodUntil);
+const dowOf = (day: string) => new Date(day + "T12:00:00Z").getUTCDay();
+const schedOf = (dow: number, day: string) => addDays(day, -((dowOf(day) - Number(dow) + 7) % 7));
+const weighDue = (data: any, last: string | undefined, day: string) => !last || last < addDays(schedOf(data.weighOnly.dow, day), -WO_EARLY);
+
 // The last day with anything recorded (food, weight, waist or activity), or the end of the last pause when that
 // is later, and how long ago; null if never.
 async function awayDays(user: string, day: string, floor = "") {
@@ -372,9 +383,11 @@ async function runDue(k: Keys) {
     const logWindow = inWindow(now.min, minutes(logAt, 21 * 60)), weighWindow = inWindow(now.min, minutes(r?.weigh?.at, 8 * 60));
     // the log reminder speaks for an absence too (BAZGASHT.md); light logging turns both off
     const paused = pausedOn(data, now.day), pauseEnd = lastPauseEnd(data, now.day);
-    const lapseOn = !paused && !!r?.log?.on && (logWindow || (!!r?.weigh?.on && weighWindow)) && !(await lightOn(data, user, now.day));
+    // «فقط وزن»: a week between two weigh-ins is not an absence
+    const only = weighOnlyChosen(data);
+    const lapseOn = !paused && !weighOnlyOn(data, now.day) && !!r?.log?.on && (logWindow || (!!r?.weigh?.on && weighWindow)) && !(await lightOn(data, user, now.day));
     const away = lapseOn ? await awayDays(user, now.day, pauseEnd) : null;
-    const isAway = !!away && away.gap >= BACK_DAYS;
+    const isAway = !only && !!away && away.gap >= BACK_DAYS;
 
     if (lapseOn && logWindow) {
       if (isAway) {
@@ -392,12 +405,12 @@ async function runDue(k: Keys) {
     if (r?.weigh?.on && weighWindow && !isAway && !paused) {
       const every = Math.max(1, Number(r.weigh.every) || 7);
       const lastW = await latest("weights", user);
-      if (!lastW || daysBetween(now.day, lastW) >= every) {
+      if (only ? dowOf(now.day) === Number(data.weighOnly.dow) && weighDue(data, lastW, now.day) : !lastW || daysBetween(now.day, lastW) >= every) {
         const lastWaist = await latest("waists", user);
         const waistToo = !lastWaist || daysBetween(now.day, lastWaist) >= 14;
         const gap = lastW ? daysBetween(now.day, lastW) : 0;
         notes.weigh = {
-          tag: "weigh", url: "./#/progress", title: "تن‌آرا",
+          tag: "weigh", url: only ? "./#/today" : "./#/progress", title: "تن‌آرا",
           body: gap >= Math.max(LAPSE_DAYS, every + 3)
             ? `${gap.toLocaleString("fa-IR")} روز است وزن ثبت نشده. یک وزن‌کشی صبح، ناشتا، کافی است تا دوباره بدانی کجایی؛ عددش هر چه باشد، بی‌خبری بدتر است.`
             : `وقت وزن‌کشی است: صبح، ناشتا${waistToo ? "؛ دور کمرت را هم اندازه بگیر" : ""}. یک عدد به‌تنهایی مهم نیست، روندش مهم است.`,

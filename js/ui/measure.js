@@ -7,7 +7,8 @@ import * as store from '../data/store.js';
 import { measureDue, sortedWeights, waistSeries } from '../domain/stats.js';
 import { lapse } from '../domain/phase.js';
 import { fa, parseNum } from '../lib/fa.js';
-import { today, addDays, relLabel } from '../lib/dates.js';
+import { weighOnlyChosen, weighDue, nextWeigh } from '../domain/weighOnly.js';
+import { today, addDays, diffDays, relLabel } from '../lib/dates.js';
 import { icon, toast, confirmBox, sheet } from './dom.js';
 import { cheer } from './mascot.js';
 import { dismissed, dismiss } from './notices.js';
@@ -18,7 +19,11 @@ export const goMeasure = () => openMeasure(today());
 export function due(on = today()) {
   const s = store.get();
   const p = store.profile();
-  return measureDue(s.weights, s.waists, p, on, p?.reminders?.weigh?.every);
+  const d = measureDue(s.weights, s.waists, p, on, p?.reminders?.weigh?.every);
+  if (!weighOnlyChosen(p)) return d;
+  // «فقط وزن»: the weekday they picked, not so many days after the last
+  const weigh = weighDue(p, s.weights, on);
+  return { ...d, weigh, weighIn: weigh ? 0 : diffDays(nextWeigh(p, s.weights, on), on) };
 }
 
 const inDays = n => (n === 1 ? 'فردا' : `${fa(n)} روز دیگر`);

@@ -180,7 +180,8 @@ export function phaseCard() {
 
 /* ---------------- «امروز» and «پیشرفت»: what the phase asks for ---------------- */
 
-export function phaseNotes() {
+// weighOnly: «فقط وزن» (ui/weighOnly.js) shows only what is about the weight, nothing that asks for logging.
+export function phaseNotes({ weighOnly = false } = {}) {
   const p = store.profile();
   const t = today();
   const w = weights();
@@ -191,7 +192,7 @@ export function phaseNotes() {
     <button class="btn primary sm" data-phase-act="maintain">برو روی نگهداری</button></div>`);
   const due = breakDue(p, t);
   const mark = due ? `${due.since}:${Math.floor(due.weeks / 4)}` : '';
-  if (due && !reached && !dismissed('break', mark)) out.push(`<div class="note soft"><strong>${fa(due.weeks)} هفته است پشت‌سرهم در کسری کالری هستی</strong>
+  if (due && !weighOnly && !reached && !dismissed('break', mark)) out.push(`<div class="note soft"><strong>${fa(due.weeks)} هفته است پشت‌سرهم در کسری کالری هستی</strong>
     <p>اگر خسته شده‌ای، یک استراحت دوهفته‌ای در سطح نگهداری می‌تواند ادامه دادن را راحت‌تر کند. ${BREAK_NOTE} اختیاری است.</p>
     <div class="row gap"><button class="btn sm" data-phase-act="break">استراحت دوهفته‌ای</button><button class="btn ghost sm" data-phase-dismiss="${mark}">فعلاً نه</button></div></div>`);
   const z = zone(p, w, t);
@@ -199,15 +200,15 @@ export function phaseNotes() {
     <p>میانگین ۷ روزه‌ات ${fa(z.gain, 1)} کیلو بالاتر از وزنی است که نگهداری را با آن شروع کردی (بیشتر از ${fa(REGAIN_KG)} کیلو). زود جلویش را گرفتن خیلی راحت‌تر از بعداً است.${aiAvailable() ? ' با هوشواره ببین چه عوض شده و از کجا شروع کنی.' : ''}</p>
     <div class="row gap"><button class="btn sm" data-phase-act="loss">برگشت به کاهش وزن</button>${aiAvailable() ? '<button class="btn ghost sm" data-phase-checkin>بیا ببینیم چه شده</button>' : ''}</div></div>`);
   const cd = correctionDue(p, w, t);
-  if (cd && !dismissed('correct', t)) out.push(`<div class="note soft" data-phase-note="correct"><strong>وزنت کمی بالاتر از بازه است</strong>
+  if (cd && !weighOnly && !dismissed('correct', t)) out.push(`<div class="note soft" data-phase-note="correct"><strong>وزنت کمی بالاتر از بازه است</strong>
     <p>میانگین ۷ روزه‌ات ${fa(cd.avg, 1)} کیلو است؛ بازه‌ات تا ${fa(cd.hi, 1)}. حالا که فاصله کم است، دو هفته با ${fa(CORRECT_KCAL)} کالری کمتر برش می‌گرداند.</p>
     <div class="row gap"><button class="btn sm" data-phase-act="correct">اصلاح دوهفته‌ای</button><button class="btn ghost sm" data-phase-dismiss="correct:${t}">امروز نه</button></div></div>`);
-  if (z?.zone === 'low' && !correcting(p, t) && !dismissed('low', t)) out.push(`<div class="note soft" data-phase-note="low"><strong>در نگهداری وزنت دارد کم می‌شود</strong>
+  if (z?.zone === 'low' && !weighOnly && !correcting(p, t) && !dismissed('low', t)) out.push(`<div class="note soft" data-phase-note="low"><strong>در نگهداری وزنت دارد کم می‌شود</strong>
     <p>میانگین ۷ روزه‌ات ${fa(-z.gain, 1)} کیلو زیر وزنی است که نگهش می‌داری. اگر عمدی نیست، سطح نگهداری‌ات کمی پایین است.</p>
     <div class="row gap"><button class="btn sm" data-phase-act="raise">${fa(RAMP_STEP)} کالری بالاتر</button><button class="btn ghost sm" data-phase-dismiss="low:${t}">امروز نه</button></div></div>`);
-  if (p.lightLog && phaseOn(p, t) === 'maintain' && !lightOn(p, w, t)) out.push(`<div class="note soft"><strong>ثبت کامل برگشت</strong>
+  if (p.lightLog && !weighOnly && phaseOn(p, t) === 'maintain' && !lightOn(p, w, t)) out.push(`<div class="note soft"><strong>ثبت کامل برگشت</strong>
     <p>تا وزنت به بازه برگردد، هر روز همه‌ی وعده‌ها را ثبت کن؛ بعد خودش دوباره سبک می‌شود.</p></div>`);
-  if (lightDue(p, w, t) && !dismissed('light', p.maintainFrom.day)) out.push(`<div class="note soft" data-phase-note="light"><strong>${fa(maintainWeeks(p, t))} هفته است وزنت را در بازه نگه داشته‌ای</strong>
+  if (!weighOnly && lightDue(p, w, t) && !dismissed('light', p.maintainFrom.day)) out.push(`<div class="note soft" data-phase-note="light"><strong>${fa(maintainWeeks(p, t))} هفته است وزنت را در بازه نگه داشته‌ای</strong>
     <p>اگر ثبت هر روزه خسته‌ات کرده، می‌توانی ثبت غذا را سبک کنی و فقط وزن‌کشی منظم را نگه داری. اگر وزن از بازه بیرون برود، ثبت کامل خودش برمی‌گردد.</p>
     <div class="row gap"><button class="btn sm" data-phase-act="light">ثبت سبک</button><button class="btn ghost sm" data-phase-dismiss="light:${p.maintainFrom.day}">نه، کامل ثبت می‌کنم</button></div></div>`);
   const ms = milestone(p, w, t);
@@ -215,7 +216,7 @@ export function phaseNotes() {
     <p>کم کردن وزن نصف راه است؛ نگه داشتنش همان نصف سخت‌تر است، و تو داری انجامش می‌دهی.</p>
     <button class="btn ghost sm" data-phase-dismiss="milestone:${p.maintainFrom.day}:${ms.months}">ممنون</button></div>`);
   const gap = lapse(w, t, p.reminders?.weigh?.every);
-  if (gap && !dismissed('lapse', gap.last)) out.push(`<div class="note soft" data-phase-note="lapse"><strong>${fa(gap.days)} روز است وزن ثبت نشده</strong>
+  if (gap && !weighOnly && !dismissed('lapse', gap.last)) out.push(`<div class="note soft" data-phase-note="lapse"><strong>${fa(gap.days)} روز است وزن ثبت نشده</strong>
     <p>${phaseOn(p, t) === 'maintain' ? 'برگشت وزن معمولاً با کنار گذاشتن ترازو شروع می‌شود، نه با یک وعده‌ی زیاد. ' : ''}یک وزن‌کشی صبح، ناشتا، کافی است تا دوباره بدانی کجایی؛ عددش هر چه باشد، بی‌خبری بدتر است.</p>
     <div class="row gap"><button class="btn sm" data-phase-weigh>ثبت وزن</button><button class="btn ghost sm" data-phase-dismiss="lapse:${gap.last}">بعداً</button></div></div>`);
   return out.join('');

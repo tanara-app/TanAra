@@ -1,5 +1,6 @@
 // Progress answers «where am I?»: the numbers and the chart first, then two buttons that open the
 // forms (measure.js, activity.js), one card for asking Hooshvareh, and the details folded away.
+import { weighOnlyPicked } from './weighOnly.js';
 import * as store from '../data/store.js';
 import { sortedWeights, rate4w, waistSeries, waistToHeight, WHTR_GOAL, logMarks } from '../domain/stats.js';
 import { rapidLoss, rapidLimit, slowPace } from '../domain/safety.js';
@@ -142,7 +143,7 @@ export function renderProgress(root) {
   root.innerHTML = `
     <header class="page-head prog-head"><h1>پیشرفت</h1>${seg}</header>
 
-    ${phaseNotes()}
+    ${phaseNotes({ weighOnly: weighOnlyPicked() })}
 
     ${rapid ? `<div class="note doctor"><strong>سرعت کاهش وزن زیاد است</strong><p>سه هفته‌ی پشت‌سرهم بیشتر از ${fa(rapid.perWeek, 1)} کیلو در هفته کم کرده‌اید. لطفاً با پزشک‌تان مشورت کنید.</p></div>` : ''}
 

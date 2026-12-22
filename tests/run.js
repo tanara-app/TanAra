@@ -16,6 +16,7 @@ import './lapse.test.js';
 import './comeback.test.js';
 import './pause.test.js';
 import './why.test.js';
+import './weighOnly.test.js';
 import './timing.test.js';
 import './health.test.js';
 import './foodMatch.test.js';

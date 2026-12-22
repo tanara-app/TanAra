@@ -12,6 +12,7 @@ import { withPhase, BREAK_DAYS, CORRECT_DAYS } from '../../../js/domain/phase.js
 import { nextTargets } from '../../../js/domain/energy.js';
 import { sortedWeights, rollingAvg, logMarks } from '../../../js/domain/stats.js';
 import { pauseOn, startPause, endPause, pausedDays, PAUSE_MAX } from '../../../js/domain/pause.js';
+import { canWeighOnly, weighOnlyChosen, startWeighOnly, endWeighOnly } from '../../../js/domain/weighOnly.js';
 import { quietOn } from '../../../js/domain/why.js';
 import { REWARDS, rewardOf, progress, pick, activeKey, goalText, goalRules } from '../../../js/domain/rewards.js';
 import { addDays, diffDays } from '../../../js/lib/dates.js';
@@ -19,6 +20,7 @@ import { r1, fail, writeProfile, targetsOut, READ, SET } from './common.js';
 
 const PHASE_FA = { loss: 'کاهش وزن', maintain: 'نگهداری وزن', break: 'استراحت از رژیم' };
 const fa = String;
+export const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']; // as Date.getDay
 
 // The weight the targets are worked out at: the latest weigh-in (profile.js recalcTargets), or the 7-day average
 // when going into maintenance (phase.js toMaintain).
@@ -240,7 +242,7 @@ export const ACCOUNT = [
   {
     name: 'update_settings',
     title: 'Change reminders and the tip of the day',
-    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», and ending a month of quiet they chose («یک ماه سکوت»). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
+    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», «فقط وزن» (weigh_only: instead of logging food, one weigh-in a week on a weekday they pick: «امروز» shows only the weight and the only reminder is on that day; `off` goes back to logging food), and ending a month of quiet they chose («یک ماه سکوت»). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -248,6 +250,7 @@ export const ACCOUNT = [
         weigh_reminder: { type: 'boolean' }, weigh_reminder_at: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
         weigh_every_days: { type: 'integer', enum: [1, 3, 7, 14] },
         tip_of_the_day: { type: 'boolean' },
+        weigh_only: { type: 'string', enum: [...WEEK, 'off'], description: 'The weekday of the weekly weigh-in, or off.' },
         end_quiet_month: { type: 'boolean' },
       },
       additionalProperties: false,
@@ -256,6 +259,7 @@ export const ACCOUNT = [
     async run(r, a, ctx) {
       if (!Object.keys(a).length) fail('Nothing to change.');
       const { day } = await r.today();
+      const endQuiet = q => { if (a.end_quiet_month) delete q.quietUntil; return q; };
       const rem = ['log_reminder', 'log_reminder_at', 'weigh_reminder', 'weigh_reminder_at', 'weigh_every_days'].some(k => a[k] !== undefined);
       const p = await writeProfile(ctx, r, q => {
         const next = { ...q };
@@ -271,11 +275,16 @@ export const ACCOUNT = [
           next.reminders = { ...q.reminders, log, weigh };
         }
         if (a.tip_of_the_day !== undefined) next.tipOff = !a.tip_of_the_day;
-        if (a.end_quiet_month) delete next.quietUntil;
-        return next;
+        if (a.weigh_only === 'off') return endQuiet(endWeighOnly(next));
+        if (a.weigh_only) {
+          if (!canWeighOnly(next, day)) fail('«فقط وزن» is not for this member: not with a possible eating-disorder history, in pregnancy or for a teen.');
+          return endQuiet(startWeighOnly(next, day, WEEK.indexOf(a.weigh_only)));
+        }
+        return endQuiet(next);
       });
       return {
         reminders: p.reminders ? { log: p.reminders.log || null, weigh: p.reminders.weigh || null } : 'off',
+        weigh_only: weighOnlyChosen(p) ? WEEK[p.weighOnly.dow] : 'off',
         tip_of_the_day: !p.tipOff, ...(quietOn(p, day) ? { quiet_until: p.quietUntil } : {}),
       };
     },

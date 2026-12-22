@@ -21,6 +21,7 @@ import { photoItems } from '../../../js/domain/photo.js';
 import { perUnit } from '../../../js/domain/recipe.js';
 import { pauseOn } from '../../../js/domain/pause.js';
 import { quietOn } from '../../../js/domain/why.js';
+import { weighOnlyChosen, weighOnlyOn, weighDue, nextWeigh } from '../../../js/domain/weighOnly.js';
 import { activeKey, rewardOf } from '../../../js/domain/rewards.js';
 import { tipOfDay } from '../../../js/domain/tips.js';
 import { TAGS, TAG_KEYS, TAGS_KEY, tagSig } from '../../../js/domain/health.js';
@@ -34,7 +35,7 @@ import {
   entryOut, foodOut, targetsOut, safetyOf, dayView, trend, foodHealth, healthOut, recipeOut, READ, WRITE, SET, DELETE, DAY, MEAL, ID,
 } from './common.js';
 import { KITCHEN } from './kitchen.js';
-import { ACCOUNT } from './account.js';
+import { ACCOUNT, WEEK } from './account.js';
 import { HEALTH } from './labs.js';
 import { JOURNAL } from './journal.js';
 
@@ -90,6 +91,7 @@ const CORE = [
         settings: {
           reminders: rem ? { log: rem.log || null, weigh: rem.weigh || null } : 'off (they are turned on in the app, which needs the phone\'s permission)',
           tip_of_the_day: !p.tipOff,
+          ...(weighOnlyChosen(p) ? { weigh_only: { day: WEEK[p.weighOnly.dow], due: weighDue(p, weights, day), next: nextWeigh(p, weights, day), ...(weighOnlyOn(p, day) ? { note: 'The member chose «فقط وزن»: only a weekly weigh-in. Do not press them to log food.' } : { logging_food_until: p.weighOnly.foodUntil }) } } : {}),
         },
         ...(tip ? { tip_of_the_day: { title: tip.title, body: tip.body } } : {}),
       };

@@ -24,7 +24,8 @@ import { fastOn } from '../domain/plan.js';
 import { isRamadan } from '../domain/occasions.js';
 import { measureNote, bindMeasureNote } from './measure.js';
 import { checkinCard, bindCheckin } from './checkin.js';
-import { backCard, bindBack } from './back.js';
+import { backCard, bindBack, absenceSince } from './back.js';
+import { weighOnlyNow, weighOnlyPicked, weighOnlyView, bindWeighOnly, offerCard, bindOffer, foodPill } from './weighOnly.js';
 import { pausePill, bindPausePill } from './pause.js';
 import { weekCard, bindWeekCard } from './review.js';
 import { greetCard, bindGreet } from './mascot.js';
@@ -70,7 +71,8 @@ let tagging = false; // their own foods are getting their health tags (foodTags.
 // Today's cards, most important first: what asks something of them, then what is there to read.
 const dayCards = () => [
   // back after three days or more away: one small step first (BAZGASHT.md, phase 2)
-  ['بازگشت', backCard()],
+  // «فقط وزن» is offered first, in place of the welcome-back card (BAZGASHT.md, 2026-12-22)
+  ['بازگشت', offerCard(absenceSince()) || backCard()],
   ['مرحله', phaseNotes()],
   ['برگشت به مسیر', checkinCard()],
   // one tap and it is gone, so it may stand above the week's review for that moment
@@ -110,13 +112,16 @@ export function renderToday(root) {
   const isToday = day === today();
   const remaining = round50(t.kcal) - round50(tot.kcal);
   const logged = daysLoggedInWeek(s.entries, weekStart(today()));
-  const [top, ...more] = isToday ? dayCards() : [];
+  // «فقط وزن»: today is the weight (ui/weighOnly.js); no calories, and the meals only when something was logged
+  const wo = isToday && weighOnlyNow();
+  // (while food is logged for a few days, neither the drift card nor the welcome back)
+  const [top, ...more] = !isToday ? [] : weighOnlyPicked() ? [['مرحله', phaseNotes({ weighOnly: true })]].filter(([, html]) => html) : dayCards();
 
   // Safety notices only on today's view.
   const notices = [];
   if (isToday) {
     const ue = underEating(s.entries, t.floor, today(), logMarks(s.ai_notes));
-    if (ue && !dismissed('under', ue.days[0])) {
+    if (ue && !wo && !dismissed('under', ue.days[0])) {
       notices.push({ key: 'under', mark: ue.days[0], html: `<strong>چند روز است کم خورده‌اید</strong><p>سه روز گذشته کالری‌تان از حداقل ایمن (${fa(t.floor)}) کمتر بوده. کم‌خوری زیاد معمولاً نتیجه‌ی برعکس دارد؛ بدن خسته می‌شود و ادامه دادن سخت‌تر. کمی بیشتر خوردن کاملاً اشکالی ندارد.</p>` });
     }
     const rl = rapidLoss(s.weights, p.startDate, today(), rapidLimit(isTeen(p), p.conditions, slowPace(p)));
@@ -214,16 +219,16 @@ export function renderToday(root) {
   const gapPill = list.length ? `<button type="button" class="pill gap-pill${said === undefined ? '' : ' on'}" data-gap>${full ? FULL : HALF}<span>${full ? 'ثبت کامل' : 'ثبت ناقص'}</span></button>` : '';
   root.innerHTML = `
     <header class="day-nav">
-      <button class="icon-btn" data-prev aria-label="روز قبل">${icon.chevR}</button>
+      <button class="icon-btn" data-prev aria-label="روز قبل"${wo ? ' style="visibility:hidden"' : ''}>${icon.chevR}</button>
       <div class="day-title">
         <h1>${relLabel(day)}</h1>
         ${isToday ? `<small>${faDM(day)}</small>` : '<button class="link small" data-today>برگشت به امروز</button>'}
       </div>
-      <button class="icon-btn" data-next aria-label="روز بعد" ${isToday ? 'disabled' : ''}>${icon.chevL}</button>
+      <button class="icon-btn" data-next aria-label="روز بعد" ${wo ? 'style="visibility:hidden"' : ''} ${isToday ? 'disabled' : ''}>${icon.chevL}</button>
     </header>
 
 
-    <section class="card summary">
+    ${wo ? '' : `<section class="card summary">
       <div class="ring-wrap">
         ${ring(tot.kcal, t.kcal)}
         <div class="ring-center">
@@ -247,16 +252,18 @@ export function renderToday(root) {
       <div class="pill"><span>این هفته <b>${fa(logged)}</b> روز ثبت کرده‌اید${lightOn(p, sortedWeights(s.weights), today()) ? ' · ثبت سبک' : ''}</span></div>
       ${isToday ? pausePill() : ''}
       ${isToday ? rewardPill() : ''}
+      ${isToday ? foodPill() : ''}
       ${t.phase !== 'loss' ? `<div class="pill"><span>مرحله: <b>${phaseLabel(p, day)}</b></span></div>` : ''}
-    </div>
+    </div>`}
 
     ${fast ? fastNotes(p.conditions || []) : ''}
     ${notices.map(n => `<div class="note ${n.cls || 'soft'}" data-notice="${n.key}" data-mark="${n.mark}">${n.html}${n.keep ? '' : '<button class="link small" data-dismiss>باشه</button>'}</div>`).join('')}
 
-    ${isToday ? greetCard() : ''}
+    ${isToday && !wo ? greetCard() : ''}
     ${top ? `<div data-day-cards>${top[1]}</div>` : ''}
 
-    <section class="meals">
+    ${wo ? weighOnlyView() : ''}
+    ${wo && !list.length ? '' : `<section class="meals">
       ${Object.entries(meals).map(([k, label]) => {
         const items = shownList.filter(e => e.meal === k).sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
         const mt = totals(items);
@@ -283,13 +290,13 @@ export function renderToday(root) {
           ${st && isToday && (st.share <= 0 || st.eaten >= st.share) ? freeRow(k) : ''}
         </div>`;
       }).join('')}
-    </section>
+    </section>`}
     ${more.length ? `<details class="fold today-more"${moreOpen ? ' open' : ''}>
       <summary><span><h2>بیشتر برای امروز</h2><small>${more.map(([label]) => label).join('، ')}</small></span></summary>
       <div data-day-cards>${more.map(([, html]) => html).join('')}</div>
     </details>` : ''}
-    <div class="fab-space"></div>
-    <button class="fab" data-log>${icon.plus}<span>ثبت غذا</span></button>`;
+    ${wo ? '' : '<div class="fab-space"></div>'}
+    ${wo ? '<button class="btn ghost sm wo-food" data-log>ثبت غذا</button>' : `<button class="fab" data-log>${icon.plus}<span>ثبت غذا</span></button>`}`;
 
   root.querySelector('[data-prev]').onclick = () => { day = addDays(day, -1); renderToday(root); };
   root.querySelector('[data-next]').onclick = () => { if (!isToday) { day = addDays(day, 1); renderToday(root); } };
@@ -326,6 +333,8 @@ export function renderToday(root) {
   bindMeasureNote(root);
   bindCheckin(root, redraw);
   bindBack(root);
+  bindOffer(root);
+  bindWeighOnly(root);
   bindPausePill(root, redraw);
   const fold = root.querySelector('.today-more');
   if (fold) fold.ontoggle = () => {
