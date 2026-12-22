@@ -153,18 +153,26 @@ export function weighOnlyView() {
     list.length > 1 ? ['از شروع', signed(Number(c.now.kg) - Number(list[0].kg))] : null,
     goal ? ['تا هدف', fa(Math.max(0, Number(c.now.kg) - goal), 1)] : null,
   ].filter(Boolean) : [];
+  // the next weigh-in stands with the other facts; a tap changes the day
+  const next = due ? '' : `<button type="button" data-wo-sheet><small>وزن بعدی</small><b>${dayName(p.weighOnly.dow)}</b></button>`;
   const diff = c?.prev ? `<span class="wo-diff${c.diff > 0.04 ? ' up' : ''}">${signed(c.diff)} ${diffDays(c.now.day, c.prev.day) <= WEEK_MAX && diffDays(t, c.now.day) < 7 ? 'این هفته' : `از ${faDM(c.prev.day)}`}</span>` : '';
   return `${rise}${due ? stepCard(list) : ''}
     ${c ? `<section class="card">
       <div class="wo-top"><button type="button" class="wo-now" data-wo-measure aria-label="ثبت وزن و کمر"><b>${fa(c.now.kg, 1)}</b><span>کیلو</span></button>${diff}</div>
       ${chart(list, goal, t)}
-      ${facts.length ? `<div class="wo-facts">${facts.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>` : ''}
-    </section>` : ''}
-    ${due ? '' : `<button type="button" class="wo-next" data-wo-sheet>وزن بعدی <b>${dayName(p.weighOnly.dow)}</b></button>`}`;
+      ${facts.length || next ? `<div class="wo-facts">${facts.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}${next}</div>` : ''}
+    </section>` : ''}`;
 }
 
-// Under the screen: the way back to logging food, always in sight, and a single meal without leaving «فقط وزن».
-export const weighOnlyFoot = () => '<div class="wo-foot"><button class="btn block" data-wo-back>برگشت به ثبت غذا</button><button class="btn ghost sm" data-log>ثبت یک وعده</button></div>';
+// Under the screen, as the two tiles of «پیشرفت»: a single meal without leaving «فقط وزن», and the way back to
+// logging food, always in sight.
+const line = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BOWL = line('<path d="M4 12.5h16a8 8 0 0 1-16 0z"/><path d="M12 3.5v5.5M9.2 6.2h5.6"/>');
+const RETURN = line('<path d="M15 14.5l5-5-5-5"/><path d="M20 9.5H9.5a5.25 5.25 0 0 0 0 10.5H13"/>');
+export const weighOnlyFoot = () => `<div class="prog-acts">
+    <button class="prog-act" data-log><i>${BOWL}</i><b>ثبت یک وعده</b><small>فقط همین بار</small></button>
+    <button class="prog-act" data-wo-back><i>${RETURN}</i><b>برگشت به ثبت غذا</b><small>هر روز، مثل قبل</small></button>
+  </div>`;
 
 export function bindWeighOnly(root) {
   root.querySelector('[data-wo-back]')?.addEventListener('click', end);

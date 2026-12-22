@@ -1631,14 +1631,14 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .wo-chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .wo-chart .dot { fill: var(--accent); }
 .wo-chart .last { fill: var(--accent); stroke: var(--surface); stroke-width: 2.5; }
-.wo-facts { display: flex; justify-content: space-around; margin-top: 10px; }
-.wo-facts div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wo-facts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wo-facts > * { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; }
+.wo-facts > * + * { border-inline-start: 1px solid var(--line); }
 .wo-facts small { color: var(--muted); }
-.wo-facts b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.wo-facts b { font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wo-facts button { cursor: pointer; }
+.wo-facts button b { color: var(--accent); }
 .wo-step { text-align: center; }
 .wo-set { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 18px; direction: ltr; }
 .wo-set input[inputmode] { width: 160px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 3.4rem; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
 .wo-set button { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.wo-next { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
-.wo-next b { color: var(--text); }
-.wo-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
