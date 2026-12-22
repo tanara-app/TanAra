@@ -30,6 +30,9 @@ export const weighOnlyOpen = () => weighOnlyChosen(store.profile()) || canWeighO
 
 /* ---------------- choosing it ---------------- */
 
+// the offer in plain words, and a yes that names the day picked (the letters alone say little)
+const ASK = 'فعلاً به‌جای ثبت غذا، فقط هفته‌ای یک بار وزنت را ثبت کنی؟';
+const yes = dow => `بله، هر ${dayName(dow)}`;
 const dayRow = dow => `<div class="wo-days" role="group" aria-label="روز وزن">${DAYS.map(([d, l]) => `<button type="button" data-wo-dow="${d}" aria-label="${l}" aria-pressed="${d === dow}">${l[0]}</button>`).join('')}</div>`;
 function bindDays(root, onPick) {
   root.querySelectorAll('[data-wo-dow]').forEach(b => b.onclick = () => {
@@ -42,16 +45,17 @@ function bindDays(root, onPick) {
 export function offerCard(since) {
   if (!since || !canWeighOnly(store.profile(), today()) || weighOnlyChosen(store.profile()) || dismissed('back', since)) return '';
   return `<section class="card back-card" data-wo-offer="${since}">
-    <div class="back-h"><b>این بار فقط وزن؟</b><button class="icon-btn" data-wo-no aria-label="بستن">${icon.close}</button></div>
+    <div class="back-h"><b>${ASK}</b><button class="icon-btn" data-wo-no aria-label="بستن">${icon.close}</button></div>
+    <small class="muted">کدام روز؟</small>
     ${dayRow(dowOf(today()))}
-    <div class="row gap"><button class="btn primary grow" data-wo-yes>هفته‌ای یک بار</button><button class="btn" data-wo-no>مثل قبل</button></div>
+    <div class="row gap"><button class="btn primary grow" data-wo-yes>${yes(dowOf(today()))}</button><button class="btn" data-wo-no>نه، مثل قبل</button></div>
   </section>`;
 }
 export function bindOffer(root) {
   const card = root.querySelector('[data-wo-offer]');
   if (!card) return;
   let dow = dowOf(today());
-  bindDays(card, d => { dow = d; });
+  bindDays(card, d => { dow = d; card.querySelector('[data-wo-yes]').textContent = yes(d); });
   card.querySelector('[data-wo-yes]').onclick = () => save(p => startWeighOnly(p, today(), dow));
   card.querySelectorAll('[data-wo-no]').forEach(b => b.onclick = () => { dismiss('back', card.dataset.woOffer); card.remove(); });
 }
@@ -62,11 +66,13 @@ export function openWeighOnly() {
     let dow = on ? store.profile().weighOnly.dow : dowOf(today());
     body.innerHTML = `
       <div class="sheet-head"><h2>فقط وزن</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
+      ${on ? '' : `<p>${ASK}</p>`}
       ${dayRow(dow)}
-      ${on ? '<button class="btn block" data-wo-end>برگشت به ثبت غذا</button>' : '<button class="btn primary block" data-wo-start>هفته‌ای یک بار</button>'}`;
+      ${on ? '<button class="btn block" data-wo-end>برگشت به ثبت غذا</button>' : `<button class="btn primary block" data-wo-start>${yes(dow)}</button>`}`;
     body.querySelector('[data-close]').onclick = () => sheet.close();
     bindDays(body, d => {
       dow = d;
+      if (!on) body.querySelector('[data-wo-start]').textContent = yes(d);
       if (on) save(p => ({ ...p, weighOnly: { ...p.weighOnly, dow } }));
     });
     body.querySelector('[data-wo-start]')?.addEventListener('click', () => { sheet.close(); save(p => startWeighOnly(p, today(), dow)); });
