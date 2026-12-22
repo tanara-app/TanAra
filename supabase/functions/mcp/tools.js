@@ -25,6 +25,7 @@ import { activeKey, rewardOf } from '../../../js/domain/rewards.js';
 import { tipOfDay } from '../../../js/domain/tips.js';
 import { TAGS, TAG_KEYS, TAGS_KEY, tagSig } from '../../../js/domain/health.js';
 import { TIPS } from '../../../js/data/tips.js';
+import { ARTICLES } from '../../../js/data/articles.js';
 import { CATEGORIES, GRAM } from '../../../js/data/seedFoods.js';
 import { addDays, diffDays, weekStart } from '../../../js/lib/dates.js';
 import { norm } from '../../../js/lib/fa.js';
@@ -244,19 +245,16 @@ const CORE = [
   },
   {
     name: 'get_articles',
-    title: 'The weekly magazine',
-    description: 'The app\'s weekly magazine («مجله»), one evidence-based article a week for the whole family. Without `week`: the list of articles, newest first. With `week` (the Saturday it came out): that whole article with its key points, the thing to try this week and its sources.',
-    inputSchema: { type: 'object', properties: { week: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'YYYY-MM-DD of the article\'s week, from the list.' } }, additionalProperties: false },
+    title: 'The magazine',
+    description: 'The app\'s magazine («مجله»): a fixed set of short evidence-based articles, the same for the whole family. Without `id`: the list. With `id` (from the list): that whole article with its key points, the thing to try and its sources.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', maxLength: 60, description: 'The article\'s id, from the list.' } }, additionalProperties: false },
     annotations: READ,
-    async run(r, a, ctx) {
-      if (a.week) {
-        const [row] = await ctx.db.select('magazine', { cols: 'week,data', eq: { status: 'ready', week: a.week } });
-        if (!row) fail(`No article for the week of ${a.week}.`);
-        const d = row.data || {};
-        return { week: row.week, title: d.title, summary: d.summary, minutes: d.minutes, body: d.body, key_points: d.key_points, try_this: d.try_this, evidence: d.evidence, sources: d.sources };
-      }
-      const rows = await ctx.db.select('magazine', { cols: 'week,data', eq: { status: 'ready' }, order: ['week', false], limit: 60 });
-      return { articles: rows.map(x => ({ week: x.week, title: x.data?.title, summary: x.data?.summary, category: x.data?.category })) };
+    async run(r, a) {
+      if (!a.id) return { articles: ARTICLES.map(({ id, title, summary, category }) => ({ id, title, summary, category })) };
+      const d = ARTICLES.find(x => x.id === a.id);
+      if (!d) fail(`No article ${a.id}.`);
+      const { id, title, summary, minutes, body, key_points, try_this, evidence, sources } = d;
+      return { id, title, summary, minutes, body, key_points, try_this, evidence, sources };
     },
   },
 

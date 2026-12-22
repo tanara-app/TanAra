@@ -4,7 +4,7 @@
 import * as store from '../data/store.js';
 import { isTeen } from '../domain/targets.js';
 import { hideCalls } from '../domain/chatText.js';
-import { chat, ask, aiAvailable, md, focusArticle } from '../ai/hooshvareh.js';
+import { chat, ask, aiAvailable, md } from '../ai/hooshvareh.js';
 import { MEALS, mealLabel } from '../domain/stats.js';
 import { CATEGORIES } from '../data/seedFoods.js';
 import { fa, esc, qtyLabel } from '../lib/fa.js';
@@ -54,10 +54,9 @@ function loadThread() {
 function setThread(id) {
   current = id;
   limit = PAGE;
-  focusArticle(null); // an article's full text only rides along in the conversation opened for it
   try { localStorage.setItem(THREAD_KEY(), id ?? ''); } catch { /* ignore */ }
 }
-// Opens a fresh conversation with a question already typed (used by the magazine).
+// Opens a fresh conversation with a question already typed (used by «برگشت به مسیر»).
 export function startChat(text) {
   loadThread();
   if (sorted().some(m => sameThread(m, current))) setThread(newId());

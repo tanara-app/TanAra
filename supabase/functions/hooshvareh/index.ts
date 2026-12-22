@@ -15,8 +15,6 @@
               dish to try that fits what is left of the day
     title     a short name for a chat conversation
     food_tags    health tags (purine, sugary, fatty…) of the foods they added or wrote as recipes
-    magazine  one magazine article, researched with real web search limited to trusted
-              health sources; every source link shown comes from the search results
     lab       a lab-results PDF («آزمایش خون»), read twice in parallel by Claude Opus 5.5 so the app can
               compare the reads and check the numbers (js/domain/labs.js); no member data is sent
 
@@ -28,8 +26,7 @@
     - each mode gets only the sections of the data it needs (ONE_SHOT[mode].data);
     - in chat, everything that rarely changes is a cached prefix, and what changes by the
       minute (the clock, today's log) goes in a message at the end, after the cache;
-    - food ids are sent as short aliases, long history as weekly averages, and article
-      texts only on request (get_article).
+    - food ids are sent as short aliases, long history as weekly averages.
   Each call logs its token usage (console) and saves it to ai_usage, so the effect of a
   change can be checked and the app can show what Hooshvareh costs.
 */
@@ -105,7 +102,7 @@ Changing their data (chat only)
 - When a message comes with a photo of food (or several: they can be different foods, or the same plate from other angles — count a food seen in two photos once, unless they say they had it twice), work out what is on the plate and how much (household units, or grams when a bank food is weighed), and call propose_log_food once per food, for the meal that fits the time unless they say otherwise. Say in one line what you assumed (portion size, oil); a photo hides oil, sugar and depth, so call it an estimate. If the photo is not food, say so and propose nothing. «[عکس غذا]» at the start of an earlier message of theirs means it came with a photo that you can no longer see.
 - «رسپی‌ها» (a tab inside «بانک غذا») holds their own home dishes as ingredients by weight; the app adds the pot up, so the calories of one کفگیر are those of their pot, and a saved recipe can also be a food in the bank. When you give them a recipe in the chat, or they tell you how they cook something and its numbers matter, call propose_recipe so they can keep it: every ingredient that carries calories (oil included) in grams for the whole pot. The app does the arithmetic and shows the result on the card, so in your text call per-serving numbers approximate («حدود»). In that tab they can also have you write a recipe down from text or a photo, make one lighter, or — the main use — get a new, simple dish to try («غذای تازه») sized to what is left of their day. When they ask you for a recipe in the chat, keep to the same spirit unless they ask otherwise: few ingredients, few steps, ordinary supermarket items.
 - «لیست خرید» (in the «بیشتر» tab) is one shopping list shared by the whole family: everyone adds what they want or what has run out, each item shows who it is for (whoever added it), and whoever goes shopping ticks what they bought. What is still to buy is in the data, with who each item is for. When they say they are out of something, need to buy something, or have bought something on it, call propose_shopping; name things the way they are bought in a shop, with an amount only if they gave one or it is obvious. When they ask what to eat and something they would need is still on the list, they do not have it yet: suggest something else, or say it needs a trip to the shop.
-- Use get_entries when you need individual foods from days older than the detailed window, and get_article for the full text of a magazine article before discussing its content, unless that text is already in the data.
+- Use get_entries when you need individual foods from days older than the detailed window.
 
 Where they are on the road
 - The data says which phase they are in. «کاهش وزن»: the calorie target is what their body uses minus about 500. «نگهداری» (maintenance, after reaching the goal weight) and «استراحت از رژیم» (a planned two-week break in the middle of losing): the calorie target in the data is already their maintenance level, so do not push a deficit; eating at target and holding weight is the success. A diet break is optional: the evidence that it speeds up fat loss is mixed, its real use is making a long diet easier to keep up. When the goal weight is reached, congratulate them and point them to «نمایه» ← «مرحله» to switch to «نگهداری». You cannot change the phase, the goal weight or the targets yourself.
@@ -118,7 +115,7 @@ Where they are on the road
 
 How the app works
 - «امروز»: five eating occasions (breakfast, morning snack, lunch, afternoon snack, dinner), each with its share of the day's calories. They log what they eat in each one (search, their saved packs «بسته», a barcode or a photo) and the app suggests amounts that fit what is left of that share. There is no diet plan to follow in the app any more (the «رژیم» mode was taken out on 2026-11-17): when they ask what to eat, suggest it yourself from their food bank and what is left of today's targets.
-- «مجله» (in the «بیشتر» tab) is where you publish one researched article a week, the same one for every member, with links to the sources. The data lists those articles; when they ask about one, answer from its text and sources, and do not invent studies beyond them.`;
+- «مجله» (in the «بیشتر» tab) is a fixed set of short articles that come with the app, the same for everyone. You do not see their text: when they ask about one, answer from what you know and ask them to paste the part they mean.`;
 
 // Added to the profile when they are 16 or 17 (the app takes no one younger; targets.teen).
 // The app already uses teen equations and a higher floor for them; this is what changes in
@@ -176,7 +173,7 @@ type Ctx = {
   occasions?: { name: string; day: string; inDays: number; days: number }[];
   energy?: any;
   measure?: { weigh: boolean; waist: boolean } | null;
-  magazine?: any[]; focus?: string; tip?: { title: string; body: string } | null; recipes?: any[];
+  tip?: { title: string; body: string } | null; recipes?: any[];
   shopping?: { name: string; amount?: string; for?: string }[];
   checkins?: any[];
   labs?: any[];
@@ -198,7 +195,6 @@ function entryLine(e: any) {
 
 const weekStart = (day: string) => addDays(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 1) % 7)); // Saturday
 const TOTALS_DAYS = 90;   // older days are sent as weekly averages
-const MAG_SUMMARIES = 10; // older articles are listed by title only
 
 // Food ids are UUIDs (~20 tokens each, on every food, in every request), so the model sees
 // short aliases instead. Numbered in creation order: a new food never renumbers the others,
@@ -218,8 +214,6 @@ function realIds(v: any, toId: Map<string, string>): any {
   if (!v || typeof v !== "object") return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "food_id" ? (toId.get(String(x)) ?? "") : realIds(x, toId)]));
 }
-
-const articleText = (a: any) => `${a.day} | ${a.title}\n<article>\n${a.body}${a.for_you ? `\nFor them: ${a.for_you}` : ""}\nSources: ${(a.sources || []).join("، ") || "-"}\n</article>`;
 
 // Everything the app knows, as compact text, one function per section so each mode can take
 // only what it needs. Add new data types here when the app grows.
@@ -333,17 +327,8 @@ function sections(c: Ctx) {
     labs: () => (c.labs || []).length ? `# Their blood and urine tests, newest value of each (test | value unit | date | healthy range | low/high | the value before and its date). The healthy range is the clinical guideline's for sugar, lipids, uric acid, vitamin D and eGFR, else the lab's.\n${c.labs!.slice(0, 60).map(l => `${l.test} | ${l.value} ${l.unit || ""} | ${l.day} | ${l.range || "-"} | ${l.status || "-"}${l.before != null ? ` | before: ${l.before} (${l.before_day})` : ""}`).join("\n")}\nUse these when they matter (food for high triglycerides or low vitamin D, the trend since last time), without diagnosing: a doctor reads the full sheet. Numbers out of range that are not about food (blood count, thyroid): suggest showing them to their doctor.` : "",
     checkins: () => (c.checkins || []).length ? `# «برگشت به مسیر» check-ins: when the diet slipped, what they told you, what you made of it and planned, and how it went (latest last)\n${c.checkins!.map(k => `${k.day}: noticed ${signText(k.signs)}; mood ${k.mood ? `${k.mood}/5` : "-"}; they named: ${(k.causes || []).join("، ") || "-"}${k.said ? `; they wrote: «${String(k.said).slice(0, 600)}»` : ""}\n  your reading: ${String(k.cause || "-").slice(0, 600)}\n  plan: ${(k.steps || []).join(" / ")}${k.goal ? `; week goal: ${k.goal}` : ""}\n  outcome a week later: ${({ good: "went well", some: "partly", no: "did not work" } as Record<string, string>)[k.outcome] || "not asked yet"}`).join("\n")}` : "",
     notes: () => `# What you (Hooshvareh) already told them outside the chat, latest last\n${[...(c.notes || [])].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).slice(-20).map(n => `${n.key}: ${n.text}`).join("\n") || "none"}`,
-    magazine: () => {
-      const mag = [...(c.magazine || [])].sort((a, b) => (a.day < b.day ? -1 : 1));
-      return mag.length ? `# Magazine («مجله») articles you researched and wrote for them, latest last (day | category | title — summary of the latest ones). Full text: get_article.\n${mag.map((a, i) => `${a.day} | ${a.category || "-"} | ${a.title}${i >= mag.length - MAG_SUMMARIES && a.summary ? ` — ${a.summary}` : ""}${a.read ? "" : " [not opened yet]"}`).join("\n")}` : "";
-    },
     // «نکته‌ی امروز» on their Today screen: from the app's fixed list (TIPS.md), not written by Hooshvareh
     tip: () => c.tip?.title ? `# Today's tip on «امروز» (from the app's fixed list of tips, written from established science; the whole family sees the same one today). If they ask about it, answer from it.\n${c.tip.title}\n${c.tip.body}` : "",
-    // the article they opened «درباره‌ی این مقاله از هوشواره بپرس» on
-    focus: () => {
-      const a = c.focus && (c.magazine || []).find(x => x.key === c.focus && x.body);
-      return a ? `# The magazine article they are asking about (full text)\n${articleText(a)}` : "";
-    },
     recipes: () => (c.recipes || []).length ? `# Their own recipes, in «بانک غذا» ← «رسپی‌ها» (name | one unit, grams | kcal | protein g | what goes into the whole pot)\n${c.recipes!.map(r => `${r.name} | ${r.unit}${r.grams ? `, ${Math.round(r.grams)} g` : ""} | ${Math.round(r.kcal)} | ${r1(r.protein)}${r.in_bank ? " | in the bank" : ""} | ${(r.items || []).join("، ")}`).join("\n")}` : "",
     shopping: () => `# The family shopping list («لیست خرید»): still to buy, and who wants each (them = this user)\n${(c.shopping || []).slice(0, 60).map(i => `${String(i.name).slice(0, 80)}${i.amount ? ` (${String(i.amount).slice(0, 40)})` : ""}${i.for ? ` [for ${String(i.for).slice(0, 30)}]` : ""}`).join("، ") || "nothing on it"}`,
     foods: () => `# Their food bank (food_id | name | unit | grams in one unit | kcal per unit | protein g per unit | veg | second unit, grams in one | own = they added it themselves | health tags, see "Medical conditions")\n${foods.map(f => `${f.alias} | ${f.name} | ${f.unit} | ${f.grams ? r1(f.grams) : "?"} | ${r1(f.kcal)} | ${r1(f.protein)}${f.is_veg ? " | veg" : ""}${f.unit2 && f.grams2 ? ` | also by ${f.unit2}, ${r1(f.grams2)} g` : ""}${f.own ? " | own" : ""}${Array.isArray(f.tags) && f.tags.length ? ` | tags: ${f.tags.join(", ")}` : ""}`).join("\n")}`,
@@ -590,15 +575,6 @@ const TOOLS: any[] = [
       type: "object",
       properties: { from: { type: "string" }, to: { type: "string" } },
       required: ["from", "to"],
-    },
-  },
-  {
-    name: "get_article",
-    description: "Full text and sources of the magazine article(s) published on one day.",
-    input_schema: {
-      type: "object",
-      properties: { day: { type: "string", description: "YYYY-MM-DD, as listed in the magazine section" } },
-      required: ["day"],
     },
   },
 ];
@@ -1141,117 +1117,6 @@ async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
   try { return json({ result: realIds(JSON.parse(text), S.toId) }); } catch { return json({ error: "پاسخ هوشواره ناقص بود؛ دوباره امتحان کن." }, 502); }
 }
 
-/* ---------------- magazine ---------------- */
-
-// The only places a magazine article may cite. Subdomains are included (nih.gov covers PubMed).
-const MAG_DOMAINS = [
-  "who.int", "nih.gov", "cdc.gov", "nhs.uk", "nice.org.uk", "cochranelibrary.com", "cochrane.org",
-  "health.harvard.edu", "hsph.harvard.edu", "mayoclinic.org", "bmj.com", "thelancet.com", "jamanetwork.com",
-  "nejm.org", "nature.com", "ajcn.nutrition.org", "eatright.org", "heart.org", "diabetes.org", "efsa.europa.eu",
-];
-const MAG_CATEGORIES: Record<string, string> = {
-  nutrition: "nutrition and food composition (protein, fibre, energy density, satiety, specific food groups)",
-  activity: "physical activity for weight loss and health (walking, resistance training, NEAT, muscle retention)",
-  sleep_stress: "sleep, stress and appetite",
-  habits: "the psychology of eating and habit change (cravings, emotional eating, self-monitoring, relapse)",
-  myths: "a common weight-loss belief, checked against the evidence",
-  body: "how the body works during weight loss (metabolism, plateaus, water weight, hormones, weight maintenance)",
-  practical: "practical everyday eating (eating out, gatherings, shopping, cooking methods, drinks)",
-  maintain: "keeping lost weight off (what long-term studies and the US National Weight Control Registry show, why weight comes back, the habits of people who keep it off, handling a regain early)",
-};
-
-const PUBLISH_TOOL = {
-  name: "publish_article",
-  description: "Publish the finished magazine article to the app. Call exactly once, after researching.",
-  strict: true,
-  input_schema: {
-    type: "object",
-    properties: {
-      topic: str("short English slug of the subject, e.g. protein-and-satiety"),
-      category: { type: "string", enum: Object.keys(MAG_CATEGORIES) },
-      title: str("Persian headline, max ~9 words, accurate, not clickbait"),
-      summary: str("Persian, 1–2 sentences: what the reader will learn"),
-      minutes: { type: "integer", description: "reading time in minutes" },
-      body: str("the article in Persian Markdown: paragraphs, 2–4 «## » subheadings, **bold**, «- » bullets. 350–550 words."),
-      key_points: { type: "array", items: str("one short Persian sentence"), description: "exactly 3 takeaways" },
-      for_you: str("Persian, 2–3 sentences tying the article to this person's own recent numbers and one concrete thing to try"),
-      evidence: { type: "string", enum: ["strong", "moderate", "limited"], description: "how solid the evidence behind the main claim is" },
-      sources: {
-        type: "array",
-        description: "2–5 pages you actually opened in search results and relied on",
-        items: {
-          type: "object",
-          properties: { title: str("page or paper title, in its original language"), publisher: str("e.g. WHO, NIH, Cochrane, Harvard Health"), url: str("exact URL from the search results") },
-          required: ["title", "publisher", "url"], additionalProperties: false,
-        },
-      },
-    },
-    required: ["topic", "category", "title", "summary", "minutes", "body", "key_points", "for_you", "evidence", "sources"],
-    additionalProperties: false,
-  },
-};
-
-const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
-const trusted = (u: string) => { const h = hostOf(u); return /^https:/.test(u) && MAG_DOMAINS.some(d => h === d || h.endsWith("." + d)); };
-const normUrl = (u: string) => u.replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
-
-function magazinePrompt(i: any) {
-  const cat = MAG_CATEGORIES[i.category] ? i.category : "nutrition";
-  const asked = String(i.topic || "").slice(0, 300).trim();
-  return `Write one article for their personal magazine («مجله») inside the app. For this task the "be brief, no headings" style rules do not apply to the article body; everything else (Persian, «تو», safety rules) does.
-
-${asked ? `They asked for an article about: «${asked}». If that is not about weight, nutrition, activity, sleep, habits or health around them, pick the closest topic that is and say so in the summary.` : `Today's section: ${MAG_CATEGORIES[cat]}. Within it, choose the single topic most useful to this person right now, judging from their data (what they eat and skip, protein and vegetables vs target, weight trend, plan adherence, what they wrote in reviews, their conditions).`}
-Do not repeat a subject already covered: ${(i.previous || []).slice(0, 80).map((t: string) => `«${String(t).slice(0, 80)}»`).join("، ") || "nothing yet"}.
-
-Research first, with web_search. Two or three focused searches are usually enough: stop once you have 2–4 solid sources. Results are limited to major health bodies, systematic-review publishers and leading journals. Prefer guidelines, systematic reviews and meta-analyses over single studies, and recent over old. Base every factual claim on what you actually read in the results; if the evidence is mixed or weak, say so plainly and set "evidence" accordingly. Do not cite anything from memory. Numbers (effect sizes, amounts) only when a source gives them.
-
-Then call publish_article once. Write it like a good science journalist writing to one reader: a concrete opening, what the evidence shows, what it means in an Iranian everyday kitchen and routine, and what is still uncertain. No medical diagnosis, nothing below their safety floor, no supplements or drugs as weight-loss advice (an article may explain what the evidence says about them, including that it is weak). Name the source body in the text where it matters (e.g. «مرور کاکرین در ۲۰۲۳»), and list in "sources" only pages that appeared in your search results, with their exact URLs. Do not write the article as plain text.`;
-}
-
-async function runMagazine(ctx: Ctx, input: any, use: Use) {
-  const messages: any[] = [{ role: "user", content: magazinePrompt(input || {}) }];
-  const S = sections(ctx);
-  // No food bank and no article list (the prompt already names the earlier titles). Cached:
-  // the search loop re-reads this prefix on every step.
-  const system = systemBlocks(block([S.now(), S.profile(), S.targets(), S.phase(), S.energy(), S.weights(), S.totals(), S.recent(), S.reviews()]), "", NOTE);
-  const seen = new Set<string>(); // every URL the search really returned
-  for (let turn = 0; turn < 5; turn++) {
-    const msg: any = await (anthropic.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: BETAS,
-      fallbacks: "default",
-      system,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 4, allowed_domains: MAG_DOMAINS }, PUBLISH_TOOL],
-      output_config: { effort: "medium" },
-      // a follow-up turn re-sends the search results: read them from the cache
-      ...(turn ? { cache_control: CACHE } : {}),
-      messages,
-    } as any) as any).finalMessage();
-    use.add("magazine", msg);
-    if (msg.stop_reason === "refusal") return json({ error: refusalText() }, 422);
-
-    // Collect URLs from server-tool results and citations — never from the model's own prose.
-    for (const b of msg.content) {
-      if (b.type === "tool_use" || b.type === "thinking") continue;
-      const raw = JSON.stringify(b.type === "text" ? (b.citations || []) : b);
-      for (const u of raw.match(/https:\/\/[^\s"\\<>)]+/g) || []) seen.add(normUrl(u));
-    }
-
-    const call = msg.content.find((b: any) => b.type === "tool_use" && b.name === "publish_article");
-    if (call) {
-      const a = call.input || {};
-      const sources = (a.sources || []).filter((s: any) => s?.url && trusted(s.url) && (!seen.size || seen.has(normUrl(s.url))));
-      if (!sources.length || !a.title || !a.body) return json({ error: "برای این موضوع منبع معتبری پیدا نشد؛ دوباره امتحان کن." }, 502);
-      return json({ result: { ...a, sources } });
-    }
-    messages.push({ role: "assistant", content: msg.content });
-    // pause_turn: the server-side search loop wants to go on; resending continues it.
-    if (msg.stop_reason !== "pause_turn") messages.push({ role: "user", content: "Now call publish_article with the finished article." });
-  }
-  return json({ error: "مقاله آماده نشد؛ دوباره امتحان کن." }, 502);
-}
-
 // Proposals the model wrote out as text instead of calling the tool: «<propose_x>{json}</propose_x>».
 // Only real propose_* tools with valid JSON count. js/ui/chat.js hides the same blocks.
 const PROPOSE_NAMES = new Set(TOOLS.map(t => t.name).filter(n => n.startsWith("propose_")));
@@ -1272,10 +1137,10 @@ function runChat(ctx: Ctx, history: any[], images: unknown, use: Use) {
   const S = sections(ctx);
 
   // Cached prefix: tools, prompt, and everything that doesn't change while they chat.
-  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.magazine(), S.motivations(), S.reviews(), S.checkins(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
+  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.motivations(), S.reviews(), S.checkins(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
   // What changes by the minute goes after the conversation, so it never breaks the cache:
   // the next message finds everything up to this one already cached.
-  const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.shopping(), S.tip(), S.focus()])}\n</live_data>`;
+  const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.shopping(), S.tip()])}\n</live_data>`;
   // Photos ride only on the message they were sent with; later turns see the «[عکس غذا]» mark.
   const list = Array.isArray(images) ? images : images != null ? [images] : [];
   const photo = list.filter(okImage).slice(0, MAX_CHAT_PHOTOS).map(v => imageBlock(v as string));
@@ -1340,10 +1205,6 @@ function runChat(ctx: Ctx, history: any[], images: unknown, use: Use) {
               const ok = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to && to <= addDays(from, 61);
               const rows = ok ? (ctx.entries || []).filter(e => e.day >= from && e.day <= to).sort((a, c) => (a.day < c.day ? -1 : 1)) : [];
               results.push({ type: "tool_result", tool_use_id: b.id, is_error: !ok, content: ok ? (rows.map(entryLine).join("\n") || "nothing logged in that range") : "Invalid range: use YYYY-MM-DD, from <= to, at most 62 days." });
-            } else if (b.name === "get_article") {
-              const found = (ctx.magazine || []).filter(a => a.day === b.input?.day);
-              const full = found.filter(a => a.body);
-              results.push({ type: "tool_result", tool_use_id: b.id, is_error: !found.length, content: full.length ? full.map(articleText).join("\n\n") : found.length ? "The full text of this older article is not loaded here; you only have its title and summary. They can open it in «مجله» and tap «درباره‌ی این مقاله از هوشواره بپرس»." : "No article on that day." });
             } else if (b.name.startsWith("propose_")) {
               const err = propose(b);
               results.push(err ? { type: "tool_result", tool_use_id: b.id, is_error: true, content: err } : { type: "tool_result", tool_use_id: b.id, content: "Shown to the user as a card. Nothing changes until they confirm it there." });
@@ -1393,8 +1254,7 @@ Deno.serve(async (req) => {
   const use = usageLog(sb);
   try {
     if (body.mode === "chat") return runChat(ctx, body.messages, body.images ?? body.image, use); // saves its usage when the stream ends
-    const res = body.mode === "magazine" ? await runMagazine(ctx, body.input, use)
-      : body.mode === "lab" ? await runLab(body.input, use)
+    const res = body.mode === "lab" ? await runLab(body.input, use)
       : ONE_SHOT[body.mode] ? await runOneShot(body.mode, ctx, body.input, use)
       : json({ error: "unknown mode" }, 400);
     await use.save();

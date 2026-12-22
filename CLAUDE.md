@@ -54,6 +54,8 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
   removed 2026-12-20).
+- **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
+  asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
   time: the member picks it (`profile.data.rewardPlan`), only that one fills, a left one keeps its days (2026-11-20). A run's
   mercies: «مکث», «امان» and «ققنوس» (`runsOver`, 2026-11-21). A new reward is announced by a number on «جوایز», a dot on
@@ -87,7 +89,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   its `RESULT {…}` line (`--screenshot` comes out black). Or the Playwright MCP browser (viewport 375×812, keep each call short,
   delete `.playwright-mcp/` after).
 - **Archive:** the schema `archive` (no API access) keeps deleted members' data: `ai_notes_20261221` holds the old
-  diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21.
+  diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
+  `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote.
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)

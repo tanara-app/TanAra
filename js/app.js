@@ -33,7 +33,7 @@ const ROUTES = {
   ai: { label: 'هوشواره', icon: sparkle(24), render: renderChat },
   tools: { label: 'بیشتر', icon: icon.tools, render: renderTools },
   profile: { label: 'نمایه', icon: icon.user, render: renderProfile },
-  // not in the bottom bar: opened from «بیشتر» (and the magazine card on «امروز»)
+  // not in the bottom bar: opened from «بیشتر» (and the new-articles card on «امروز»)
   mag: { label: 'مجله', render: renderMagazine, under: 'tools' },
 
 };

@@ -22,8 +22,6 @@
     weigh  at a chosen morning time, if the last weigh-in is `every` days old or more
            (the text also asks for the waist when that is two weeks old, and is warmer after
            a long gap: stopping weighing is how regain usually starts)
-    mag    the week's shared magazine article (table magazine), once per device, between 9:00
-           and 22:00, to everyone with a subscription
     reward a reward in «جوایز» they have not seen yet (profile.data.rewardsSeen), once per newest
            such reward and device, between 9:00 and 22:00, to everyone with a subscription
            (the owner's request, 2026-11-20); it opens «جوایز» (./#/rewards)
@@ -334,15 +332,6 @@ function lapseNote(kind: string, day: string, last: string, care: boolean): Note
     : `اول ${J_MONTHS[j.m - 1]} است. شروع ماه وقت خوبی برای از سر گرفتن است: فقط امروز را ثبت کن و گذشته را کنار بگذار.` };
 }
 
-// This week's magazine article (table magazine, written by the `magazine` function), once it is
-// ready: everyone gets it, whether or not they turned the other reminders on.
-async function newArticle(): Promise<(Note & { week: string }) | null> {
-  const week = (() => { const d = localNow("Asia/Tehran").day; return addDays(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 1) % 7)); })();
-  const { data } = await admin.from("magazine").select("week,data").eq("week", week).eq("status", "ready").maybeSingle();
-  const title = String(data?.data?.title || "");
-  return title ? { week, tag: "mag", url: "./#/mag", title: "مقاله‌ی این هفته‌ی مجله", body: title } : null;
-}
-
 // The rewards of «جوایز»: a copy of key, name and `since` of REWARDS in js/domain/rewards.js.
 // Adding a reward there means adding it here too (and deploying this function).
 const REWARDS = [
@@ -369,7 +358,6 @@ async function runDue(k: Keys) {
   const byUser = new Map<string, Sub[]>();
   for (const s of (subs || []) as Sub[]) (byUser.get(s.user_id) || byUser.set(s.user_id, []).get(s.user_id)!).push(s);
   let sent = 0;
-  const mag = await newArticle();
 
   for (const [user, list] of byUser) {
     const { data: prof } = await admin.from("profile").select("data").eq("user_id", user).maybeSingle();
@@ -378,8 +366,6 @@ async function runDue(k: Keys) {
     const now = localNow(String(r?.tz || "Asia/Tehran"));
     if (quietOn(data, now.day)) continue;
     const notes: Record<string, Note> = {};
-    // the week's shared magazine article, once per device, in the day (not at night)
-    if (mag && now.min >= 9 * 60 && now.min < 22 * 60) notes.mag = mag;
     // a reward they have not seen, once per newest one, in the day
     const reward = now.min >= 9 * 60 && now.min < 22 * 60 ? newRewards(data, now.day) : null;
     if (reward) notes.reward = reward;
@@ -422,8 +408,8 @@ async function runDue(k: Keys) {
     }
 
     for (const [kind, note] of Object.entries(notes)) {
-      // the magazine is marked with its week, a reward with its key, the reminders with the day
-      const mark = kind === "mag" ? mag!.week : kind === "reward" ? reward!.mark : now.day;
+      // a reward is marked with its key, the reminders with the day
+      const mark = kind === "reward" ? reward!.mark : now.day;
       let took = false;
       for (const sub of list) {
         if (sub.sent?.[kind] === mark) continue;

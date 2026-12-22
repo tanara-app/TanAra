@@ -29,6 +29,7 @@ import './chatText.test.js';
 import './rewards.test.js';
 import './labs.test.js';
 import './tips.test.js';
+import './articles.test.js';
 import './golden.test.js';
 import './fit.test.js';
 import './clinical.test.js';

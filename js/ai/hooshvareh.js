@@ -51,20 +51,6 @@ function patternContext(s, t) {
   return { days, eaten, shares, usual };
 }
 
-// The magazine as Hooshvareh sees it: every article by title. The full text of the latest few
-// goes along too, but the function only shows it to the model when it asks (get_article) or
-// for the one the person is asking about (see focusArticle).
-let focusKey = null;
-export function focusArticle(key) { focusKey = key; }
-function magazineContext(s) {
-  const all = s.ai_notes.filter(n => n.kind === 'mag' && n.data?.title).sort((a, b) => (a.key < b.key ? 1 : -1));
-  return all.slice(0, 60).map((n, i) => {
-    const d = n.data;
-    const brief = { key: n.key, day: n.key.slice(4, 14), category: d.category, title: d.title, summary: d.summary, read: !!d.read };
-    return i < 10 || n.key === focusKey ? { ...brief, body: d.body, for_you: d.for_you, sources: (d.sources || []).map(x => `${x.publisher}: ${x.title}`) } : brief;
-  });
-}
-
 // Where they are on the road: the phase, the goal, how long they have been losing; in
 // maintenance the band, the climb or correction, light logging and where the weight sits now.
 function phaseContext(s, p, t) {
@@ -155,8 +141,6 @@ function context() {
     reviews: s.reviews.map(({ week_start, good, hard, next_goal }) => ({ week_start, good, hard, next_goal })),
     motivations: s.motivations.map(({ kind, title, note, day, image_path }) => ({ kind, title, note, day, image_path: image_path ? 1 : null })),
     pattern: patternContext(s, t),
-    magazine: magazineContext(s),
-    focus: focusKey,
     // their own recipes, as one unit of the finished dish and what goes in it
     recipes: s.ai_notes.filter(n => n.kind === 'recipe' && n.data?.items?.length).map(({ data: r }) => ({ name: r.name, ...perUnit(r), in_bank: s.foods.some(f => f.id === r.food_id), items: r.items.map(i => `${i.name} ${Math.round(i.grams)} g`) })),
     // «لیست خرید» of the whole family: what is still waiting to be bought, and for whom
@@ -192,7 +176,7 @@ async function post(body, ctx = null) {
   return res;
 }
 
-// One-shot modes: quote, review, progress, maintain, checkin, occasion, estimate, photo, label, recipe, shop, title, plan, plan_option, plan_swap, magazine. Resolves to the result object.
+// One-shot modes: quote, review, progress, maintain, checkin, occasion, estimate, photo, label, recipe, shop, title, plan, plan_option, plan_swap. Resolves to the result object.
 export async function ask(mode, input = {}) {
   // «آزمایش خون»: a lab PDF is read on its own; none of the member's data goes with it
   const res = await post({ mode, input }, mode === 'lab' ? { today: today() } : null);

@@ -1,5 +1,6 @@
 // TanAra's MCP server (supabase/functions/mcp, MCP.md): the protocol and every tool, against an in-memory
 // database that answers the same six calls as db.js does over Supabase.
+import { ARTICLES } from '../js/data/articles.js';
 import { suite, test, eq, ok } from './harness.js';
 import { handleMessage, handleBody, PROTOCOL_VERSIONS } from '../supabase/functions/mcp/server.js';
 import { TOOLS, callTool, clock } from '../supabase/functions/mcp/tools.js';
@@ -63,7 +64,6 @@ function member(extra = {}, rpcs = {}) {
     activity: [{ id: 'a1', day: '2026-11-30', minutes: 30, created_at: 'x' }],
     ai_notes: [],
     family_shop: [{ id: 's1', user_id: 'other', name: 'ماست', amount: '', food_id: null, done: false, at: 'x' }],
-    magazine: [{ week: '2026-11-28', status: 'ready', data: { title: 'خواب و وزن', summary: 'کوتاه', body: 'متن', key_points: ['a'], try_this: 'b', evidence: 'c', sources: [] } }],
     ...extra,
   };
   const db = fakeDb(tables, { family_shop_list: () => tables.family_shop.map(i => ({ ...i, who: i.user_id === 'me' ? 'من' : 'مامان', me: i.user_id === 'me' })), ...rpcs });
@@ -231,9 +231,10 @@ suite('mcp reading', () => {
   test('shopping list and magazine', async () => {
     const { ctx } = member();
     eq((await call('get_shopping_list', {}, ctx)).result.items, [{ id: 's1', name: 'ماست', amount: '', for: 'مامان', mine: false, bought: false }]);
-    eq((await call('get_articles', {}, ctx)).result.articles[0].title, 'خواب و وزن');
-    eq((await call('get_articles', { week: '2026-11-28' }, ctx)).result.body, 'متن');
-    ok((await call('get_articles', { week: '2026-01-03' }, ctx)).error);
+    const list = (await call('get_articles', {}, ctx)).result.articles;
+    eq(list.length, ARTICLES.length);
+    eq((await call('get_articles', { id: list[0].id }, ctx)).result.body, ARTICLES[0].body);
+    ok((await call('get_articles', { id: 'nope' }, ctx)).error);
   });
 });
 

@@ -78,7 +78,7 @@ const dayCards = () => [
   ['مرور هفته', weekCard()],
   ['اندازه‌گیری', measureNote()],
   ['مناسبت', occasionCard()],
-  ['مقاله‌ی هفته', magCard()],
+  ['مجله', magCard()],
   ['نکته‌ی امروز', tipCard()],
   ['انگیزه‌ها', motivationCard()],
 ].filter(([, html]) => html);
@@ -352,7 +352,7 @@ export function renderToday(root) {
     dismiss(n.dataset.notice, n.dataset.mark);
     n.remove();
   });
-  // last: today's magazine article or an AI card being written redraws this screen
+  // last: an AI card being written redraws this screen
   const redrawAi = () => { if (onToday() && day === today()) renderToday(root); };
-  if (isToday) { bindTip(root); bindMag(root, redrawAi); bindOccasion(root, redrawAi); bindWeekCard(root, redrawAi); bindNewReward(root); bindRewardPill(root); }
+  if (isToday) { bindTip(root); bindMag(root); bindOccasion(root, redrawAi); bindWeekCard(root, redrawAi); bindNewReward(root); bindRewardPill(root); }
 }

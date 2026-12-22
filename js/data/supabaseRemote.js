@@ -203,9 +203,5 @@ export function createSupabaseRemote(sb) {
     familyShop() {
       return sb.rpc('family_shop_list');
     },
-    // The shared weekly magazine (20261108_magazine_shared.sql): the finished articles, newest first.
-    magazine() {
-      return sb.from('magazine').select('week,data').eq('status', 'ready').order('week', { ascending: false }).limit(60);
-    },
   };
 }
