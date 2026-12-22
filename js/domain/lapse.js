@@ -12,7 +12,6 @@ import { diffDays, addDays, jParts } from '../lib/dates.js';
 export const BACK_DAYS = 3;   // away this long: a lapse (the welcome back, the first push)
 export const BACK2_DAYS = 5;  // the second push
 export const AWAY_DAYS = 7;   // the last push, then quiet
-export const GONE_DAYS = 30;  // coming back after this long is like starting again
 export const FRESH_MAX = 3;   // fresh-start pushes in one absence, at most
 export const FRESH_REST = 3;  // days after the last push of the absence before a fresh-start one
 export const LAST_REST = 2;   // days after the last push before the last one
@@ -22,20 +21,6 @@ export function awayDays({ entries = [], weights = [], waists = [], activity = [
   let last = '';
   for (const list of [entries, weights, waists, activity]) for (const r of list) if (r.day <= day && r.day > last) last = r.day;
   return last ? diffDays(day, last) : null;
-}
-
-/*
-  Back after a long time (BAZGASHT.md, phase 9): when `day` has something recorded and the active day before it
-  was GONE_DAYS or more earlier, that earlier day (it names the return); else null. Duolingo found those who come
-  back after a month are much like newcomers, so the app starts them again: today's weight, then their targets.
-*/
-export function returnedAfter({ entries = [], weights = [], waists = [], activity = [] }, day) {
-  let today = false, prev = '';
-  for (const list of [entries, weights, waists, activity]) for (const r of list) {
-    if (r.day === day) today = true;
-    else if (r.day < day && r.day > prev) prev = r.day;
-  }
-  return today && prev && diffDays(day, prev) >= GONE_DAYS ? prev : null;
 }
 
 // A fresh start (Dai, Milkman & Riis 2014): the first day of a Persian month (Nowruz is the first of Farvardin).

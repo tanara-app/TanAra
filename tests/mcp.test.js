@@ -635,20 +635,13 @@ suite('mcp journal', () => {
     eq(tables.motivations.length, 2);
   });
 
-  test('get_journal: reviews, check-ins and reasons for being away', async () => {
+  test('get_journal: the weekly reviews', async () => {
     const { ctx } = member({
       reviews: [{ week_start: '2026-11-21', good: 'الف', hard: 'ب', next_goal: 'پ' }],
       motivations: [],
-      ai_notes: [
-        { key: 'checkin:2026-11-25', kind: 'checkin', text: 'x', data: { cause: 'مهمانی', steps: ['یک', 'دو'], first_step: 'یک', goal: 'دو', outcome: 'partly' } },
-        { key: 'why:2026-11-10', kind: 'why', text: 'سفر', data: { reason: 'travel', day: '2026-11-12' } },
-      ],
     });
     const j = (await call('get_journal', {}, ctx)).result;
     eq(j.weekly_reviews, [{ week_starts: '2026-11-21', went_well: 'الف', was_hard: 'ب', goal_next_week: 'پ' }]);
-    eq(j.checkins[0].day, '2026-11-25');
-    eq(j.checkins[0].how_it_went, 'partly');
-    eq(j.away_reasons[0].day, '2026-11-12');
   });
 
   test('get_family: the last weeks and the land', async () => {

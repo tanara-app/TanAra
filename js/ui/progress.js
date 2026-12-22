@@ -15,7 +15,6 @@ import { recalcTargets } from './profile.js';
 import { head, progressRow, bindProgressCard, maintainRow, bindMaintainRow, bindAskFolds } from './aiCards.js';
 import { openReviews } from './review.js';
 import { phaseNotes, bindPhase } from './phase.js';
-import { checkinRow, bindCheckin } from './checkin.js';
 import { openMeasure, measureLine } from './measure.js';
 import { openActivity, activityLine } from './activity.js';
 import { aiAvailable } from '../ai/hooshvareh.js';
@@ -163,7 +162,6 @@ export function renderProgress(root) {
       ${head('از هوشواره بپرس')}
       ${maintainRow()}
       ${progressRow()}
-      ${checkinRow()}
     </section>` : ''}
 
     ${energyCard(s, p, latest?.kg)}
@@ -188,7 +186,6 @@ export function renderProgress(root) {
   bindMaintainRow(root, redrawAi);
   bindAskFolds(root);
   bindPhase(root);
-  bindCheckin(root, rerender);
   root.querySelector('[data-energy-apply]')?.addEventListener('click', async () => {
     if (!(await confirmBox('هدف کالری از روی مصرف واقعی بدنت دوباره حساب شود؟', 'حساب کن'))) return;
     recalcTargets();

@@ -1,7 +1,7 @@
 /*
   «مکث» (BAZGASHT.md, phase 5; the owner chose it on 2026-11-21). A member says they will be away for a few
   days (travel, illness, guests, a rest), like the pause of Apple's activity rings (watchOS 11). While paused:
-  no log or weigh-in reminder and none of the pushes of an absence (remind), no drift card, no welcome-back card,
+  no log or weigh-in reminder and none of the pushes of an absence (remind), no welcome-back card,
   and a run of full days towards a reward does not break (a paused day that is still full counts, rewards.js).
   A pause starts today, lasts PAUSE_MAX days at most and can end any time.
 

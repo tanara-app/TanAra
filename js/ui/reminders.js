@@ -9,9 +9,8 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { authToken } from '../ai/hooshvareh.js';
 import { fa, faDigits } from '../lib/fa.js';
 import { sheet, toast, icon } from './dom.js';
-import { quietOn } from '../domain/why.js';
 import { weighOnlyChosen, weighOnlyOn, dayName } from '../domain/weighOnly.js';
-import { today, faDM, iso } from '../lib/dates.js';
+import { today, iso } from '../lib/dates.js';
 import { dayEnds, logTimeFor, autoTime } from '../domain/timing.js';
 
 const URL_ = `${SUPABASE_URL}/functions/v1/remind`;
@@ -115,8 +114,6 @@ const logTime = log => logTimeFor(log, dayEnds(store.get().entries, localAt));
 export function remindersLine() {
   const s = settings();
   if (!s.on) return 'خاموش';
-  // «فعلاً نمی‌خواهم» (domain/why.js): a month with nothing sent
-  if (quietOn(store.profile(), today())) return `ساکت تا ${faDM(store.profile().quietUntil)}`;
   if (supported() && Notification.permission !== 'granted') return 'روی این دستگاه بسته است';
   // «فقط وزن»: one reminder, on the day they picked (and the evening one only while food is logged)
   const p = store.profile(), wo = weighOnlyChosen(p);
@@ -141,8 +138,6 @@ export function openReminders() {
       body.innerHTML = `
         <div class="sheet-head"><h2>یادآورها</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
         <div class="stack">
-          ${quietOn(store.profile(), today()) ? `<div class="note soft"><strong>ساکت تا ${faDM(store.profile().quietUntil)}</strong>
-            <div class="row gap"><button class="btn sm" data-unquiet>دوباره روشن کن</button></div></div>` : ''}
           <div class="note ${sub ? 'soft' : ''}">
             <strong>${sub ? 'این دستگاه اعلان می‌گیرد' : 'این دستگاه هنوز اعلان نمی‌گیرد'}</strong>
             <p>${sub ? 'یادآورها حتی وقتی تن‌آرا بسته است می‌رسند.' : denied ? 'اعلان‌های تن‌آرا در این مرورگر بسته شده. از تنظیمات مرورگر یا گوشی بازش کن و دوباره همین‌جا بیا.' : !supported() ? 'این مرورگر اعلان نمی‌فرستد. روی آیفون باید تن‌آرا را اول به صفحه‌ی اصلی اضافه کنی و از همان‌جا بازش کنی.' : 'هر گوشی یا مرورگر باید یک بار اجازه بدهد.'}</p>
@@ -166,7 +161,6 @@ export function openReminders() {
         </div>`;
       const q = sel => body.querySelector(sel);
       q('[data-close]').onclick = () => sheet.close();
-      q('[data-unquiet]')?.addEventListener('click', () => { const { quietUntil, ...p } = store.profile(); store.saveProfile(p); draw(); });
       const run = async (fn, ok) => {
         if (busy) return;
         busy = true;

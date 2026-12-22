@@ -1,7 +1,6 @@
 import { suite, test, eq, ok } from './harness.js';
 import { pauseOn, pausedDays, startPause, endPause, lastPauseEnd, PAUSE_MAX } from '../js/domain/pause.js';
 import { progress, REWARDS } from '../js/domain/rewards.js';
-import { drift } from '../js/domain/drift.js';
 import { addDays } from '../js/lib/dates.js';
 
 const D = '2027-03-01';
@@ -43,12 +42,5 @@ suite('pause', () => {
     eq(parniyan(pausedDays([{ from: '2027-02-20', to: '2027-02-20' }], D)).now, 6);  // two: it breaks for good
     const inside = [...run('2027-02-15', 5), ...full('2027-02-21'), ...run('2027-02-23', 6)];
     eq(progress({ plan: ALL, entries: inside, paused: three }, D).find(x => x.reward.key === 'parniyan').now, 12);
-  });
-
-  test('no drift signs during a pause or in the week after it', () => {
-    const weights = [{ day: addDays(D, -30), kg: 80 }, { day: addDays(D, -5), kg: 81 }];
-    ok(drift({ weights }, D));
-    eq(drift({ weights, paused: pausedDays([{ from: addDays(D, -7), to: addDays(D, -6) }], D) }, D), null);
-    ok(drift({ weights, paused: pausedDays([{ from: addDays(D, -12), to: addDays(D, -9) }], D) }, D));
   });
 });

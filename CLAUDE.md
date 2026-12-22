@@ -53,7 +53,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
   «سرزمین خانواده» in «پیشرفت» is not a game.
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
-  removed 2026-12-20).
+  removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md).
 - **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
@@ -90,7 +90,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   delete `.playwright-mcp/` after).
 - **Archive:** the schema `archive` (no API access) keeps deleted members' data: `ai_notes_20261221` holds the old
   diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
-  `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote.
+  `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote;
+  `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins.
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)
@@ -117,7 +118,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: the «سهم وعده» algorithm (`fitUsual`, `fitPlate`, `mealBudget`) and its decisions.
-- `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`, `drift.js`, «برگشت به مسیر»), the review.
+- `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
 - `LABS.md`: «آزمایش خون». `TIPS.md`: the daily tips (data of the app). `IDEAS.md`: ideas and which the owner picked.
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in
   `js/ui/buddies.js`; when one changes, update these docs).

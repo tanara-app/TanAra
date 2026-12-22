@@ -20,7 +20,6 @@ import { dayQuality } from '../../../js/domain/quality.js';
 import { photoItems } from '../../../js/domain/photo.js';
 import { perUnit } from '../../../js/domain/recipe.js';
 import { pauseOn } from '../../../js/domain/pause.js';
-import { quietOn } from '../../../js/domain/why.js';
 import { weighOnlyChosen, weighOnlyOn, weighDue, nextWeigh } from '../../../js/domain/weighOnly.js';
 import { activeKey, rewardOf } from '../../../js/domain/rewards.js';
 import { tipOfDay } from '../../../js/domain/tips.js';
@@ -86,7 +85,6 @@ const CORE = [
         weight: trend(weights, day),
         activity_this_week: { minutes: activityWeek(acts, ws), goal: ACTIVITY_GOAL[t.phase] || 150, week_starts: ws },
         ...(pause ? { paused: { from: pause.from, to: pause.to, note: 'The member paused the app («مکث»): no pressure to log or weigh.' } } : {}),
-        ...(quietOn(p, day) ? { quiet_until: p.quietUntil } : {}),
         ...(reward ? { reward_working_on: { key: reward.key, name: reward.name } } : {}),
         settings: {
           reminders: rem ? { log: rem.log || null, weigh: rem.weigh || null } : 'off (they are turned on in the app, which needs the phone\'s permission)',

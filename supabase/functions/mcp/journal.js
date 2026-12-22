@@ -1,9 +1,8 @@
 /*
-  The member's own words in TanAra's MCP server (MCP.md): the weekly review («مرور هفته»), «برگشت به مسیر» check-ins,
+  The member's own words in TanAra's MCP server (MCP.md): the weekly review («مرور هفته»),
   motivations («انگیزه‌ها»), the family's week («خانواده»), and the reports they send the app's owner («گزارش و انتقاد»).
-  The same rows the app writes (js/ui/review.js, checkin.js, motivation.js, family.js, feedback.js).
+  The same rows the app writes (js/ui/review.js, motivation.js, family.js, feedback.js).
 */
-import { reasonLabel } from '../../../js/domain/why.js';
 import { PLOTS, totals as plotTotals, pieces, PIECES, board } from '../../../js/domain/family.js';
 import { addDays, weekStart, faFull } from '../../../js/lib/dates.js';
 import { uid, nowIso, fail, dayArg, READ, WRITE, SET, DELETE, DAY, ID } from './common.js';
@@ -17,8 +16,8 @@ const STATUS_FA = { new: 'تازه', seen: 'دیده شد', planned: 'در بر�
 export const JOURNAL = [
   {
     name: 'get_journal',
-    title: 'Weekly reviews, check-ins and motivations',
-    description: 'What the member wrote down in the app: their weekly reviews («مرور هفته»: what went well, what was hard, the goal for next week), their «برگشت به مسیر» check-ins (what got in the way, the steps chosen, how it went), the reasons they gave for being away («چه شد؟»), and their motivations («انگیزه‌ها»: an event ahead, a sentence, photos). Good for a weekly talk or when they lose heart.',
+    title: 'Weekly reviews and motivations',
+    description: 'What the member wrote down in the app: their weekly reviews («مرور هفته»: what went well, what was hard, the goal for next week), and their motivations («انگیزه‌ها»: an event ahead, a sentence, photos). Good for a weekly talk or when they lose heart.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -30,22 +29,15 @@ export const JOURNAL = [
     annotations: READ,
     async run(r, a, ctx) {
       const { day } = await r.today();
-      const [reviews, mots, checkins, whys] = await Promise.all([
+      const [reviews, mots] = await Promise.all([
         ctx.db.select('reviews', { order: ['week_start', false], limit: a.weeks || 8 }),
         ctx.db.select('motivations', { order: ['created_at', false] }),
-        r.notesOf('checkin'), r.notesOf('why'),
       ]);
       const link = async m => (a.photo_links && m.image_path && !String(m.image_path).startsWith('data:') && ctx.db.fileUrl
         ? ctx.db.fileUrl('motivation', m.image_path, 600).catch(() => null) : null);
       return {
         today: day,
         weekly_reviews: reviews.map(x => ({ week_starts: x.week_start, went_well: x.good || '', was_hard: x.hard || '', goal_next_week: x.next_goal || '' })),
-        checkins: checkins.filter(n => n.data).sort((x, y) => (x.key < y.key ? 1 : -1)).slice(0, 6).map(n => ({
-          day: n.key.replace(/^checkin:/, ''), what_got_in_the_way: n.data.cause || '', steps: n.data.steps || [],
-          first_step: n.data.first_step || '', goal: n.data.goal || '', ...(n.data.outcome ? { how_it_went: n.data.outcome } : {}),
-          ...(n.data.said ? { they_said: n.data.said } : {}),
-        })),
-        away_reasons: whys.filter(n => n.data?.reason).map(n => ({ day: n.data.day || null, reason: reasonLabel(n.data.reason) || n.text })),
         motivations: await Promise.all(mots.map(async m => {
           const url = await link(m);
           return {

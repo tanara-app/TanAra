@@ -23,7 +23,6 @@ import { newRewardCard, bindNewReward, rewardPill, bindRewardPill } from './rewa
 import { fastOn } from '../domain/plan.js';
 import { isRamadan } from '../domain/occasions.js';
 import { measureNote, bindMeasureNote } from './measure.js';
-import { checkinCard, bindCheckin } from './checkin.js';
 import { backCard, bindBack, absenceSince } from './back.js';
 import { weighOnlyNow, weighOnlyPicked, weighOnlyView, weighOnlyFoot, bindWeighOnly, offerCard, bindOffer, foodPill } from './weighOnly.js';
 import { pausePill, bindPausePill } from './pause.js';
@@ -74,7 +73,6 @@ const dayCards = () => [
   // «فقط وزن» is offered first, in place of the welcome-back card (BAZGASHT.md, 2026-12-22)
   ['بازگشت', offerCard(absenceSince()) || backCard()],
   ['مرحله', phaseNotes()],
-  ['برگشت به مسیر', checkinCard()],
   // one tap and it is gone, so it may stand above the week's review for that moment
   ['جایزه‌ی تازه', newRewardCard()],
   ['مرور هفته', weekCard()],
@@ -114,7 +112,7 @@ export function renderToday(root) {
   const logged = daysLoggedInWeek(s.entries, weekStart(today()));
   // «فقط وزن»: today is the weight (ui/weighOnly.js); no calories, and the meals only when something was logged
   const wo = isToday && weighOnlyNow();
-  // (while food is logged for a few days, neither the drift card nor the welcome back)
+  // (while food is logged for a few days, no welcome back)
   const [top, ...more] = !isToday ? [] : weighOnlyPicked() ? [['مرحله', phaseNotes({ weighOnly: true })]].filter(([, html]) => html) : dayCards();
 
   // Safety notices only on today's view.
@@ -331,7 +329,6 @@ export function renderToday(root) {
   bindGreet(root);
   bindPhase(root);
   bindMeasureNote(root);
-  bindCheckin(root, redraw);
   bindBack(root);
   bindOffer(root);
   bindWeighOnly(root);

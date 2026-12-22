@@ -56,12 +56,6 @@ function setThread(id) {
   limit = PAGE;
   try { localStorage.setItem(THREAD_KEY(), id ?? ''); } catch { /* ignore */ }
 }
-// Opens a fresh conversation with a question already typed (used by «برگشت به مسیر»).
-export function startChat(text) {
-  loadThread();
-  if (sorted().some(m => sameThread(m, current))) setThread(newId());
-  draft = text;
-}
 const sameThread = (m, id) => (m.thread ?? null) === (id || null);
 
 // [{ id, title, last, n }] most recent first

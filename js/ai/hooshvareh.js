@@ -145,12 +145,9 @@ function context() {
     recipes: s.ai_notes.filter(n => n.kind === 'recipe' && n.data?.items?.length).map(({ data: r }) => ({ name: r.name, ...perUnit(r), in_bank: s.foods.some(f => f.id === r.food_id), items: r.items.map(i => `${i.name} ${Math.round(i.grams)} g`) })),
     // «لیست خرید» of the whole family: what is still waiting to be bought, and for whom
     shopping: toBuy(shop.list()).map(({ name, amount, who, me }) => ({ name, amount, for: me ? 'them' : who })),
-    // «برگشت به مسیر»: what they said when the diet slipped, what was planned, how it went
-    checkins: s.ai_notes.filter(n => n.kind === 'checkin' && n.data).sort((a, b) => (a.key < b.key ? -1 : 1)).slice(-5)
-      .map(({ key, data: d }) => ({ day: key.slice(8), signs: d.signs, mood: d.mood, causes: d.causes, said: d.said, cause: d.cause, steps: d.steps, goal: d.goal, outcome: d.outcome || null })),
     // «آزمایش خون»: the newest value of every test, with the one before it
     labs: forAI(sheetsOf(s.ai_notes), p?.sex),
-    notes: s.ai_notes.filter(n => !['thread', 'plan', 'pick', 'mag', 'recipe', 'shop', 'checkin', 'tags', 'logday', 'lab'].includes(n.kind)).map(({ key, text, created_at }) => ({ key, text, created_at })),
+    notes: s.ai_notes.filter(n => !['thread', 'plan', 'pick', 'mag', 'recipe', 'shop', 'tags', 'logday', 'lab'].includes(n.kind)).map(({ key, text, created_at }) => ({ key, text, created_at })),
     // «نکته‌ی امروز» as it shows on «امروز» (ui/tip.js), unless they turned it off
     tip: (x => (x ? { title: x.title, body: x.body } : null))(p && !p.tipOff ? tipOfDay(TIPS, p, t) : null),
   };
@@ -176,7 +173,7 @@ async function post(body, ctx = null) {
   return res;
 }
 
-// One-shot modes: quote, review, progress, maintain, checkin, occasion, estimate, photo, label, recipe, shop, title, plan, plan_option, plan_swap. Resolves to the result object.
+// One-shot modes: quote, review, progress, maintain, occasion, estimate, photo, label, recipe, shop, title, plan, plan_option, plan_swap. Resolves to the result object.
 export async function ask(mode, input = {}) {
   // «آزمایش خون»: a lab PDF is read on its own; none of the member's data goes with it
   const res = await post({ mode, input }, mode === 'lab' ? { today: today() } : null);
