@@ -25,7 +25,7 @@ import { isRamadan } from '../domain/occasions.js';
 import { measureNote, bindMeasureNote } from './measure.js';
 import { checkinCard, bindCheckin } from './checkin.js';
 import { backCard, bindBack, absenceSince } from './back.js';
-import { weighOnlyNow, weighOnlyPicked, weighOnlyView, bindWeighOnly, offerCard, bindOffer, foodPill } from './weighOnly.js';
+import { weighOnlyNow, weighOnlyPicked, weighOnlyView, weighOnlyFoot, bindWeighOnly, offerCard, bindOffer, foodPill } from './weighOnly.js';
 import { pausePill, bindPausePill } from './pause.js';
 import { weekCard, bindWeekCard } from './review.js';
 import { greetCard, bindGreet } from './mascot.js';
@@ -296,7 +296,7 @@ export function renderToday(root) {
       <div data-day-cards>${more.map(([, html]) => html).join('')}</div>
     </details>` : ''}
     ${wo ? '' : '<div class="fab-space"></div>'}
-    ${wo ? '<button class="btn ghost sm wo-food" data-log>ثبت غذا</button>' : `<button class="fab" data-log>${icon.plus}<span>ثبت غذا</span></button>`}`;
+    ${wo ? weighOnlyFoot() : `<button class="fab" data-log>${icon.plus}<span>ثبت غذا</span></button>`}`;
 
   root.querySelector('[data-prev]').onclick = () => { day = addDays(day, -1); renderToday(root); };
   root.querySelector('[data-next]').onclick = () => { if (!isToday) { day = addDays(day, 1); renderToday(root); } };

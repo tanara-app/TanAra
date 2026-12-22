@@ -16,6 +16,7 @@ import { sheet, toast, icon } from './dom.js';
 import { dismissed, dismiss } from './notices.js';
 import { openMeasure } from './measure.js';
 import { cheer } from './mascot.js';
+import { absenceSince } from './back.js';
 
 const SPAN = 91;      // days of the chart
 const GOAL_NEAR = 8;  // a goal further than this under the chart is not drawn: it would press the line flat
@@ -31,7 +32,7 @@ export const weighOnlyOpen = () => weighOnlyChosen(store.profile()) || canWeighO
 /* ---------------- choosing it ---------------- */
 
 // the offer in plain words, and a yes that names the day picked (the letters alone say little)
-const ASK = 'فعلاً به‌جای ثبت غذا، فقط هفته‌ای یک بار وزنت را ثبت کنی؟';
+const ASK = 'می‌خواهی فعلاً به‌جای ثبت غذا، فقط هفته‌ای یک بار وزنت را ثبت کنی؟';
 const yes = dow => `بله، هر ${dayName(dow)}`;
 const dayRow = dow => `<div class="wo-days" role="group" aria-label="روز وزن">${DAYS.map(([d, l]) => `<button type="button" data-wo-dow="${d}" aria-label="${l}" aria-pressed="${d === dow}">${l[0]}</button>`).join('')}</div>`;
 function bindDays(root, onPick) {
@@ -60,6 +61,15 @@ export function bindOffer(root) {
   card.querySelectorAll('[data-wo-no]').forEach(b => b.onclick = () => { dismiss('back', card.dataset.woOffer); card.remove(); });
 }
 
+// Back to logging food. The days with only a weigh-in are not an absence to be welcomed back from, so the
+// offer does not come up again at once.
+function end() {
+  const since = absenceSince();
+  if (since) dismiss('back', since);
+  save(endWeighOnly);
+  scrollTo(0, 0);
+}
+
 export function openWeighOnly() {
   sheet.open(body => {
     const on = weighOnlyChosen(store.profile());
@@ -76,7 +86,7 @@ export function openWeighOnly() {
       if (on) save(p => ({ ...p, weighOnly: { ...p.weighOnly, dow } }));
     });
     body.querySelector('[data-wo-start]')?.addEventListener('click', () => { sheet.close(); save(p => startWeighOnly(p, today(), dow)); });
-    body.querySelector('[data-wo-end]')?.addEventListener('click', () => { sheet.close(); save(endWeighOnly); });
+    body.querySelector('[data-wo-end]')?.addEventListener('click', () => { sheet.close(); end(); });
   });
 }
 
@@ -153,7 +163,11 @@ export function weighOnlyView() {
     ${due ? '' : `<button type="button" class="wo-next" data-wo-sheet>وزن بعدی <b>${dayName(p.weighOnly.dow)}</b></button>`}`;
 }
 
+// Under the screen: the way back to logging food, always in sight, and a single meal without leaving «فقط وزن».
+export const weighOnlyFoot = () => '<div class="wo-foot"><button class="btn block" data-wo-back>برگشت به ثبت غذا</button><button class="btn ghost sm" data-log>ثبت یک وعده</button></div>';
+
 export function bindWeighOnly(root) {
+  root.querySelector('[data-wo-back]')?.addEventListener('click', end);
   root.querySelector('[data-wo-measure]')?.addEventListener('click', () => openMeasure());
   root.querySelectorAll('[data-wo-sheet]').forEach(b => b.onclick = openWeighOnly);
   const rise = root.querySelector('[data-wo-rise]');
