@@ -56,8 +56,8 @@ async function enable() {
 
 /*
   Each time the app opens: this device's subscription goes to the server again, so one the push
-  service renewed, or one the server dropped after a refusal, is current again (a «به یادتم» that
-  the push service took but never showed, owner's report 2026-11-22). If the browser lost it but still
+  service renewed, or one the server dropped after a refusal, is current again (a push
+  the service took but never showed, owner's report 2026-11-22). If the browser lost it but still
   allows notifications, and reminders are on and were not switched off on this device, a new one is
   made without asking. Silent: nothing is shown if any of it fails.
 */

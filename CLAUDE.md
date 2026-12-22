@@ -10,7 +10,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 2. Read the doc of the area you are about to touch (list below) before changing anything there. Every decision the
    owner made is in those docs; never leave two decisions on the same thing side by side (change or strike the old one).
 3. Show new member reports first (the «گزارش و انتقاد» tile in «بیشتر»), as `FEEDBACK.md` says, and mark them `seen`.
-4. Open questions for the owner: since 2026-12-20, whether to write new texts for the `last`, `fresh` and `nudge`
+4. Open questions for the owner: since 2026-12-20, whether to write new texts for the `last` and `fresh`
    pushes, which brought nobody back in the first review (BAZGASHT.md, phase 10). Ask once, record the answer there, and
    remove this line. Add any reminder the owner asks for here, with its date.
 5. From 2027-01-17: the old diet plan's ticks (`slots` in `pick:<day>` notes, all before 2026-11-17) fall outside the 60 days
