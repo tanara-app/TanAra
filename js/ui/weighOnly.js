@@ -164,14 +164,12 @@ export function weighOnlyView() {
     </section>` : ''}`;
 }
 
-// Under the screen, as the two tiles of «پیشرفت»: a single meal without leaving «فقط وزن», and the way back to
-// logging food, always in sight.
-const line = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const BOWL = line('<path d="M4 12.5h16a8 8 0 0 1-16 0z"/><path d="M12 3.5v5.5M9.2 6.2h5.6"/>');
-const RETURN = line('<path d="M15 14.5l5-5-5-5"/><path d="M20 9.5H9.5a5.25 5.25 0 0 0 0 10.5H13"/>');
-export const weighOnlyFoot = () => `<div class="prog-acts">
-    <button class="prog-act" data-log><i>${BOWL}</i><b>ثبت یک وعده</b><small>فقط همین بار</small></button>
-    <button class="prog-act" data-wo-back><i>${RETURN}</i><b>برگشت به ثبت غذا</b><small>هر روز، مثل قبل</small></button>
+// Under the screen: a single meal without leaving «فقط وزن», as the green button of the usual «امروز», and
+// below it, smaller but always there, the way back to logging food.
+const RETURN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14.5l5-5-5-5"/><path d="M20 9.5H9.5a5.25 5.25 0 0 0 0 10.5H13"/></svg>';
+export const weighOnlyFoot = () => `<div class="wo-foot">
+    <button class="fab" data-log>${icon.plus}<span>ثبت یک وعده</span></button>
+    <button class="wo-back" data-wo-back>${RETURN}<span>برگشت به ثبت غذا</span></button>
   </div>`;
 
 export function bindWeighOnly(root) {

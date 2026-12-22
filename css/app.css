@@ -1642,3 +1642,7 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .wo-set { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0 18px; direction: ltr; }
 .wo-set input[inputmode] { width: 160px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 3.4rem; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
 .wo-set button { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.wo-foot { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 18px 0 8px; }
+.wo-foot .fab { position: static; transform: none; }
+.wo-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+.wo-back svg { color: var(--accent); }
