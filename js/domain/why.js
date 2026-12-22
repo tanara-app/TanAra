@@ -5,7 +5,7 @@
   and is shown to no one else.
 
   «فعلاً نمی‌خواهم» buys a month of quiet: `profile.data.quietUntil` (its last day). Until then `remind` sends
-  nothing at all and no one can send «به یادتم»; supabase/functions/remind has a copy of quietOn.
+  nothing at all; supabase/functions/remind has a copy of quietOn.
 */
 import { addDays } from '../lib/dates.js';
 
