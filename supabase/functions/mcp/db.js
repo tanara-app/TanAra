@@ -8,7 +8,9 @@
     update(table, eq, patch) / remove(table, eq)                               → rows changed
     rpc(name, args)                                                            → the function's answer
     fileUrl(bucket, path, seconds, download?) / removeFile(bucket, path)       → a signed link / nothing
-  The two file calls reach the member's own private files (storage RLS: their folder only).
+    uploadUrl(bucket, path)                → a link that takes one PUT of that file, for 2 hours
+    fileStart(bucket, path)                → the file's first bytes as text, or null when there is no such file
+  The file calls reach the member's own private files (storage RLS: their folder only).
 */
 export function supabaseDb(sb) {
   const run = async q => {
@@ -46,6 +48,21 @@ export function supabaseDb(sb) {
       const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, seconds, download ? { download } : undefined);
       if (error) throw new Error(`storage ${error.message || error}`);
       return data.signedUrl;
+    },
+    async uploadUrl(bucket, path) {
+      const { data, error } = await sb.storage.from(bucket).createSignedUploadUrl(path);
+      if (error) throw new Error(`storage ${error.message || error}`);
+      return data.signedUrl;
+    },
+    async fileStart(bucket, path) {
+      const cut = path.lastIndexOf('/');
+      const name = path.slice(cut + 1);
+      const { data, error } = await sb.storage.from(bucket).list(path.slice(0, cut), { search: name });
+      if (error) throw new Error(`storage ${error.message || error}`);
+      if (!data.some(f => f.name === name)) return null;
+      const { data: file, error: e2 } = await sb.storage.from(bucket).download(path);
+      if (e2) throw new Error(`storage ${e2.message || e2}`);
+      return file.slice(0, 1024).text();
     },
     async removeFile(bucket, path) {
       const { error } = await sb.storage.from(bucket).remove([path]);

@@ -24,14 +24,16 @@ function fakeDb(tables, rpcs = {}) {
         const old = rows(t).find(r => ks.every(k => r[k] === row[k]));
         if (old) Object.assign(old, clone(row)); else rows(t).push({ user_id: 'me', ...clone(row) });
       }
-      return clone(list);
+      return clone(list.map(r => ({ user_id: 'me', ...r })));
     },
     async insert(t, list) { list.forEach(r => rows(t).push({ user_id: 'me', ...clone(r) })); return clone(list); },
     async update(t, e, patch) { const hit = rows(t).filter(r => match(r, { eq: e })); hit.forEach(r => Object.assign(r, patch)); return clone(hit); },
     async remove(t, e) { const hit = rows(t).filter(r => match(r, { eq: e })); tables[t] = rows(t).filter(r => !hit.includes(r)); return clone(hit); },
     async rpc(name, args) { return rpcs[name](args); },
     async fileUrl(bucket, path, seconds) { return `https://files.test/${bucket}/${path}?for=${seconds}`; },
-    async removeFile(bucket, path) { (tables.removed_files ||= []).push(`${bucket}/${path}`); },
+    async uploadUrl(bucket, path) { return `https://files.test/put/${bucket}/${path}`; },
+    async fileStart(bucket, path) { return tables.sent?.[`${bucket}/${path}`] ?? null; },
+    async removeFile(bucket, path) { delete tables.sent?.[`${bucket}/${path}`]; (tables.removed_files ||= []).push(`${bucket}/${path}`); },
   };
 }
 
@@ -454,6 +456,30 @@ suite('mcp health', () => {
     ok(/None of the results/.test((await call('save_lab_sheet', { day: '2026-11-22', rows: [{ key: 'ldl', name: 'LDL', value: '9999', unit: 'mg/dl' }] }, ctx)).error));
   });
 
+  test('attach_lab_pdf: a link first, kept only once a real PDF arrived', async () => {
+    const { ctx, tables } = member();
+    eq((await call('save_lab_sheet', SHEET, ctx)).result.pdf, undefined, 'no link unless there is a PDF');
+    const s = (await call('save_lab_sheet', { ...SHEET, has_pdf: true }, ctx)).result;
+    const id = s.saved.id, at = `labs/me/${id}.pdf`;
+    const file = () => tables.ai_notes.find(n => n.key === `lab:${id}`).data.file;
+    eq(s.pdf.upload_link, `https://files.test/put/${at}`);
+    const first = (await call('attach_lab_pdf', { sheet_id: id }, ctx)).result;
+    eq([first.attached, first.upload_link, file()], [false, s.pdf.upload_link, undefined]);
+    tables.sent = { [at]: 'JVBERi0xLjQK' };
+    const wrong = (await call('attach_lab_pdf', { sheet_id: id }, ctx)).result;
+    ok(!wrong.attached && /not a PDF/.test(wrong.problem) && wrong.upload_link);
+    eq([tables.sent[at], file()], [undefined, undefined]);
+    tables.sent[at] = '%PDF-1.4 …';
+    eq((await call('attach_lab_pdf', { sheet_id: id }, ctx)).result.attached, true);
+    eq(file(), `me/${id}.pdf`);
+    eq(tables.ai_notes.find(n => n.key === `lab:${id}`).data.rows.length, 3, 'the numbers stay');
+    eq((await call('attach_lab_pdf', { sheet_id: id }, ctx)).result.already, true);
+    ok(/No lab sheet/.test((await call('attach_lab_pdf', { sheet_id: 'x' }, ctx)).error));
+    ctx.db.uploadUrl = async () => { throw new Error('storage down'); };
+    const saved = (await call('save_lab_sheet', { ...SHEET, has_pdf: true }, ctx)).result;
+    ok(saved.saved.id && saved.pdf.failed, 'the numbers are saved even without a link');
+  });
+
   test('get_labs: the latest of each test, a test over time, one sheet; delete takes its PDF too', async () => {
     const { ctx, tables } = member();
     const id = (await call('save_lab_sheet', SHEET, ctx)).result.saved.id;
@@ -470,7 +496,7 @@ suite('mcp health', () => {
     eq(one.pdf_link_10_minutes, undefined, 'a link that anyone can open only when asked for');
     eq((await call('get_labs', { sheet_id: id, pdf_link: true }, ctx)).result.pdf_link_10_minutes, 'https://files.test/labs/me/lab.pdf?for=600');
     eq((await call('delete_lab_sheet', { id }, ctx)).result.deleted.tests, 3);
-    eq(tables.removed_files, ['labs/me/lab.pdf']);
+    eq(tables.removed_files, ['labs/me/lab.pdf', `labs/me/${id}.pdf`]);
     eq((await call('get_labs', {}, ctx)).result.sheets, []);
   });
 });

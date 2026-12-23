@@ -4,7 +4,6 @@
     chat      streamed reply (NDJSON lines) with tools that *propose* changes; the app
               shows each proposal as a card and only writes it after the user confirms. It can
               propose new records and also corrections (edit / delete) of existing ones.
-    quote     a motivational sentence for the Motivation section
     estimate  calories / protein / weight of one unit for a food the bank doesn't have
     photo     the foods on a photographed plate, with amounts, ready to be logged
     label     a packaged food's nutrition label, read from a photo (when its barcode wasn't found)
@@ -654,12 +653,6 @@ Also give, for ONE of the food's unit as given (its unit, grams, kcal and protei
 Return every food by its n.
 
 ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: any) => ({ n: Number(f.n), name: String(f.name || "").slice(0, 80), unit: String(f.unit || "").slice(0, 30), grams: Number(f.grams) || null, kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0, ...(Array.isArray(f.ingredients) ? { ingredients: f.ingredients.slice(0, 30).map((x: any) => String(x).slice(0, 60)) } : {}) })))}`,
-  },
-  quote: {
-    effort: "low",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.weights(), S.totals(), S.motivations()],
-    schema: { type: "object", properties: { text: str() }, required: ["text"], additionalProperties: false },
-    prompt: (i) => `Write one motivational sentence for their Motivation section, in the first person as if they wrote it to themselves (max ~22 words), personal to their goals, events and progress. Not a cliché, not one they already have.${i?.draft ? ` They started writing: «${i.draft}» — build on it.` : ""} Only the sentence, without quotation marks.`,
   },
   estimate: {
     effort: "low",

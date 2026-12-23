@@ -179,10 +179,19 @@ function openFiles(redraw) {
       body.innerHTML = `<div class="sheet-head"><span></span><h2>برگه‌ها</h2>${closeBtn}</div>
         ${all.length ? `<div class="lb-list">${all.map(s => `<div class="lb-file"><i class="lb-doc">${DOC}</i>
           <div><b>${faDMY(s.day)}</b><span>${esc([s.lab, `${fa(s.rows.length)} آزمایش`].filter(Boolean).join('، '))}</span></div>
-          ${s.file ? `<button class="icon-btn" data-dl="${esc(s.key)}" aria-label="دانلود">${DOWN}</button>` : '<span></span>'}
+          ${s.file ? `<button class="icon-btn" data-dl="${esc(s.key)}" aria-label="دانلود">${DOWN}</button>` : `<button class="icon-btn" data-up="${esc(s.key)}" aria-label="افزودن فایل PDF">${UPLOAD}</button>`}
           <button class="icon-btn" data-del="${esc(s.key)}" aria-label="پاک کردن">${icon.trash}</button></div>`).join('')}</div>` : '<p class="muted center">هنوز برگه‌ای نیست.</p>'}`;
       body.querySelector('[data-close]').onclick = () => sheet.close();
       body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => download(all.find(x => x.key === b.dataset.dl)));
+      // a sheet an assistant added through the MCP can lack its PDF
+      body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => choosePdf(async f => {
+        b.disabled = true;
+        try {
+          await store.addLabPdf(b.dataset.up, f);
+          toast('فایل کنار برگه ماند');
+        } catch (e) { toast(e.message); }
+        if (b.isConnected) draw();
+      }));
       body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
         if (!await confirmBox('این برگه و عددهایش پاک شود؟', 'پاک کن')) return;
         store.deleteLabSheet(b.dataset.del);
@@ -206,7 +215,9 @@ async function download(s) {
 
 /* ---------- adding a sheet ---------- */
 
-function pickPdf(redraw) {
+const pickPdf = redraw => choosePdf(f => readSheet(f, redraw));
+
+function choosePdf(use) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'application/pdf,.pdf';
@@ -215,7 +226,7 @@ function pickPdf(redraw) {
     if (!f) return;
     if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return toast('این فایل PDF نیست.');
     if (f.size > MAX_PDF) return toast('فایل بزرگ‌تر از ۵ مگابایت است.');
-    readSheet(f, redraw);
+    use(f);
   };
   input.click();
 }

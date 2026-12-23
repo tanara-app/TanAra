@@ -481,6 +481,14 @@ export async function uploadLabPdf(id, blob) {
   if (error) throw new Error('فایل آپلود نشد. دوباره امتحان کن.');
   return path;
 }
+// The PDF of a sheet that has none (one an assistant added through the MCP).
+export async function addLabPdf(key, blob) {
+  // its own name: an assistant may have sent a file under the sheet's name without attaching it
+  const file = await uploadLabPdf(`${key.replace(/^lab:/, '')}-${Date.now()}`, blob);
+  const n = note(key);
+  if (n) saveNote({ ...n, data: { ...n.data, file } });
+}
+
 export function deleteLabSheet(key) {
   const file = note(key)?.data?.file;
   deleteNote(key);
