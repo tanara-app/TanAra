@@ -172,7 +172,7 @@ async function post(body, ctx = null) {
   return res;
 }
 
-// One-shot modes: quote, occasion, estimate, photo, label, recipe, title, food_tags, lab. Resolves to the result object.
+// One-shot modes: quote, estimate, photo, label, recipe, title, food_tags, lab. Resolves to the result object.
 export async function ask(mode, input = {}) {
   // «آزمایش خون»: a lab PDF is read on its own; none of the member's data goes with it
   const res = await post({ mode, input }, mode === 'lab' ? { today: today() } : null);

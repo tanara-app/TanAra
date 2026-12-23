@@ -56,7 +56,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
   removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md),
-  «مرور هفته», «تحلیل روند» and «مرور ماهانه‌ی نگهداری» (2026-12-23, HOOSHVAREH.md).
+  «مرور هفته», «تحلیل روند», «مرور ماهانه‌ی نگهداری» and the occasion plans (2026-12-23, HOOSHVAREH.md).
 - **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a

@@ -5,7 +5,7 @@
 */
 import { addDays, parse } from '../lib/dates.js';
 
-export const AHEAD = 7; // days before an occasion it is offered
+export const AHEAD = 7; // days before an occasion the chat knows of it
 
 const YEARLY = [
   { id: 'yalda', name: 'شب یلدا', cal: 'persian', m: 9, d: 30, days: 1 },

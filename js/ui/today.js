@@ -16,7 +16,6 @@ import { icon, confirmBox } from './dom.js';
 import { openEntrySheet } from './logFood.js';
 import { dismissed, dismiss } from './notices.js';
 import { motivationCard, bindMotivation } from './motivation.js';
-import { occasionCard, bindOccasion } from './aiCards.js';
 import { tipCard, bindTip } from './tip.js';
 import { magCard, bindMag } from './magazine.js';
 import { newRewardCard, bindNewReward, rewardPill, bindRewardPill } from './rewards.js';
@@ -74,7 +73,6 @@ const dayCards = () => [
   ['مرحله', phaseNotes()],
   ['جایزه‌ی تازه', newRewardCard()],
   ['اندازه‌گیری', measureNote()],
-  ['مناسبت', occasionCard()],
   ['مجله', magCard()],
   ['نکته‌ی امروز', tipCard()],
   ['انگیزه‌ها', motivationCard()],
@@ -356,6 +354,5 @@ export function renderToday(root) {
     n.remove();
   });
   // last: an AI card being written redraws this screen
-  const redrawAi = () => { if (onToday() && day === today()) renderToday(root); };
-  if (isToday) { bindTip(root); bindMag(root); bindOccasion(root, redrawAi); bindNewReward(root); bindRewardPill(root); }
+  if (isToday) { bindTip(root); bindMag(root); bindNewReward(root); bindRewardPill(root); }
 }

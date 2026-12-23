@@ -661,13 +661,6 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
     schema: { type: "object", properties: { text: str() }, required: ["text"], additionalProperties: false },
     prompt: (i) => `Write one motivational sentence for their Motivation section, in the first person as if they wrote it to themselves (max ~22 words), personal to their goals, events and progress. Not a cliché, not one they already have.${i?.draft ? ` They started writing: «${i.draft}» — build on it.` : ""} Only the sentence, without quotation marks.`,
   },
-  // a few days before an occasion that makes eating harder (یلدا، نوروز، رمضان، their own events)
-  occasion: {
-    effort: "low",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase()],
-    schema: { type: "object", properties: { text: str("Persian, simple Markdown, max ~90 words") }, required: ["text"], additionalProperties: false },
-    prompt: (i, c) => `«${i.name}» is ${Number(i.inDays) === 0 ? "today" : `in ${i.inDays} days`} (${i.day}${Number(i.days) > 1 ? `, lasting about ${i.days} days` : ""}). Write them a short, practical plan for it as 3–4 "if this happens, I will…" lines (implementation intentions), specific to this occasion and to Iranian customs around it (e.g. آجیل و شیرینی و میوه‌ی شب یلدا، دید و بازدید نوروز، افطار و سحری), plus one line on what to do the day after if it went over: back to the usual routine, no making up for it by eating less. ${["yes", "unsure"].includes((c.profile as any)?.edHistory) ? "They may have a history of disordered eating: nothing about restricting, counting, compensating or weighing; focus on regular meals, enjoying the occasion and being kind to themselves." : "Enjoying the occasion is part of the plan; no banning foods."} Fit it to their phase. No greeting.`,
-  },
   estimate: {
     effort: "low",
     shared: (S) => [S.foods()],
