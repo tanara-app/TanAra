@@ -609,15 +609,6 @@ suite('mcp account', () => {
 });
 
 suite('mcp journal', () => {
-  test('save_weekly_review: one row a week, parts merged', async () => {
-    const { ctx, tables } = member({ reviews: [] });
-    eq((await call('save_weekly_review', { went_well: 'هر روز ثبت کردم' }, ctx)).result.saved.week_starts, '2026-11-28');
-    await call('save_weekly_review', { goal_next_week: 'سه روز پیاده‌روی' }, ctx);
-    eq(tables.reviews.length, 1);
-    eq([tables.reviews[0].good, tables.reviews[0].next_goal], ['هر روز ثبت کردم', 'سه روز پیاده‌روی']);
-    ok((await call('save_weekly_review', {}, ctx)).error);
-  });
-
   test('motivations: an event ahead, a sentence, a change and a delete with its photo', async () => {
     const { ctx, tables } = member({ motivations: [{ id: 'm1', kind: 'image', title: '', note: '', day: null, image_path: 'me/m1.jpg', created_at: '2026-11-01T00:00:00Z' }] });
     const e = (await call('save_motivation', { kind: 'event', title: 'عروسی خواهرم', day: '2027-01-10' }, ctx)).result;
@@ -633,15 +624,6 @@ suite('mcp journal', () => {
     await call('delete_motivation', { id: 'm1' }, ctx);
     eq(tables.removed_files, ['motivation/me/m1.jpg']);
     eq(tables.motivations.length, 2);
-  });
-
-  test('get_journal: the weekly reviews', async () => {
-    const { ctx } = member({
-      reviews: [{ week_start: '2026-11-21', good: 'الف', hard: 'ب', next_goal: 'پ' }],
-      motivations: [],
-    });
-    const j = (await call('get_journal', {}, ctx)).result;
-    eq(j.weekly_reviews, [{ week_starts: '2026-11-21', went_well: 'الف', was_hard: 'ب', goal_next_week: 'پ' }]);
   });
 
   test('get_family: the last weeks and the land', async () => {

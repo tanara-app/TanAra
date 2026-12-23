@@ -1,23 +1,19 @@
 // Progress answers «where am I?»: the numbers and the chart first, then two buttons that open the
-// forms (measure.js, activity.js), one card for asking Hooshvareh, and the details folded away.
+// forms (measure.js, activity.js), and the details folded away.
 import { weighOnlyPicked } from './weighOnly.js';
 import * as store from '../data/store.js';
 import { sortedWeights, rate4w, waistSeries, waistToHeight, WHTR_GOAL, logMarks } from '../domain/stats.js';
-import { rapidLoss, rapidLimit, slowPace } from '../domain/safety.js';
+import { rapidLoss, rapidLimit, slowPace, paceWord } from '../domain/safety.js';
 import { shouldSuggestRecalc, phaseOn, maintenanceKcal, isTeen } from '../domain/targets.js';
 import { nextTargets, ENERGY } from '../domain/energy.js';
 import { fa, signed, kcal50 } from '../lib/fa.js';
-import { icon } from './dom.js';
 import { today, addDays, diffDays, relLabel, faDMY, faFull } from '../lib/dates.js';
 import { toast, confirmBox } from './dom.js';
 import { weightChart } from './chart.js';
 import { recalcTargets } from './profile.js';
-import { head, progressRow, bindProgressCard, maintainRow, bindMaintainRow, bindAskFolds } from './aiCards.js';
-import { openReviews } from './review.js';
 import { phaseNotes, bindPhase } from './phase.js';
 import { openMeasure, measureLine } from './measure.js';
 import { openActivity, activityLine } from './activity.js';
-import { aiAvailable } from '../ai/hooshvareh.js';
 import { familyView, bindFamily } from './family.js';
 
 let rangeKey = '3m';
@@ -79,7 +75,8 @@ function trendCard(s, p, sorted, t) {
     stats = stat('از شروع', `${change}${change === '—' ? '' : ' <small>سانت</small>'}`) + stat('نسبت کمر به قد', ratio ? `${fa(ratio, 2)} <small>${ratio < WHTR_GOAL ? 'سالم' : `هدف زیر ${fa(WHTR_GOAL, 1)}`}</small>` : '—');
   } else {
     const rate = rate4w(sorted, t);
-    stats = stat('از شروع', `${change}${change === '—' ? '' : ' <small>کیلو</small>'}`) + stat('سرعت ۴ هفته', rate === null ? '—' : `${signed(rate)} <small>در هفته</small>`);
+    const word = paceWord(rate, p, t);
+    stats = stat('از شروع', `${change}${change === '—' ? '' : ' <small>کیلو</small>'}`) + stat('سرعت ۴ هفته', rate === null ? '—' : `${signed(rate)} <small>در هفته${word ? ` · ${word}` : ''}</small>`);
   }
   return `<section class="card trend">
     <div class="trend-top">
@@ -158,17 +155,9 @@ export function renderProgress(root) {
       <button class="prog-act" data-activity-open><i>${RUN}</i><b>ثبت تحرک</b><small>${activityLine()}</small></button>
     </div>
 
-    ${aiAvailable() ? `<section class="card ai-card ask-card">
-      ${head('از هوشواره بپرس')}
-      ${maintainRow()}
-      ${progressRow()}
-    </section>` : ''}
-
     ${energyCard(s, p, latest?.kg)}
 
-    ${historyCard(s)}
-
-    <button class="card set-row reviews-row" data-reviews><span class="grow"><b>مرور هفته‌ها</b><small class="muted">عددها، تحلیل و هدف هر هفته</small></span>${icon.chevL}</button>`;
+    ${historyCard(s)}`;
 
   const rerender = () => renderProgress(root);
   const pick = (sel, set) => {
@@ -179,12 +168,7 @@ export function renderProgress(root) {
   };
   root.querySelector('[data-measure-open]').onclick = () => openMeasure();
   root.querySelector('[data-activity-open]').onclick = () => openActivity();
-  root.querySelector('[data-reviews]').onclick = () => openReviews();
   root.querySelector('[data-hist]').ontoggle = e => { histOpen = e.currentTarget.open; };
-  const redrawAi = () => { if (root.isConnected && location.hash === '#/progress') rerender(); };
-  bindProgressCard(root, redrawAi);
-  bindMaintainRow(root, redrawAi);
-  bindAskFolds(root);
   bindPhase(root);
   root.querySelector('[data-energy-apply]')?.addEventListener('click', async () => {
     if (!(await confirmBox('هدف کالری از روی مصرف واقعی بدنت دوباره حساب شود؟', 'حساب کن'))) return;

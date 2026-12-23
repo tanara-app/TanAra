@@ -1,5 +1,5 @@
 import { suite, test, eq, near } from './harness.js';
-import { totals, vegServings, daysLoggedInWeek, rollingAvg, weekAvg, rate4w, projectWeight, weekSummary, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, weekToReview, logMarks, fullDay, LOGDAY_KEY } from '../js/domain/stats.js';
+import { totals, vegServings, daysLoggedInWeek, rollingAvg, weekAvg, rate4w, projectWeight, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, logMarks, fullDay, LOGDAY_KEY } from '../js/domain/stats.js';
 import { upcoming } from '../js/domain/occasions.js';
 import { weekStart, addDays, diffDays } from '../js/lib/dates.js';
 
@@ -62,37 +62,11 @@ suite('stats', () => {
     eq(trendLine(s, '2026-01-08', '2026-01-08').length, 1);
   });
 
-  test('the week to look back on is the one just ended, if at least three days were logged', () => {
-    // 2026-01-03 is a Saturday, so the week before it starts on 2025-12-27
-    const days = ds => ds.map(day => ({ day }));
-    const logged = days(['2025-12-27', '2025-12-28', '2025-12-30']);
-    eq(weekToReview(logged, '2026-01-03'), '2025-12-27');
-    eq(weekToReview(logged, '2026-01-09'), '2025-12-27');  // still it, all through this week
-    eq(weekToReview(logged, '2026-01-10'), null);          // the week after has nothing logged
-    eq(weekToReview(days(['2025-12-27', '2025-12-28']), '2026-01-03'), null);
-  });
-
-  test('week summary', () => {
-    const entries = [
-      { day: '2026-10-10', kcal: 1800, protein: 90 }, { day: '2026-10-11', kcal: 2000, protein: 110 },
-      { day: '2026-10-03', kcal: 5000, protein: 10 },
-    ];
-    const s = weekSummary(entries, [w('2026-10-04', 91), w('2026-10-11', 90)], '2026-10-10');
-    eq([s.daysLogged, s.avgKcal, s.avgProtein, s.weightAvg, s.weightChange], [2, 1900, 100, 90, -1]);
-  });
-
   test('a full day: what they said, else two meals or more', () => {
     const notes = [{ key: LOGDAY_KEY('2026-10-11'), kind: 'logday', data: { full: false } }, { key: LOGDAY_KEY('2026-10-12'), kind: 'logday', data: { full: true } }, { key: 'logday:2026-10-13', kind: 'tip' }];
     const marks = logMarks(notes);
     eq([...marks], [['2026-10-11', false], ['2026-10-12', true]]);
     eq([fullDay('2026-10-11', 3, marks), fullDay('2026-10-12', 1, marks), fullDay('2026-10-13', 1, marks), fullDay('2026-10-13', 2, marks)], [false, true, false, true]);
-  });
-
-  test('a day marked «ثبت ناقص» counts as logged but stays out of the averages', () => {
-    const entries = [{ day: '2026-10-10', kcal: 1800, protein: 90 }, { day: '2026-10-11', kcal: 600, protein: 20 }];
-    const notes = [{ key: LOGDAY_KEY('2026-10-11'), kind: 'logday', data: { full: false } }];
-    const s = weekSummary(entries, [], '2026-10-10', notes);
-    eq([s.daysLogged, s.avgKcal, s.avgProtein], [2, 1800, 90]);
   });
 
   test('waist: the questionnaire value is the first point unless that day was measured', () => {

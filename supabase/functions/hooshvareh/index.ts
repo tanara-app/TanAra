@@ -5,8 +5,6 @@
               shows each proposal as a card and only writes it after the user confirms. It can
               propose new records and also corrections (edit / delete) of existing ones.
     quote     a motivational sentence for the Motivation section
-    review    analysis of one week + a suggested goal for next week
-    progress  analysis of the weight trend
     estimate  calories / protein / weight of one unit for a food the bank doesn't have
     photo     the foods on a photographed plate, with amounts, ready to be logged
     label     a packaged food's nutrition label, read from a photo (when its barcode wasn't found)
@@ -98,7 +96,7 @@ Changing their data (chat only)
 - A card exists only when you really call the tool. Never write a tool call, its name or its JSON in your reply text: the person sees it as raw text and no card appears. If they say a card did not arrive, call the tool again.
 - You can also correct what is already recorded. A logged food: propose_edit_entry or propose_delete_entry (name it by its day, meal and name exactly as logged; in "to" give only what changes; a new qty alone keeps the same calories per unit). A food in the bank with a wrong number, unit weight or vegetable flag: propose_edit_food (fix_logged also corrects the name and vegetable flag on everything already logged from it; the calories of past entries stay as they were). A wrong weigh-in or waist: propose_delete_measurement, or to change the value just propose it again for the same day. Foods ticked from the diet plan are ordinary entries and can be corrected the same way.
 - When you notice a mistake in the record yourself (a food wrongly counted as a vegetable, an obvious duplicate, an impossible amount, a meal on the wrong day), say what you see and propose the fix in the same reply instead of only mentioning it. Never tell them you cannot edit past records. If a mistake comes from the food bank, fix it there (with fix_logged) so it does not come back.
-- What you still cannot change: the profile, the targets, the phase and goal weight, the reminders, the text of their weekly reviews and saved motivations. Say where in the app they can do it.
+- What you still cannot change: the profile, the targets, the phase and goal weight, the reminders, the text of saved motivations. Say where in the app they can do it.
 - When a message comes with a photo of food (or several: they can be different foods, or the same plate from other angles — count a food seen in two photos once, unless they say they had it twice), work out what is on the plate and how much (household units, or grams when a bank food is weighed), and call propose_log_food once per food, for the meal that fits the time unless they say otherwise. Say in one line what you assumed (portion size, oil); a photo hides oil, sugar and depth, so call it an estimate. If the photo is not food, say so and propose nothing. «[عکس غذا]» at the start of an earlier message of theirs means it came with a photo that you can no longer see.
 - «رسپی‌ها» (a tab inside «بانک غذا») holds their own home dishes as ingredients by weight; the app adds the pot up, so the calories of one کفگیر are those of their pot, and a saved recipe can also be a food in the bank. When you give them a recipe in the chat, or they tell you how they cook something and its numbers matter, call propose_recipe so they can keep it: every ingredient that carries calories (oil included) in grams for the whole pot. The app does the arithmetic and shows the result on the card, so in your text call per-serving numbers approximate («حدود»). In that tab they can also have you write a recipe down from text or a photo, make one lighter, or — the main use — get a new, simple dish to try («غذای تازه») sized to what is left of their day. When they ask you for a recipe in the chat, keep to the same spirit unless they ask otherwise: few ingredients, few steps, ordinary supermarket items.
 - «لیست خرید» (in the «بیشتر» tab) is one shopping list shared by the whole family: everyone adds what they want or what has run out, each item shows who it is for (whoever added it), and whoever goes shopping ticks what they bought. What is still to buy is in the data, with who each item is for. When they say they are out of something, need to buy something, or have bought something on it, call propose_shopping; name things the way they are bought in a shop, with an amount only if they gave one or it is obvious. When they ask what to eat and something they would need is still on the list, they do not have it yet: suggest something else, or say it needs a trip to the shop.
@@ -163,7 +161,7 @@ type Ctx = {
   targets?: { kcal: number; protein: number; floor: number; teen?: boolean; hold?: string | null; nursing?: boolean };
   pattern?: { days: number; eaten: Record<string, number>; usual: Record<string, any[]>; use?: { days: number; options: any[] } | null } | null;
   trend?: { first: string; last: string; kg: number; change: number; rate4w: number | null } | null;
-  foods?: any[]; entries?: any[]; weights?: any[]; waists?: any[]; reviews?: any[]; motivations?: any[]; notes?: any[];
+  foods?: any[]; entries?: any[]; weights?: any[]; waists?: any[]; motivations?: any[]; notes?: any[];
   phase?: {
     phase: string; goalKg?: number | null; breakUntil?: string | null; maintainFrom?: { day: string; kg: number; kcal?: number } | null; lossWeeks?: number | null; maintenance?: number | null;
     weeks?: number | null; climb?: number | null; correctUntil?: string | null; lightLog?: boolean; lightNow?: boolean;
@@ -305,7 +303,6 @@ function sections(c: Ctx) {
       const t = stats(c.today);
       return `# Today so far (${c.today})\n${t.n ? `totals: ${Math.round(t.k)} kcal, ${Math.round(t.p)} g protein, ${r1(t.v)} veg servings\n${(byDay.get(c.today) || []).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(entryLine).join("\n")}` : "nothing logged yet today"}`;
     },
-    reviews: () => `# Weekly reviews they wrote (weeks start Saturday)\n${[...(c.reviews || [])].sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).map(r => `week of ${r.week_start}: good: ${r.good || "-"} / hard: ${r.hard || "-"} / next goal: ${r.next_goal || "-"}`).join("\n") || "none"}`,
     motivations: () => `# Motivations they saved\n${(c.motivations || []).map(m => `${kinds[m.kind] || m.kind}${m.day ? ` (${m.day})` : ""}: ${m.title || "(no title)"}${m.note ? ` — ${m.note}` : ""}${m.image_path ? " [has photo]" : ""}`).join("\n") || "none"}`,
     // «آزمایش خون»: the newest value of each test from the lab sheets they saved (the app checked them)
     labs: () => (c.labs || []).length ? `# Their blood and urine tests, newest value of each (test | value unit | date | healthy range | low/high | the value before and its date). The healthy range is the clinical guideline's for sugar, lipids, uric acid, vitamin D and eGFR, else the lab's.\n${c.labs!.slice(0, 60).map(l => `${l.test} | ${l.value} ${l.unit || ""} | ${l.day} | ${l.range || "-"} | ${l.status || "-"}${l.before != null ? ` | before: ${l.before} (${l.before_day})` : ""}`).join("\n")}\nUse these when they matter (food for high triglycerides or low vitamin D, the trend since last time), without diagnosing: a doctor reads the full sheet. Numbers out of range that are not about food (blood count, thyroid): suggest showing them to their doctor.` : "",
@@ -466,15 +463,6 @@ const TOOLS: any[] = [
         bought: { type: "array", items: { type: "string" }, description: "names of items on the list, exactly as listed, that they have bought; empty when none" },
       },
       required: ["add", "bought"],
-    },
-  },
-  {
-    name: "propose_review_goal",
-    description: "Propose setting the 'next week goal' of a weekly review.",
-    input_schema: {
-      type: "object",
-      properties: { week_start: { type: "string", description: "Saturday, YYYY-MM-DD" }, next_goal: { type: "string" } },
-      required: ["week_start", "next_goal"],
     },
   },
   {
@@ -669,32 +657,9 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
   },
   quote: {
     effort: "low",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.weights(), S.totals(), S.reviews(), S.motivations()],
+    data: (S) => [S.now(), S.profile(), S.targets(), S.weights(), S.totals(), S.motivations()],
     schema: { type: "object", properties: { text: str() }, required: ["text"], additionalProperties: false },
     prompt: (i) => `Write one motivational sentence for their Motivation section, in the first person as if they wrote it to themselves (max ~22 words), personal to their goals, events and progress. Not a cliché, not one they already have.${i?.draft ? ` They started writing: «${i.draft}» — build on it.` : ""} Only the sentence, without quotation marks.`,
-  },
-  review: {
-    effort: "medium",
-    data: (S, i) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.activity(), S.weights(), S.totals(), S.entries(String(i.week_start), addDays(String(i.week_start), 6)), S.reviews()],
-    schema: {
-      type: "object",
-      properties: { analysis: str("Persian, simple Markdown, max ~110 words"), next_goal: str("one small, concrete goal, max ~14 words") },
-      required: ["analysis", "next_goal"], additionalProperties: false,
-    },
-    prompt: (i) => `Analyse their week from ${i.week_start} to ${addDays(String(i.week_start), 6)} (Saturday to Friday): how consistently they logged, calories vs target, protein, vegetables, activity minutes, weight change, where the weight trend stands over recent weeks (weekly averages, in one line), and what they wrote in that week's review if anything. Start with what went well, then the one pattern most worth changing, then why. Then suggest one small, concrete, achievable goal for next week.`,
-  },
-  progress: {
-    effort: "medium",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.energy(), S.weights(), S.totals(), S.reviews()],
-    schema: { type: "object", properties: { text: str("Persian, simple Markdown, max ~110 words") }, required: ["text"], additionalProperties: false },
-    prompt: () => `Analyse their weight trend for the Progress screen: the overall direction and pace (the pace is the app's 4-week figure shown right above your text, so give that one; read the direction from weekly averages, not single weigh-ins — daily water swings are normal), how it relates to their eating, whether the pace is healthy (0.25–1 kg/week is a good range while losing; in maintenance or on a diet break, holding steady is the aim), and one encouraging, practical next step. If there are waist measurements, read them together with the weight: a shrinking waist with a flat weight is progress. If measured energy use is in the data and differs from the formula by more than about 150 kcal, say in one sentence what that means for their target. If there are too few weigh-ins, say what's needed.`,
-  },
-  // once a month in maintenance, on «پیشرفت»
-  maintain: {
-    effort: "medium",
-    data: (S) => [S.now(), S.profile(), S.targets(), S.phase(), S.standing(), S.energy(), S.activity(), S.weights(), S.totals(), S.reviews(), S.notes()],
-    schema: { type: "object", properties: { text: str("Persian, simple Markdown, max ~120 words") }, required: ["text"], additionalProperties: false },
-    prompt: () => `Write this month's maintenance review for the Progress screen. They lost weight and are now keeping it off; this is the part where most people regain, so it matters. Cover briefly: how the weight has held against its band over the last month (weekly averages, not single weigh-ins), how steady their weighing and logging have been, activity minutes against the weekly goal, and whether the measured energy use suggests the maintenance level needs moving. Start with what is going well. Then the one habit most worth protecting or fixing next month, as something concrete. If an occasion is coming up, a line on it. Kind and plain; no alarm over normal swings of a kilo.`,
   },
   // a few days before an occasion that makes eating harder (یلدا، نوروز، رمضان، their own events)
   occasion: {
@@ -1079,7 +1044,7 @@ function runChat(ctx: Ctx, history: any[], images: unknown, use: Use) {
   const S = sections(ctx);
 
   // Cached prefix: tools, prompt, and everything that doesn't change while they chat.
-  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.motivations(), S.reviews(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
+  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.motivations(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
   // What changes by the minute goes after the conversation, so it never breaks the cache:
   // the next message finds everything up to this one already cached.
   const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.shopping(), S.tip()])}\n</live_data>`;

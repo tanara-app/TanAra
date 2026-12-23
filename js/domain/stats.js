@@ -93,34 +93,6 @@ export function projectWeight(sorted, from, to) {
   return { base, rate, kg: base + rate * diffDays(to, from) / 7 };
 }
 
-// The week to look back on today: the one that just ended, if it was logged enough to say anything.
-export const REVIEW_MIN_DAYS = 3;
-export function weekToReview(entries, day) {
-  const ws = addDays(weekStart(day), -7);
-  return daysLoggedInWeek(entries, ws) >= REVIEW_MIN_DAYS ? ws : null;
-}
-
-// `notes`: days they marked «ثبت ناقص» count as logged but stay out of the averages.
-export function weekSummary(entries, weights, ws, notes = []) {
-  const end = addDays(ws, 6);
-  const inWeek = entries.filter(e => e.day >= ws && e.day <= end);
-  const days = [...new Set(inWeek.map(e => e.day))];
-  const marks = logMarks(notes);
-  const full = inWeek.filter(e => marks.get(e.day) !== false);
-  const fullDays = new Set(full.map(e => e.day)).size;
-  const t = totals(full);
-  const sorted = sortedWeights(weights);
-  const cur = weekAvg(sorted, ws);
-  const prev = weekAvg(sorted, addDays(ws, -7));
-  return {
-    daysLogged: days.length,
-    avgKcal: fullDays ? t.kcal / fullDays : null,
-    avgProtein: fullDays ? t.protein / fullDays : null,
-    weightAvg: cur?.avg ?? null,
-    weightChange: cur && prev ? cur.avg - prev.avg : null,
-  };
-}
-
 /*
   Waist: measured now and then (every week or two), in cm at the level of the navel. The
   value from the questionnaire counts as the first point, on the start day, unless that day

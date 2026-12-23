@@ -138,7 +138,6 @@ function context() {
     // yearly occasions and their own events in the coming week
     occasions: upcoming(t, s.motivations).map(({ name, day, inDays, days }) => ({ name, day, inDays, days })),
     energy: energyContext(s, p, t),
-    reviews: s.reviews.map(({ week_start, good, hard, next_goal }) => ({ week_start, good, hard, next_goal })),
     motivations: s.motivations.map(({ kind, title, note, day, image_path }) => ({ kind, title, note, day, image_path: image_path ? 1 : null })),
     pattern: patternContext(s, t),
     // their own recipes, as one unit of the finished dish and what goes in it
@@ -173,7 +172,7 @@ async function post(body, ctx = null) {
   return res;
 }
 
-// One-shot modes: quote, review, progress, maintain, occasion, estimate, photo, label, recipe, shop, title, plan, plan_option, plan_swap. Resolves to the result object.
+// One-shot modes: quote, occasion, estimate, photo, label, recipe, title, food_tags, lab. Resolves to the result object.
 export async function ask(mode, input = {}) {
   // «آزمایش خون»: a lab PDF is read on its own; none of the member's data goes with it
   const res = await post({ mode, input }, mode === 'lab' ? { today: today() } : null);

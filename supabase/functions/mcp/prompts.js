@@ -31,13 +31,6 @@ export const PROMPTS = [
     text: () => `امروزم در تن‌آرا چطور بوده؟ با get_overview و get_day و get_meal_budgets بگو چه خورده‌ام، چقدر مانده و برای باقی روز چه چیزی جا دارد. کوتاه بگو و یک قدم کوچک برای ادامه‌ی امروز پیشنهاد کن.`,
   },
   {
-    name: 'weekly_review',
-    title: 'مرور هفته',
-    description: 'A look back at the week with your numbers, and your weekly review written down in the app.',
-    arguments: [],
-    text: () => `بیا هفته‌ام را مرور کنیم. با get_days هفت روز گذشته، get_body روند وزن و get_journal مرورهای قبلی‌ام را ببین. بگو چه خوب پیش رفت و کجا سخت بود، بعد از من بپرس خودم چه فکر می‌کنم. آخرش یک هدف کوچک برای هفته‌ی بعد پیشنهاد کن و با save_weekly_review، با حرف‌های خودم، در مرور هفته‌ی تن‌آرا بنویس.`,
-  },
-  {
     name: 'add_lab_results',
     title: 'ثبت آزمایش خون',
     description: 'A blood test you attach (photo or PDF), read and added to «آزمایش خون».',

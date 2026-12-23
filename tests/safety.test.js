@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { rapidLoss, underEating, rapidLimit } from '../js/domain/safety.js';
+import { rapidLoss, underEating, rapidLimit, paceWord } from '../js/domain/safety.js';
 import { addDays } from '../js/lib/dates.js';
 
 const START = '2026-01-03'; // a Saturday
@@ -59,5 +59,22 @@ suite('safety', () => {
   });
   test('gout, gallstones and fatty liver lower the rapid-loss limit to 1 kg a week', () => {
     eq([rapidLimit(false), rapidLimit(true), rapidLimit(false, ['gout']), rapidLimit(false, ['liver']), rapidLimit(false, ['gallstone']), rapidLimit(false, ['ms', 'stones'])], [1.5, 1, 1, 1, 1, 1.5]);
+  });
+
+  test('the word beside the 4-week pace', () => {
+    const day = '2026-06-01';
+    const p = { startDate: '2026-01-01', heightCm: 170, targets: { kcal: 1800, tdee: 2300, baseWeight: 85 } };
+    eq([-0.5, -1, -1.3, -0.2, 0, 0.4].map(x => paceWord(x, p, day)), ['خوب', 'خوب', 'تند', 'آرام', 'ثابت', 'رو به بالا']);
+    eq(paceWord(null, p, day), null);
+    // the first three weeks lose water: a fast start gets no word
+    eq(paceWord(-1.8, { ...p, startDate: '2026-05-20' }, day), null);
+    // never praise losing to someone who should not lose
+    eq(paceWord(-0.5, { ...p, edHistory: 'unsure' }, day), null);
+    eq(paceWord(-0.5, { ...p, pregnancy: 'pregnant' }, day), null);
+    eq(paceWord(-0.5, { ...p, targets: { ...p.targets, baseWeight: 50 } }, day), null);
+    // maintenance: steady is the aim, once the four weeks are all its own
+    const m = from => ({ ...p, phase: 'maintain', maintainFrom: { day: from, kg: 70 } });
+    eq([-0.1, 0.3, -0.4].map(x => paceWord(x, m('2026-04-01'), day)), ['ثابت', 'رو به بالا', 'رو به پایین']);
+    eq(paceWord(-0.5, m('2026-05-20'), day), null);
   });
 });

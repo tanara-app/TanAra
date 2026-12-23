@@ -31,10 +31,6 @@
 | `activity-3.mp3` | [excited] به‌به، تحرک! قلبت عاشق این کاره. |
 | `measure-1.mp3` | [calm] ثبت شد! یه نقطه‌ی تازه روی نمودار. |
 | `measure-2.mp3` | [calm] ممنون! داده‌ی منظم یعنی تحلیل دقیق‌تر. |
-| `review-1.mp3` | [proud] مرور هفته ثبت شد! نگاه کردن به عقب، قدم بعدی رو روشن می‌کنه. |
-| `review-2.mp3` | [warm] آفرین! یه دانشمند خوب همیشه یادداشت برمی‌داره. |
-| `goal-1.mp3` | [playful] هدف این هفته ثبت شد. بزن بریم! |
-| `goal-2.mp3` | [warm] هدف تازه! من کنارتم. |
 
 ## ۲. روزهای پشت‌سرهم
 برای هر عدد یک فایل جدا لازم است، چون عدد در جمله فرق می‌کند.
@@ -63,8 +59,6 @@
 | `care-entry-3.mp3` | [gentle] خوبه که به خودت رسیدی. |
 | `care-activity-1.mp3` | [warm] چه خوب که کمی حرکت کردی. |
 | `care-activity-2.mp3` | [gentle] حرکت آروم هم حال آدم رو خوب می‌کنه. |
-| `care-review-1.mp3` | [gentle] ممنون که به هفته‌ات نگاه کردی. |
-| `care-goal-1.mp3` | [gentle] هدف تازه ثبت شد. آروم و با مهربونی پیش برو. |
 
 ## ۴. سلام بالای «امروز»
 
@@ -90,8 +84,7 @@
 | فایل | مدت | متن برای الون‌لبز | کجا پخش می‌شود |
 |---|---|---|---|
 | `sfx-pop.mp3` | 0.5s | Cute soft cartoon pop with a tiny magical sparkle, light and playful, for a small character popping onto the screen | وقتی هایمردینگر ظاهر می‌شود |
-| `sfx-cheer.mp3` | 1.5s | Short cheerful cartoon victory jingle, tiny toy trumpet and glockenspiel, bright and happy, no voice | لحظه‌های مهم: سه وعده، روزهای پشت‌سرهم، مرور هفته |
-| `sfx-gadget.mp3` | 1s | Small whimsical steampunk gadget whirring and clicking, ending in a cheerful little ding | ثبت هدف هفته |
+| `sfx-cheer.mp3` | 1.5s | Short cheerful cartoon victory jingle, tiny toy trumpet and glockenspiel, bright and happy, no voice | لحظه‌های مهم: سه وعده، روزهای پشت‌سرهم |
 | ~~`sfx-bubble.mp3`~~ | | برداشته شد (۲۰۲۶-۱۱-۲۰): چت دیگر شخصیت و صدای قل‌قل ندارد | |
 | `sfx-chime.mp3` | 1s | Soft warm gentle wind chime, calm and soothing, very quiet | حالت مراقبتی، به جای pop و cheer |
 

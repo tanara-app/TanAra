@@ -39,7 +39,7 @@ const ROUTES = {
 
 nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.under).map(([k, r]) => `<a href="#/${k}" data-route="${k}" aria-label="${r.label}">${r.icon}<span>${r.label}</span></a>`).join('');
 
-// «مرور هفته» used to be a tab; old links land on «پیشرفت», where the past weeks open from.
+// «مرور هفته» used to be a tab (removed 2026-12-23); old links land on «پیشرفت».
 if (location.hash === '#/review') history.replaceState(history.state, '', '#/progress');
 // The new-reward notification links to «#/rewards»: «بیشتر», with «جوایز» open over it.
 const takeRewardsLink = () => location.hash === '#/rewards' && (history.replaceState(history.state, '', '#/tools'), true);

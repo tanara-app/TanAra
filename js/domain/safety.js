@@ -2,6 +2,7 @@
 import { addDays, weekStart, diffDays } from '../lib/dates.js';
 import { baseMeal } from './meals.js';
 import { sortedWeights, weekAvg, totals, fullDay } from './stats.js';
+import { phaseOn, effectiveTargets } from './targets.js';
 
 /*
   Rapid loss: the weekly mean weight dropped by more than `perWeek` kg (1.5; 1 for a teen and
@@ -45,6 +46,28 @@ export const SLOW_LOSS = ['gout', 'gallstone', 'liver'];
 // pregnancy / glucoseMeds), where a fast loss risks the milk or a low blood sugar.
 export const slowPace = p => !!p?.glucoseMeds || p?.pregnancy === 'breastfeeding';
 export const rapidLimit = (teen, conditions = [], slow = false) => (teen || slow || conditions.some(c => SLOW_LOSS.includes(c)) ? 1 : 1.5);
+
+/*
+  One word for the 4-week pace beside its number on «پیشرفت» (2026-12-23, in place of the analysis the AI wrote):
+  while losing, 0.25 to 1 kg a week is good. Null when a word would mislead: no pace yet, pregnancy or underweight,
+  a possible eating disorder, a fast start (the first three weeks are mostly water), a diet break, and the first
+  four weeks of maintenance (the pace still has the losing weeks in it).
+*/
+export function paceWord(rate, p, day) {
+  if (rate === null || !p || ['yes', 'unsure'].includes(p.edHistory) || effectiveTargets(p, day)?.hold) return null;
+  const r = Math.round(rate * 100) / 100;
+  const phase = phaseOn(p, day);
+  if (phase === 'maintain') {
+    if (!p.maintainFrom?.day || diffDays(day, p.maintainFrom.day) < 28) return null;
+    return Math.abs(r) < 0.25 ? 'ثابت' : r > 0 ? 'رو به بالا' : 'رو به پایین';
+  }
+  if (phase !== 'loss') return null;
+  if (r >= 0.1) return 'رو به بالا';
+  if (r > -0.1) return 'ثابت';
+  if (r > -0.25) return 'آرام';
+  if (r >= -1) return 'خوب';
+  return p.startDate && diffDays(day, p.startDate) >= 21 ? 'تند' : null;
+}
 
 /*
   Under-eating: three days in a row (before today) each logged as a full day and below the

@@ -1,11 +1,10 @@
 /*
-  The member's own words in TanAra's MCP server (MCP.md): the weekly review («مرور هفته»),
-  motivations («انگیزه‌ها»), the family's week («خانواده»), and the reports they send the app's owner («گزارش و انتقاد»).
-  The same rows the app writes (js/ui/review.js, motivation.js, family.js, feedback.js).
+  The member's own words in TanAra's MCP server (MCP.md): motivations («انگیزه‌ها»), the family's week («خانواده»), and the reports they send the app's owner («گزارش و انتقاد»).
+  The same rows the app writes (js/ui/motivation.js, family.js, feedback.js).
 */
 import { PLOTS, totals as plotTotals, pieces, PIECES, board } from '../../../js/domain/family.js';
 import { addDays, weekStart, faFull } from '../../../js/lib/dates.js';
-import { uid, nowIso, fail, dayArg, READ, WRITE, SET, DELETE, DAY, ID } from './common.js';
+import { uid, nowIso, fail, dayArg, READ, WRITE, DELETE, DAY, ID } from './common.js';
 
 const KINDS = { event: 'رویداد پیش رو', image: 'عکس الهام‌بخش', before: 'عکس قبل از خودم', quote: 'جمله‌ی انگیزشی' };
 const PLOT_FA = { garden: 'باغ', farm: 'مزرعه', forest: 'جنگل', lake: 'دریاچه' };
@@ -16,12 +15,11 @@ const STATUS_FA = { new: 'تازه', seen: 'دیده شد', planned: 'در بر�
 export const JOURNAL = [
   {
     name: 'get_journal',
-    title: 'Weekly reviews and motivations',
-    description: 'What the member wrote down in the app: their weekly reviews («مرور هفته»: what went well, what was hard, the goal for next week), and their motivations («انگیزه‌ها»: an event ahead, a sentence, photos). Good for a weekly talk or when they lose heart.',
+    title: 'Motivations',
+    description: 'The member\'s motivations as they wrote them down in the app («انگیزه‌ها»: an event ahead, a sentence, photos). Good for when they lose heart.',
     inputSchema: {
       type: 'object',
       properties: {
-        weeks: { type: 'integer', minimum: 1, maximum: 52, description: 'How many weekly reviews, newest first (default 8).' },
         photo_links: { type: 'boolean', description: 'Also 10-minute links to the motivation photos (default false).' },
       },
       additionalProperties: false,
@@ -29,15 +27,11 @@ export const JOURNAL = [
     annotations: READ,
     async run(r, a, ctx) {
       const { day } = await r.today();
-      const [reviews, mots] = await Promise.all([
-        ctx.db.select('reviews', { order: ['week_start', false], limit: a.weeks || 8 }),
-        ctx.db.select('motivations', { order: ['created_at', false] }),
-      ]);
+      const mots = await ctx.db.select('motivations', { order: ['created_at', false] });
       const link = async m => (a.photo_links && m.image_path && !String(m.image_path).startsWith('data:') && ctx.db.fileUrl
         ? ctx.db.fileUrl('motivation', m.image_path, 600).catch(() => null) : null);
       return {
         today: day,
-        weekly_reviews: reviews.map(x => ({ week_starts: x.week_start, went_well: x.good || '', was_hard: x.hard || '', goal_next_week: x.next_goal || '' })),
         motivations: await Promise.all(mots.map(async m => {
           const url = await link(m);
           return {
@@ -47,33 +41,6 @@ export const JOURNAL = [
           };
         })),
       };
-    },
-  },
-  {
-    name: 'save_weekly_review',
-    title: 'Write the weekly review',
-    description: 'Writes the member\'s «مرور هفته» for a week (any day of it; weeks start on Saturday): what went well, what was hard, and one small goal for next week, in their words. Only the parts given change.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        week: { ...DAY, description: 'Any day of the week; omit for this week.' },
-        went_well: { type: 'string', maxLength: 1000 }, was_hard: { type: 'string', maxLength: 1000 },
-        goal_next_week: { type: 'string', maxLength: 300 },
-      },
-      additionalProperties: false,
-    },
-    annotations: SET,
-    async run(r, a, ctx) {
-      if (a.went_well === undefined && a.was_hard === undefined && a.goal_next_week === undefined) fail('Give went_well, was_hard or goal_next_week.');
-      const week = weekStart(await dayArg(r, a.week));
-      const [old] = await ctx.db.select('reviews', { eq: { week_start: week } });
-      const row = {
-        week_start: week,
-        good: (a.went_well ?? old?.good ?? '').trim(), hard: (a.was_hard ?? old?.hard ?? '').trim(), next_goal: (a.goal_next_week ?? old?.next_goal ?? '').trim(),
-        updated_at: nowIso(ctx),
-      };
-      await ctx.db.upsert('reviews', [row], 'user_id,week_start');
-      return { saved: { week_starts: week, went_well: row.good, was_hard: row.hard, goal_next_week: row.next_goal } };
     },
   },
   {

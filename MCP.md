@@ -2,7 +2,7 @@
 
 یک سرور [Model Context Protocol](https://modelcontextprotocol.io) که هر عضو Claude، ChatGPT، Gemini یا هر برنامه‌ی MCP دیگری را به حساب
 خودش وصل می‌کند تا آن دستیار تقریباً هر کاری را که عضو در اپ می‌کند انجام دهد. هر چیزی که از MCP نوشته شود همان ردیفی است که خود اپ
-می‌سازد. سرور `tanara`، نسخه‌ی `2.0.0`، ۴۶ ابزار و ۶ پرامپت.
+می‌سازد. سرور `tanara`، نسخه‌ی `2.0.0`، ۴۵ ابزار و ۵ پرامپت.
 
 **نشانی (برای همه‌ی برنامه‌ها):** `https://tanara-mcp.tanara.workers.dev/mcp` (واسطه‌ی Cloudflare). نشانی خود تابع،
 `https://whmzjvmeyxdoqjtkukix.supabase.co/functions/v1/mcp`، هم کار می‌کند (اتصال claude.ai روی آن است)، ولی Gemini با آن وصل نمی‌شود.
@@ -17,7 +17,7 @@
 
 - **کد:** در [supabase/functions/mcp/](supabase/functions/mcp/index.ts): `index.ts` (HTTP، ورود، CORS)، `server.js` (پروتکل،
   `INSTRUCTIONS`، لاگ)، `tools.js` (روز، وزن، تحرک، بانک غذا، لیست خرید، `callTool`)، `common.js` (`safetyOf`، `writeProfile`)، `kitchen.js`
-  («سهم وعده»، رسپی، بسته)، `labs.js`، `account.js` (نمایه، هدف‌ها، مرحله، مکث، تنظیمات، جوایز)، `journal.js` (مرور هفته، انگیزه‌ها، خانواده،
+  («سهم وعده»، رسپی، بسته)، `labs.js`، `account.js` (نمایه، هدف‌ها، مرحله، مکث، تنظیمات، جوایز)، `journal.js` (انگیزه‌ها، خانواده،
   گزارش)، `prompts.js`، `db.js`. تست‌ها در Node با پایگاه داده‌ی درون‌حافظه.
 - **پروتکل:** Streamable HTTP بی‌حالت (بی‌جلسه، بی‌SSE، GET جواب 405). هر نسخه‌ی پروتکل به شکل تاریخ پذیرفته می‌شود و `initialize` با
   تازه‌ترین نسخه‌ی ما جواب می‌دهد.
@@ -45,7 +45,7 @@
 - **`INSTRUCTIONS`** (server.js) قانون‌های ایمنی و رفتار را به هر دستیار می‌گوید (فارسی، اول `get_overview`، هیچ‌وقت زیر `floor_kcal`،
   تغییر نمایه و هدف فقط با «بله»ی عضو، آزمایش خون بی تشخیص، پرسیدن پیش از هر حذف و…).
 - **نوشتن مستقیم است، نه کارت:** برنامه‌ی دستیار پیش از هر ابزار نوشتن از عضو اجازه می‌گیرد (`readOnlyHint` / `destructiveHint` روی هر ابزار).
-- **پرامپت‌ها:** `log_meal`، `how_much`، `today`، `weekly_review`، `add_lab_results`، `new_recipe`؛ تست چک می‌کند ابزارهایی که نام می‌برند وجود دارند.
+- **پرامپت‌ها:** `log_meal`، `how_much`، `today`، `add_lab_results`، `new_recipe`؛ تست چک می‌کند ابزارهایی که نام می‌برند وجود دارند.
 
 ## ابزارها
 
@@ -83,8 +83,7 @@
 | `set_pause` | «مکث» ۱ تا ۱۴ روز، یا پایانش | نوشتن |
 | `update_settings` | یادآورها، نکته‌ی امروز، «فقط وزن» (`weigh_only`) | نوشتن |
 | `get_rewards` / `choose_reward` | «جوایز» با پیشرفت؛ انتخاب جایزه | خواندن / نوشتن |
-| `get_journal` | مرور هفته، انگیزه‌ها | خواندن |
-| `save_weekly_review` | «مرور هفته»ی یک هفته | نوشتن |
+| `get_journal` | انگیزه‌ها | خواندن |
 | `save_motivation` / `delete_motivation` | انگیزه‌ی تازه یا ویرایش؛ حذف با عکسش | نوشتن / حذف |
 | `get_family` | امتیاز خانواده و «سرزمین خانواده» | خواندن |
 | `send_feedback` / `get_feedback` | گزارش به صاحب اپ (بی عکس)؛ گزارش‌های خود عضو | نوشتن / خواندن |
@@ -111,7 +110,7 @@
 | نکته‌ی امروز | خواندن | در `get_overview` |
 | مکث | بله | در `get_overview`؛ `set_pause` |
 | «فقط وزن» | بله | در `get_overview`؛ `update_settings` با `weigh_only` (روز هفته یا `off`). «۳ روز غذا ثبت کنم» نه: پیشنهاد خود صفحه‌ی «امروز» است |
-| مرور هفته، انگیزه‌ها | بله | `get_journal`، `save_weekly_review`، `save_motivation`، `delete_motivation`. عکس انگیزه فقط از اپ |
+| انگیزه‌ها | بله | `get_journal`، `save_motivation`، `delete_motivation`. عکس انگیزه فقط از اپ |
 | آزمایش خون | بله | `get_labs`، `save_lab_sheet`، `delete_lab_sheet`. خواندن PDF کار خود دستیار است؛ «نه»ی عضو به پیشنهاد بیماری (`labNo`) فقط در اپ |
 | جوایز | بله | `get_rewards`، `choose_reward` |
 | سرزمین خانواده، امتیاز خانواده | خواندن | `get_family` (امتیاز این هفته شاید عقب باشد: ردیف هفته را گوشی هر عضو می‌فرستد)؛ انتخاب تکه‌ی زمین فقط در اپ |

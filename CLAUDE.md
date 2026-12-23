@@ -16,6 +16,8 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 5. From 2027-01-17: the old diet plan's ticks (`slots` in `pick:<day>` notes, all before 2026-11-17) fall outside the 60 days
    `eatingPattern` looks at. Then remove `picksOn` (js/domain/plan.js) and its use in pattern.js, drop `slots` from those
    notes (keep `fast`), and remove this line.
+6. From 2027-01-06: drop the empty table `public.reviews` («مرور هفته», removed 2026-12-23). It waits only because an app copy
+   not yet updated still reads it when it syncs. Then remove this line.
 
 ## Working rules (the owner's)
 
@@ -53,7 +55,8 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
   «سرزمین خانواده» in «پیشرفت» is not a game.
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
-  removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md).
+  removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md),
+  «مرور هفته», «تحلیل روند» and «مرور ماهانه‌ی نگهداری» (2026-12-23, HOOSHVAREH.md).
 - **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
@@ -91,7 +94,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - **Archive:** the schema `archive` (no API access) keeps deleted members' data: `ai_notes_20261221` holds the old
   diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
   `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote;
-  `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins.
+  `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins; `reviews_20261223` and `ai_notes_review_20261223` the weekly
+  reviews and the AI's analyses of the week, the trend and maintenance.
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)

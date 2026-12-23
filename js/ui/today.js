@@ -26,7 +26,6 @@ import { measureNote, bindMeasureNote } from './measure.js';
 import { backCard, bindBack, absenceSince } from './back.js';
 import { weighOnlyNow, weighOnlyPicked, weighOnlyView, weighOnlyFoot, bindWeighOnly, offerCard, bindOffer, foodPill } from './weighOnly.js';
 import { pausePill, bindPausePill } from './pause.js';
-import { weekCard, bindWeekCard } from './review.js';
 import { greetCard, bindGreet } from './mascot.js';
 import { mealBudget, mealShares5From, mealStanding, openPart } from '../domain/portion.js';
 import { planAvoid, foodTags, foodNutr, ensureTags } from '../ai/foodTags.js';
@@ -73,9 +72,7 @@ const dayCards = () => [
   // «فقط وزن» is offered first, in place of the welcome-back card (BAZGASHT.md, 2026-12-22)
   ['بازگشت', offerCard(absenceSince()) || backCard()],
   ['مرحله', phaseNotes()],
-  // one tap and it is gone, so it may stand above the week's review for that moment
   ['جایزه‌ی تازه', newRewardCard()],
-  ['مرور هفته', weekCard()],
   ['اندازه‌گیری', measureNote()],
   ['مناسبت', occasionCard()],
   ['مجله', magCard()],
@@ -360,5 +357,5 @@ export function renderToday(root) {
   });
   // last: an AI card being written redraws this screen
   const redrawAi = () => { if (onToday() && day === today()) renderToday(root); };
-  if (isToday) { bindTip(root); bindMag(root); bindOccasion(root, redrawAi); bindWeekCard(root, redrawAi); bindNewReward(root); bindRewardPill(root); }
+  if (isToday) { bindTip(root); bindMag(root); bindOccasion(root, redrawAi); bindNewReward(root); bindRewardPill(root); }
 }

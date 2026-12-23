@@ -2,7 +2,7 @@
   The companion: a small character (Heimerdinger, or Pfefferdinger the little chef once she is
   earned in «جوایز» and picked in «تنظیمات»; their lines and pictures are in buddies.js) who says a
   short line when something gets done — the first meal of the day, all three meals, a run of
-  days, moving more, a weekly review — and greets them at the top of «امروز». The chat has no
+  days, moving more — and greets them at the top of «امروز». The chat has no
   character (the owner's decision, 2026-11-20).
 
   The lines are written, not asked of the AI: they cost nothing and work offline. A companion never
@@ -54,7 +54,7 @@ const edCare = () => ['yes', 'unsure'].includes(store.profile()?.edHistory);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 // The moments that may come right after another line.
-const BIG = new Set(['first', 'meals', 'streak', 'review', 'goal']);
+const BIG = new Set(['first', 'meals', 'streak']);
 // The runs of days that get a line; each has its own recording.
 const STREAKS = [3, 7, 14, 21, 30, 60, 100, 200, 365];
 
@@ -203,7 +203,7 @@ function say(kind, n) {
   const mood = Array.isArray(set.mood) ? pick(set.mood) : set.mood;
   const i = kind === 'streak' ? 0 : Math.floor(Math.random() * set.lines.length);
   const text = kind === 'streak' ? b.streak[n] : set.lines[i];
-  const sfx = care ? 'sfx-chime' : kind === 'goal' ? 'sfx-gadget' : ['meals', 'streak', 'review'].includes(kind) ? 'sfx-cheer' : 'sfx-pop';
+  const sfx = care ? 'sfx-chime' : ['meals', 'streak'].includes(kind) ? 'sfx-cheer' : 'sfx-pop';
   const file = kind === 'streak' ? `streak-${n}` : `${care ? 'care-' : ''}${kind}-${i + 1}`;
   show(mood, text.replace('{n}', fa(n)), { sfx, voice: file });
   log.n++;

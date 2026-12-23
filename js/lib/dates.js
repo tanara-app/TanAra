@@ -68,13 +68,6 @@ export function relLabel(day) {
   return faFull(day);
 }
 
-export function weekLabel(ws) {
-  const we = addDays(ws, 6);
-  const sameMonth = F.dm.formatToParts(parse(ws)).find(p => p.type === 'month').value
-    === F.dm.formatToParts(parse(we)).find(p => p.type === 'month').value;
-  return sameMonth ? `${F.d.format(parse(ws))} تا ${faDM(we)}` : `${faDM(ws)} تا ${faDM(we)}`;
-}
-
 export function mealForNow() {
   const h = new Date().getHours();
   if (h >= 5 && h < 11) return 'breakfast';

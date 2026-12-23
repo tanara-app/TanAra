@@ -8,7 +8,7 @@ import { chat, ask, aiAvailable, md } from '../ai/hooshvareh.js';
 import { MEALS, mealLabel } from '../domain/stats.js';
 import { CATEGORIES } from '../data/seedFoods.js';
 import { fa, esc, qtyLabel } from '../lib/fa.js';
-import { today, relLabel, faDMY, weekLabel } from '../lib/dates.js';
+import { today, relLabel, faDMY } from '../lib/dates.js';
 import { toast, confirmBox, sheet, icon } from './dom.js';
 import { pickPhotos, foodPhoto, cameraIcon } from './photo.js';
 import { amountLabel, foodMeta } from './units.js';
@@ -155,8 +155,6 @@ function describe(a) {
       const got = a.status ? (a.bought || []).map(name => ({ name })) : shopMatch(shopping(), a.bought);
       return [add.length ? `افزودن به لیست خرید: ${names(add)}` : '', got.length ? `خریده‌شده در لیست خرید: ${names(got)}` : ''].filter(Boolean).join('<br>') || 'لیست خرید همین حالا همین‌طور است';
     }
-    case 'review_goal':
-      return `هدف هفته‌ی بعد${isISO(a.week_start) ? ` (${weekLabel(a.week_start)})` : ''}:<br><b>${esc(a.next_goal)}</b>`;
     default:
       return 'پیشنهاد ناشناخته';
   }
@@ -242,12 +240,6 @@ function apply(a) {
       if (!Array.isArray(a.add) || !Array.isArray(a.bought)) return 'این پیشنهاد کامل نیست.';
       if (addToShopping(a.add) + markBought(a.bought) === 0) return 'لیست خرید همین حالا همین‌طور است.';
       return null;
-    case 'review_goal': {
-      if (!isISO(a.week_start) || !a.next_goal) return 'این پیشنهاد کامل نیست.';
-      const r = store.get().reviews.find(x => x.week_start === a.week_start) || { week_start: a.week_start };
-      store.saveReview({ ...r, next_goal: a.next_goal });
-      return null;
-    }
     default:
       return 'این کار را بلد نیستم انجام بدهم.';
   }

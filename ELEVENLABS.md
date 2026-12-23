@@ -3,7 +3,7 @@
 Please read this whole brief. First ask me which voice and model to use (Step 1), then produce every audio file listed below. Work through the lists in order and name each file exactly as given.
 
 ## What this is for
-A small, cute, cheerful professor-inventor character (named Heimerdinger) lives inside a private Persian (Farsi) health and food-logging app. He pops up for a few seconds and says one short line of encouragement when the user logs a meal, moves, or reviews their week. The lines are in Persian. They are short (1–4 seconds), warm and playful, and never judgmental.
+A small, cute, cheerful professor-inventor character (named Heimerdinger) lives inside a private Persian (Farsi) health and food-logging app. He pops up for a few seconds and says one short line of encouragement when the user logs a meal or moves. The lines are in Persian. They are short (1–4 seconds), warm and playful, and never judgmental.
 
 ## Step 1: ask me which voice and which model to use
 I have already made the voice for this character myself. **Do not create, design or clone a new voice, and do not pick the model yourself.** Before generating anything, ask me which of my voices and which model to use, and wait for my answer. Then use that one voice and that model for every spoken file below.
@@ -34,10 +34,6 @@ activity-2.mp3 | [warm] آفرین! هر دقیقه حرکت، یه سرمایه
 activity-3.mp3 | [excited] به‌به، تحرک! قلبت عاشق این کاره.
 measure-1.mp3 | [calm] ثبت شد! یه نقطه‌ی تازه روی نمودار.
 measure-2.mp3 | [calm] ممنون! داده‌ی منظم یعنی تحلیل دقیق‌تر.
-review-1.mp3 | [proud] مرور هفته ثبت شد! نگاه کردن به عقب، قدم بعدی رو روشن می‌کنه.
-review-2.mp3 | [warm] آفرین! یه دانشمند خوب همیشه یادداشت برمی‌داره.
-goal-1.mp3 | [playful] هدف این هفته ثبت شد. بزن بریم!
-goal-2.mp3 | [warm] هدف تازه! من کنارتم.
 
 ### B. Days in a row (very excited; energy rises as the number grows)
 streak-3.mp3 | [excited] سه روز پشت‌سرهم! این دیگه یه عادت واقعیه!
@@ -58,8 +54,6 @@ care-entry-2.mp3 | [gentle] بدنت از این انرژی ممنونه.
 care-entry-3.mp3 | [gentle] خوبه که به خودت رسیدی.
 care-activity-1.mp3 | [warm] چه خوب که کمی حرکت کردی.
 care-activity-2.mp3 | [gentle] حرکت آروم هم حال آدم رو خوب می‌کنه.
-care-review-1.mp3 | [gentle] ممنون که به هفته‌ات نگاه کردی.
-care-goal-1.mp3 | [gentle] هدف تازه ثبت شد. آروم و با مهربونی پیش برو.
 
 ### D. Greetings at the top of the home screen (friendly; the night ones sleepy and quiet)
 greet-morning-1.mp3 | [cheerful] صبح بخیر! آزمایشگاه امروز آماده‌ست.
@@ -83,7 +77,6 @@ Format: `file name | duration | prompt`.
 
 sfx-pop.mp3 | 0.5s | Cute soft cartoon pop with a tiny magical sparkle, light and playful, for a small character popping onto the screen
 sfx-cheer.mp3 | 1.5s | Short cheerful cartoon victory jingle, tiny toy trumpet and glockenspiel, bright and happy, no voice
-sfx-gadget.mp3 | 1s | Small whimsical steampunk gadget whirring and clicking, ending in a cheerful little ding
 sfx-chime.mp3 | 1s | Soft warm gentle wind chime, calm and soothing, very quiet
 
 ## Step 4: deliver

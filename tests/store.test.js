@@ -20,7 +20,7 @@ function fakeServer(slow) {
     async fetchAll() {
       const s = copy(db);
       await sleep(slow);
-      return { data: { profile: s.profile[0], foods: s.foods, entries: s.entries, weights: [], waists: [], activity: [], reviews: [], motivations: [], chat: [], ai_notes: [] } };
+      return { data: { profile: s.profile[0], foods: s.foods, entries: s.entries, weights: [], waists: [], activity: [], motivations: [], chat: [], ai_notes: [] } };
     },
     async upsert(table, row) {
       await sleep(1);

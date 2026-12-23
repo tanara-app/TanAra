@@ -51,10 +51,6 @@
 | `activity-3` | [impressed] دَمت گرم! [laughs] من هم وقتی گردو می‌شکنم، کلی ورزش می‌کنم. |
 | `measure-1` | [calmly] یادداشتش کردم. [softly] عدد فقط یه عدده، مثل دمای فر. |
 | `measure-2` | [calmly] نوشتمش. [warmly] عددها رو بسپار به من، تو به زندگیت برس. |
-| `review-1` | [happy] مرور هفته رسید! [knowingly] آشپز خوب همیشه یه بار دیگه غذاشو می‌چشه. |
-| `review-2` | [warmly] دَمت گرم که به هفته‌ت یه نگاه انداختی. [impressed] این کار هر کسی نیست. |
-| `goal-1` | [excited] هدف این هفته رو چسبوندم به در یخچال! |
-| `goal-2` | [determined] هدفِ تازه! [playfully] پیش‌بندمو بستم، من پایه‌م. |
 
 ### روزهای پشت‌سرهم (هرچه عدد بزرگ‌تر، پرشورتر)
 | فایل | متن ضبط |
@@ -79,8 +75,6 @@
 | `care-entry-3` | [softly] [warmly] مادربزرگم می‌گفت غذایی که با آرامش خورده بشه، به جون می‌شینه. |
 | `care-activity-1` | [warmly] یه کم حرکت، یه کم هوای تازه. [softly] چه خوب. |
 | `care-activity-2` | [softly] همین که یه کم تکون خوردی، کافیه. آروم و با حوصله. |
-| `care-review-1` | [softly] [warmly] ممنون که یه نگاه مهربون به هفته‌ت انداختی. |
-| `care-goal-1` | [warmly] هدفِت رو یادداشت کردم. [softly] عجله‌ای نیست؛ ته‌دیگِ خوب حوصله می‌خواد. |
 
 ### سلام بالای «امروز»
 | فایل | متن ضبط |
@@ -120,7 +114,6 @@
 |---|---|---|
 | `sfx-pop` | 0.5s | Cute soft cartoon pop, like a tiny cork popping out of a small kitchen jar, with a light sparkle, playful |
 | `sfx-cheer` | 1.5s | Short cheerful cartoon victory jingle played on little kitchen pots, pans and a xylophone, bright and happy, no voice |
-| `sfx-gadget` | 1s | A small cute kitchen timer ticking briefly, ending in a bright little bell ding |
 | `sfx-chime` | 1s | Soft warm gentle chime, like a light tap on a small glass bowl, calm and soothing, very quiet |
 
 ## دوباره ضبط کردن یک جمله
