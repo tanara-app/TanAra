@@ -127,7 +127,7 @@
 
 - **تابع:** `npx supabase functions deploy mcp --project-ref whmzjvmeyxdoqjtkukix --no-verify-jwt --yes`. **`verify_jwt` خاموش** بماند (401ِ
   شروع ورود باید از خود تابع بیاید). بی login CLI: ابزار `deploy_edge_function` با `index.ts` یک‌خطی که فایل raw همان کامیت را import کند.
-- **آخرین استقرار:** `mcp` نسخه‌ی ۱۳، کامیت b4f5abb (۲۰۲۶-۱۲-۲۳).
+- **آخرین استقرار:** `mcp` نسخه‌ی ۱۵، کامیت 9461a9f (۲۰۲۶-۱۲-۲۳).
 - **واسطه‌ی Cloudflare** ([workers/mcp/index.js](workers/mcp/index.js)، `tanara-mcp`، تست [tests/mcpProxy.test.js](tests/mcpProxy.test.js)):
   well-known را خودش جواب می‌دهد و بقیه را به تابع می‌فرستد. فقط وقتی خود واسطه عوض شود: از `workers/mcp/` با `npx wrangler@4 deploy`
   (Wrangler فقط روی `m.b.a` وارد است؛ login تازه را کاربر خودش می‌زند).
@@ -142,7 +142,10 @@
 - **Gemini** (۲۰۲۶-۱۲-۰۱): فقط well-known در ریشه‌ی دامنه را می‌خواند (RFC 9728)، که در Supabase دست ما نیست؛ برای همین واسطه. با واسطه
   کار می‌کند؛ ثبت اتصال در خود Gemini چند دقیقه بعد از گرفتن توکن آمد. شرط‌های گوگل: ۱۸+، آمریکا، حساب شخصی، اتصال فقط از وب. اگر اتصال
   Gemini بعد از یک ساعت افتاد، از چرخاندن refresh token در Supabase است.
-- **مانده:** امتحان کامل با ChatGPT؛ کاشی یا راهنمای کوتاه در اپ (فهرست برنامه‌های وصل و قطع دسترسی) فقط اگر کاربر بخواهد.
+- **فرستادن فایل (`attach_lab_pdf`):** دستیار باید بتواند به `whmzjvmeyxdoqjtkukix.supabase.co` وصل شود. Claude Code روی کامپیوتر می‌تواند.
+  در چت claude.ai، شبکه‌ی پیش‌فرض فقط سایت‌های بسته‌هاست (npm، PyPI، GitHub…) و راهنمای Claude برای حساب شخصی گزینه‌ی افزودن دامنه نمی‌گوید؛
+  در Cowork (دسکتاپ): Settings ← Capabilities ← Allowed websites. بدون آن، عددها ثبت می‌شوند و فایل از خود اپ اضافه می‌شود.
+- **مانده:** امتحان `attach_lab_pdf` با یک برگه‌ی واقعی و دستیار وصل (تا ۲۰۲۶-۱۲-۲۳ فقط تست‌ها)؛ امتحان کامل با ChatGPT؛ کاشی یا راهنمای کوتاه در اپ (فهرست برنامه‌های وصل و قطع دسترسی) فقط اگر کاربر بخواهد.
 
 ## تصمیم‌ها
 
