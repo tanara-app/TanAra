@@ -3,8 +3,7 @@
   the pot up (js/domain/recipe.js) and a saved recipe can be a bank food, so the calories of
   one کفگیر are those of *their* pot.
 
-  Hooshvareh's part: make a recipe lighter (mode `recipe`; it only names ingredients and grams, the
-  numbers on screen are computed here) and estimate one ingredient in the form (mode `estimate`).
+  Hooshvareh's part: estimating one ingredient in the form (mode `estimate`).
 
   A recipe is an ai_note with key `recipe:<id>`; data.food_id links it to its bank food.
 */
@@ -13,7 +12,7 @@ import { CATEGORIES, UNITS, GRAM } from '../data/seedFoods.js';
 import { recipeFrom, recipeItems, recipeTotals, perUnit, recipeFood } from '../domain/recipe.js';
 import { fa, esc, parseNum } from '../lib/fa.js';
 import { today, mealForNow } from '../lib/dates.js';
-import { sheet, toast, confirmBox, choose, icon } from './dom.js';
+import { sheet, toast, confirmBox, icon } from './dom.js';
 import { cheer } from './mascot.js';
 import { foodMeta, mountAmount } from './units.js';
 import { mealSeg, bindMeal } from './logFood.js';
@@ -37,19 +36,6 @@ export function saveRecipe(r, { toBank = !!bankFood(r) } = {}) {
   store.saveNote({ key: `recipe:${data.id}`, kind: 'recipe', text: data.name, data });
   return data;
 }
-
-const wait = (body, title, text) => {
-  body.innerHTML = `
-    <div class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-    <p class="muted small ai-wait"><span class="typing"><i></i><i></i><i></i></span> ${text}</p>`;
-  body.querySelector('[data-close]').onclick = () => sheet.close();
-};
-
-// What goes to Hooshvareh when it works on an existing recipe.
-const brief = r => ({
-  name: r.name, unit: r.unit, servings: r.servings, cooked_grams: r.cookedGrams,
-  items: r.items.map(({ name, grams, kcal100, protein100 }) => ({ name, grams, kcal100, protein100 })), steps: r.steps,
-});
 
 /* ---------------- the list, the «رسپی‌ها» page (openRecipes in foodBank.js) ---------------- */
 
@@ -80,52 +66,31 @@ const numbers = r => {
       <small>هر ${esc(r.unit)}${u.grams ? ` · ${fa(Math.round(u.grams))} گرم` : ''}${r.minutes ? ` · ${fa(r.minutes)} دقیقه` : ''}</small></div>`;
 };
 
-/*
-  Shows a recipe. A saved one can be logged («پختم»), made lighter, edited or deleted. A draft
-  (a lighter version from Hooshvareh, not saved yet) is kept or thrown away: `base` is the recipe
-  it was made from, `changes` what was changed.
-*/
-export function openRecipe(recipe, { draft = false, base = null, changes = [], onChange } = {}) {
+// Shows a saved recipe: log it («پختم»), edit or delete it.
+export function openRecipe(recipe, { onChange } = {}) {
   let r = recipe;
   sheet.open(body => {
     const draw = () => {
-      const was = base && perUnit(base), now = perUnit(r);
       body.innerHTML = `
         <div class="sheet-head"><h2>${esc(r.name)}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
         ${numbers(r)}
-        ${base ? `<div class="ai-act"><p>قبل: هر ${esc(base.unit)} <b>${fa(was.kcal)}</b> کالری و ${fa(was.protein, 1)} گرم پروتئین ← حالا <b>${fa(now.kcal)}</b> کالری و ${fa(now.protein, 1)} گرم</p>
-          ${changes.length ? `<ul class="recipe-changes">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div>` : ''}
-        ${draft && r.note ? `<p class="small ai-est-note">${sparkle(14)} ${esc(r.note)}</p>` : ''}
         <div class="list-h recipe-h"><span>مواد</span><button type="button" class="icon-btn sm" data-shop-items aria-label="به لیست خرید">${icon.cart}</button></div>
         <ul class="recipe-items">${r.items.map(i => `<li><span>${esc(i.name)}</span><small class="muted">${fa(Math.round(i.grams))} گرم</small></li>`).join('')}</ul>
         ${r.steps?.length ? `<h3 class="list-h">روش پخت</h3><ol class="recipe-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-        <div class="stack recipe-acts">${draft ? `
-          <label class="check"><input type="checkbox" data-bank checked><span>در بانک غذا هم باشد<small class="muted">تا در ثبت غذا و رژیم بیاید</small></span></label>
-          <button class="btn primary block big" data-keep>جایگزین رسپی قبلی کن</button>
-          <button class="btn block" data-keep-new>جدا ذخیره کن</button>
-          <button class="btn block" data-edit>${icon.edit} اول ویرایشش کنم</button>` : `
+        <div class="stack recipe-acts">
           <button class="btn primary block big" data-cooked>پختم</button>
           <div class="recipe-tools">
-            ${aiAvailable() ? `<button type="button" class="ai-btn" data-light>${sparkle()}<span>سبک‌تر</span></button>` : ''}
             ${bankFood(r) ? '' : `<button type="button" data-to-bank>${icon.plus}<span>بانک غذا</span></button>`}
             <button type="button" data-edit>${icon.edit}<span>ویرایش</span></button>
             <button type="button" class="danger" data-del>${icon.trash}<span>حذف</span></button>
-          </div>`}
+          </div>
         </div>`;
       body.querySelector('[data-close]').onclick = () => sheet.close();
       const on = (sel, fn) => body.querySelector(sel)?.addEventListener('click', fn);
-      const keep = id => {
-        saveRecipe({ ...r, id, food_id: id ? base.food_id : null }, { toBank: body.querySelector('[data-bank]').checked });
-        sheet.close(); toast('رسپی ذخیره شد'); onChange?.();
-      };
-      on('[data-keep]', () => keep(base.id));
-      on('[data-keep-new]', () => keep(null));
       on('[data-edit]', () => {
-        if (draft) { sheet.close(); return openRecipeForm({ ...r, id: null, food_id: null }, onChange); }
         openRecipeForm(r, () => { r = recipes().find(x => x.id === r.id) || r; draw(); onChange?.(); });
       });
       on('[data-cooked]', () => openCooked(r, () => { r = recipes().find(x => x.id === r.id) || r; draw(); onChange?.(); }));
-      on('[data-light]', () => lighten(r, onChange));
       on('[data-shop-items]', () => pickForShopping(`مواد ${r.name}`, r.items.map(i => ({ name: i.name, amount: `${fa(Math.round(i.grams))} گرم`, food_id: i.food_id })), { checked: false, hint: 'هر چه را در خانه نداری تیک بزن. وزن‌ها برای کل قابلمه است.' }));
       on('[data-to-bank]', () => { r = saveRecipe(r, { toBank: true }); toast('به بانک غذا اضافه شد'); draw(); onChange?.(); });
       on('[data-del]', async () => {
@@ -137,27 +102,6 @@ export function openRecipe(recipe, { draft = false, base = null, changes = [], o
     };
     draw();
   }, { tall: true });
-}
-
-// «سبک‌ترش کن»: a lighter or higher-protein version, shown next to the one it came from.
-async function lighten(r, onChange) {
-  const goal = await choose('چطور بهترش کنم؟', [{ value: 'kcal', label: 'کم‌کالری‌تر' }, { value: 'protein', label: 'پرپروتئین‌تر' }], null);
-  if (!goal) return;
-  sheet.open(async body => {
-    wait(body, r.name, 'هوشواره دارد نسخه‌ی بهتری می‌چیند…');
-    try {
-      const raw = await ask('recipe', { base: brief(r), goal });
-      const next = recipeFrom({ ...raw, name: r.name, category: r.category, is_veg: r.is_veg }, store.get().foods);
-      if (!body.isConnected) return;
-      sheet.close();
-      if (!next) return toast(raw.note || 'نسخه‌ی تازه‌ای درنیامد.');
-      sheet.close(); // the recipe it was made from: the new one opens in its place
-      openRecipe(next, { draft: true, base: r, changes: (raw.changes || []).map(String).filter(Boolean), onChange });
-    } catch (e) {
-      toast(e.message);
-      if (body.isConnected) sheet.close();
-    }
-  });
 }
 
 /* ---------------- «پختم»: log a serving, optionally with the weighed pot ---------------- */

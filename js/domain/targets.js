@@ -35,8 +35,7 @@ export const ACTIVITY = {
 /*
   Medical conditions they can tick. What each changes: the foods kept out of a diet plan
   (AVOID in health.js), the protein limit (only `kidney`: reduced kidney function, not stones),
-  reminders on fasting days (plan.js), and Hooshvareh's rules for each (CONDITION_GUIDE in the
-  Edge Function). `kidney` was once «بیماری کلیه» for both; `kidneyAsked` in the profile marks
+  and reminders on fasting days (plan.js). `kidney` was once «بیماری کلیه» for both; `kidneyAsked` in the profile marks
   that they have said which they meant (see today.js).
 */
 export const CONDITIONS = {

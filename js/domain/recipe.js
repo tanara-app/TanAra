@@ -2,9 +2,8 @@
   Recipes: a home-cooked dish written down as its ingredients by weight, so the calories of
   one کفگیر of *their* pot are computed instead of taken from an average. Pure functions.
 
-  Same rule as the diet plan and the photos: Hooshvareh only says which ingredients and how
-  many grams; every total is computed here. An ingredient that is a bank food takes its
-  numbers from the bank; the model's per-100 g values are used only for the rest.
+  Every total is computed here. An ingredient that is a bank food takes its numbers from the bank;
+  the per-100 g values given (typed, estimated, or from an assistant through the MCP) are for the rest.
 
   A recipe: { name, items: [{ name, grams, kcal100, protein100, food_id }], steps: [text],
   unit, servings, cookedGrams, category, is_veg, note, minutes }. `servings` is how many of `unit`
@@ -22,7 +21,7 @@ export function per100(food) {
   return g > 0 ? { kcal100: food.kcal / g * 100, protein100: food.protein / g * 100 } : null;
 }
 
-// Ingredients as they arrive (from Hooshvareh or the form) → clean items. Nonsense is dropped.
+// Ingredients as they arrive (from the form or the MCP) → clean items. Nonsense is dropped.
 export function recipeItems(raw, foods = []) {
   const byId = new Map(foods.map(f => [f.id, f]));
   const out = [];
