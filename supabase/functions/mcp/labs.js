@@ -6,7 +6,7 @@
   Lab results are medical data: an assistant reads them only when the member asks about them (the instructions say
   so). Everything is judged with the app's own rules (js/domain/labs.js): guideline ranges for sugar, lipids, uric
   acid, vitamin D and eGFR, else the lab's own, else a usual one; values kept in the unit Iranian labs use most.
-  A sheet the assistant adds goes through the same checks as one Hooshvareh read: an impossible number is not
+  A sheet the assistant adds goes through the same checks as one typed in the app: an impossible number is not
   saved, and numbers that do not add up (cholesterol = LDL + HDL + TG/5, the blood counts) are pointed out.
 
   The original PDF (2026-12-23) does not go through a tool's arguments: an assistant would have to write the whole

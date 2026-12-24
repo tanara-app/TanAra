@@ -2,7 +2,7 @@
   Packaged foods by barcode. A product's label gives kcal and protein per ۱۰۰ گرم (or ml);
   the bank keeps a small pack (up to 300 g, a snack or a drink can) as one «بسته» of its
   weight, and anything bigger as a weighed food (unit «گرم», per-gram values).
-  The numbers come from Open Food Facts, or from Hooshvareh reading a photo of the label.
+  The numbers come from Open Food Facts.
 */
 import { GRAM } from '../data/seedFoods.js';
 

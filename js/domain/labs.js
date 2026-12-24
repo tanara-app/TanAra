@@ -360,15 +360,3 @@ export function suggestions(list, profile) {
   return out;
 }
 
-// The newest numbers for Hooshvareh: one compact line per test.
-export function forAI(sheets, sex) {
-  return latest(sheets, sex).slice(0, 60).map(l => {
-    const range = rangeOf(l.k, sex, l.last.row.lo != null || l.last.row.hi != null ? [l.last.row.lo, l.last.row.hi] : null);
-    const val = x => (x.v != null ? `${x.q || ''}${x.v}` : TEXT_FA[x.t] || x.t);
-    return {
-      test: l.name, value: val(l.last), unit: l.u, day: l.last.day, status: l.status,
-      range: range ? `${range.r[0] ?? ''}–${range.r[1] ?? ''}` : '',
-      ...(l.before ? { before: val(l.before), before_day: l.before.day } : {}),
-    };
-  });
-}

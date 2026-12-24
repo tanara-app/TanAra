@@ -469,7 +469,7 @@ const CORE = [
   {
     name: 'save_food',
     title: 'Add or correct a food in the bank',
-    description: 'Adds a food to the member\'s food bank, or corrects one (with its `id`). Numbers are for one `unit`; `grams` is the weight of one unit (leave it out when unknown; for a food measured in grams use unit «گرم» with grams 1 and numbers per gram). A second unit (e.g. «نان کامل» for bread counted in «کف‌دست») needs its weight in `grams2`. Give `health_tags`, and `carbs_g` and `sodium_mg` when you know them, for every food you add or correct: the app uses them for the member\'s conditions. Past entries keep their own numbers.',
+    description: 'Adds a food to the member\'s food bank, or corrects one (with its `id`). Numbers are for one `unit`; `grams` is the weight of one unit (leave it out when unknown; for a food measured in grams use unit «گرم» with grams 1 and numbers per gram). A second unit (e.g. «نان کامل» for bread counted in «کف‌دست») needs its weight in `grams2`. Give `health_tags`, and `carbs_g` and `sodium_mg` when you know them, for every food you add or correct: the app uses them for the member\'s conditions. From a photo of a pack\'s nutrition label copy the numbers exactly (kJ ÷ 4.184 for kcal; per-serving numbers converted by the weight printed), and never guess what cannot be read. Past entries keep their own numbers.',
     inputSchema: {
       type: 'object',
       properties: {

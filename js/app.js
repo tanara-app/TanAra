@@ -10,10 +10,9 @@ import { renderToday, setDay } from './ui/today.js';
 import { renderProgress, resetProgress } from './ui/progress.js';
 import { renderProfile, setSession } from './ui/profile.js';
 import { renderLogin } from './ui/login.js';
-import { renderChat } from './ui/chat.js';
 import { renderMagazine } from './ui/magazine.js';
 import { renderTools } from './ui/tools.js';
-import { configureAI, sparkle } from './ai/hooshvareh.js';
+import { configureAI } from './ai/hooshvareh.js';
 import { disable as disableReminders, resyncPush } from './ui/reminders.js';
 import { applyTheme } from './ui/theme.js';
 import { guardFinish, unseenRewards, openRewards } from './ui/rewards.js';
@@ -29,12 +28,10 @@ const nav = $('#nav');
 const ROUTES = {
   today: { label: 'امروز', icon: icon.today, render: renderToday },
   progress: { label: 'پیشرفت', icon: icon.chart, render: renderProgress },
-  ai: { label: 'هوشواره', icon: sparkle(24), render: renderChat },
   tools: { label: 'بیشتر', icon: icon.tools, render: renderTools },
   profile: { label: 'نمایه', icon: icon.user, render: renderProfile },
   // not in the bottom bar: opened from «بیشتر» (and the new-articles card on «امروز»)
   mag: { label: 'مجله', render: renderMagazine, under: 'tools' },
-
 };
 
 nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.under).map(([k, r]) => `<a href="#/${k}" data-route="${k}" aria-label="${r.label}">${r.icon}<span>${r.label}</span></a>`).join('');
@@ -76,8 +73,7 @@ if (route() !== 'today' && !history.state) {
 
 /*
   Keyboard: --app-h / --app-top follow the visible area (above the on-screen keyboard), and
-  body.kb is set while it's open so the tab bar steps aside — the chat composer then sits
-  right on the keyboard, like a messenger.
+  body.kb is set while it's open so the tab bar steps aside.
 */
 let fullH = window.innerHeight;
 function trackViewport() {
@@ -106,16 +102,12 @@ function render() {
   if (!p?.onboarded) {
     shown = null;
     nav.hidden = true;
-    document.body.classList.remove('chat-mode');
-    view.classList.remove('chat-view');
     renderOnboarding(view, () => { location.hash = '#/today'; render(); });
     return;
   }
   nav.hidden = false;
   guardFinish();
   const r = route();
-  document.body.classList.toggle('chat-mode', r === 'ai');
-  view.classList.toggle('chat-view', r === 'ai');
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.route === (ROUTES[r].under || r)));
   // a reward they have not seen yet: a dot on «بیشتر», where «جوایز» is
   nav.querySelector('a[data-route="tools"]')?.classList.toggle('news', unseenRewards().length > 0);
@@ -130,8 +122,6 @@ let pending = false;
 const isField = el => el && view.contains(el) && el.matches('input, textarea, select');
 function requestRender() {
   if (!store.profile()?.onboarded && view.querySelector('.onb')) return; // questionnaire keeps its own state
-  // the chat screen only redraws its message list, so typing there is never disturbed
-  if (route() === 'ai' && view.querySelector('.chat-bar')) { render(); return; }
   if (isField(document.activeElement)) { pending = true; return; }
   render();
 }
@@ -202,8 +192,6 @@ if (params.has('local')) {
       configureAI(null);
       started = false;
       nav.hidden = true;
-      document.body.classList.remove('chat-mode');
-      view.classList.remove('chat-view');
       renderLogin(view, sb);
       return;
     }

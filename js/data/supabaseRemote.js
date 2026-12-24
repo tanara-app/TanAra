@@ -1,8 +1,8 @@
 // Supabase adapter for the store. Every table is RLS-locked to the signed-in owner and
 // fills user_id from the JWT, so the client never sends it.
 
-const CONFLICT = { profile: 'user_id', weights: 'user_id,day', waists: 'user_id,day', activity: 'user_id,day', foods: 'id', entries: 'id', motivations: 'id', chat: 'id', ai_notes: 'user_id,key' };
-const DELETE_KEY = { family_shop: 'id', profile: 'user_id', foods: 'id', entries: 'id', weights: 'day', waists: 'day', activity: 'day', motivations: 'id', chat: 'id', ai_notes: 'key' };
+const CONFLICT = { profile: 'user_id', weights: 'user_id,day', waists: 'user_id,day', activity: 'user_id,day', foods: 'id', entries: 'id', motivations: 'id', ai_notes: 'user_id,key' };
+const DELETE_KEY = { family_shop: 'id', profile: 'user_id', foods: 'id', entries: 'id', weights: 'day', waists: 'day', activity: 'day', motivations: 'id', ai_notes: 'key' };
 const BUCKET = 'motivation'; // private; files live under <user id>/
 const strip = rows => rows.map(({ user_id, ...r }) => r);
 
@@ -31,15 +31,15 @@ export function createSupabaseRemote(sb) {
   return {
     async fetchAll() {
       try {
-        const [profile, foods, entries, weights, waists, activity, motivations, chat, aiNotes] = await Promise.all([
+        const [profile, foods, entries, weights, waists, activity, motivations, aiNotes] = await Promise.all([
           all('profile'), all('foods', 'created_at'), all('entries', 'created_at'), all('weights', 'day'), all('waists', 'day'), all('activity', 'day'),
-          all('motivations', 'created_at'), all('chat', 'created_at'), all('ai_notes', 'created_at'),
+          all('motivations', 'created_at'), all('ai_notes', 'created_at'),
         ]);
         return {
           data: {
             profile: profile[0] ? strip(profile)[0] : null,
             foods: strip(foods), entries: strip(entries), weights: strip(weights), waists: strip(waists), activity: strip(activity),
-            motivations: strip(motivations), chat: strip(chat), ai_notes: strip(aiNotes),
+            motivations: strip(motivations), ai_notes: strip(aiNotes),
           },
         };
       } catch (error) { return { error }; }
@@ -61,18 +61,13 @@ export function createSupabaseRemote(sb) {
       return sb.from(table).delete().eq(DELETE_KEY[table], key);
     },
 
-    removeWhere(table, col, val) {
-      const q = sb.from(table).delete();
-      return val === null ? q.is(col, null) : q.eq(col, val);
-    },
-
     clear(table) {
       return sb.from(table).delete().not('user_id', 'is', null);
     },
 
     // Used by import: wipe this user's rows, then insert the file's rows. Children first on delete.
     async replaceAll(data) {
-      for (const t of ['entries', 'weights', 'waists', 'activity', 'motivations', 'chat', 'ai_notes', 'foods', 'profile']) {
+      for (const t of ['entries', 'weights', 'waists', 'activity', 'motivations', 'ai_notes', 'foods', 'profile']) {
         const { error } = await sb.from(t).delete().not('user_id', 'is', null);
         if (error) return { error };
       }
@@ -80,7 +75,7 @@ export function createSupabaseRemote(sb) {
         const { error } = await sb.from('profile').insert({ data: data.profile.data, updated_at: data.profile.updated_at });
         if (error) return { error };
       }
-      for (const t of ['foods', 'entries', 'weights', 'waists', 'activity', 'motivations', 'chat', 'ai_notes']) {
+      for (const t of ['foods', 'entries', 'weights', 'waists', 'activity', 'motivations', 'ai_notes']) {
         const r = await insertChunks(t, data[t] || []);
         if (r.error) return r;
       }

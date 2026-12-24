@@ -89,7 +89,7 @@ function show(p, reached) {
 }
 
 // Called after every draw. It waits for a form to close, since the weigh-in that gets them there
-// is usually saved from one; a typed field or the chat holds it back until the next draw.
+// is usually saved from one; a typed field holds it back until the next draw.
 let timer = 0;
 export function maybeCelebrate() {
   clearTimeout(timer);
@@ -97,7 +97,7 @@ export function maybeCelebrate() {
     const p = store.profile();
     const reached = p && celebrationDue(p, sortedWeights(store.get().weights), today());
     if (!reached || document.querySelector('.party')) return;
-    if (document.querySelector('.sheet-wrap') || document.body.classList.contains('kb') || document.body.classList.contains('chat-mode')) return;
+    if (document.querySelector('.sheet-wrap') || document.body.classList.contains('kb')) return;
     store.saveProfile({ ...p, goalCelebrated: Number(p.goalKg) });
     show(p, reached);
   }, 1000);

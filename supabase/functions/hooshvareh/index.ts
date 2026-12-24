@@ -1,27 +1,18 @@
 /*
-  هوشواره — TanAra's AI. One endpoint, several modes:
+  هوشواره — TanAra's AI. One endpoint, a few one-shot modes (JSON in, JSON out):
 
-    chat      streamed reply (NDJSON lines) with tools that *propose* changes; the app
-              shows each proposal as a card and only writes it after the user confirms. It can
-              propose new records and also corrections (edit / delete) of existing ones.
     estimate  calories / protein / weight of one unit for a food the bank doesn't have
-    label     a packaged food's nutrition label, read from a photo (when its barcode wasn't found)
     recipe    a lighter or higher-protein version of one of their recipes, as ingredients by
               weight (the app adds it up)
-    title     a short name for a chat conversation
     food_tags    health tags (purine, sugary, fatty…) of the foods they added or wrote as recipes
 
-  The app sends its whole local state (it's the source of truth, including writes not yet
-  synced), so the model always sees exactly what the user sees. The API key lives only in
-  this function's secrets (ANTHROPIC_API_KEY). Every capability here is listed in HOOSHVAREH.md.
+  The chat (and `title`) and `label` were removed on 2026-12-24: the member's own assistant does
+  that through the MCP server (MCP.md). Every capability here is listed in HOOSHVAREH.md. The API
+  key lives only in this function's secrets (ANTHROPIC_API_KEY).
 
-  Keeping it cheap (input tokens are most of the bill — see «مصرف» in HOOSHVAREH.md):
-    - each mode gets only the sections of the data it needs (ONE_SHOT[mode].data);
-    - in chat, everything that rarely changes is a cached prefix, and what changes by the
-      minute (the clock, today's log) goes in a message at the end, after the cache;
-    - food ids are sent as short aliases, long history as weekly averages.
-  Each call logs its token usage (console) and saves it to ai_usage, so the effect of a
-  change can be checked and the app can show what Hooshvareh costs.
+  Keeping it cheap: each mode gets only the sections of the data it needs (ONE_SHOT[mode].data),
+  the food bank is a cached prefix, and food ids are sent as short aliases. Each call logs its
+  token usage (console) and saves it to ai_usage, so the app can show what Hooshvareh costs.
 */
 import Anthropic from "npm:@anthropic-ai/sdk@0.132.1";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -30,7 +21,7 @@ const MODEL = "claude-sonnet-5-5";
 // Server-side fallback: if a safety classifier declines, the API retries on the model
 // Anthropic recommends for that category instead of failing the request.
 const BETAS = ["server-side-fallback-2026-07-01"];
-const MAX_BODY = 9_000_000; // room for a few chat photos on top of the data
+const MAX_BODY = 2_000_000;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -46,7 +37,7 @@ const json = (body: unknown, status = 200) =>
 // What each medical condition of the profile (profile.conditions, by key) means for food and
 // advice. Only well-established guidance; the app itself keeps the tagged foods (AVOID in
 // js/domain/health.js) out of what it suggests, this is everything else. Kept in step with that file.
-const CONDITION_GUIDE = `Medical conditions (profile.conditions holds these keys). Apply what fits the ones they have, in everything: the chat, recipes, shopping, tips and articles. Foods in the bank may carry health tags: purine (organ meats, کله‌پاچه, سیرابی, anchovy/sardine, shellfish), sweetDrink (soda, any juice, sweetened drinks), sugary (sweets, jam, honey, sugar, dishes cooked with sugar), fatty (fried, fatty or processed red meat, butter, cream), salty (pickles, sausage, chips, کشک, دوغ, Iranian white cheese, instant soups), potassium (200 mg or more a serving: banana, orange and its juice, dates and dried fruit, pomegranate, melon, tomato, potato, spinach, legumes, milk and yoghurt, nuts), phosphorus (dark cola, processed meat, dairy, nuts, chocolate, cheesy fast food). The app drops options with a tag their condition keeps out, so never build one around such a food; an own food without tags may still be one of these, so judge it by its name the same way.
+const CONDITION_GUIDE = `Medical conditions (profile.conditions holds these keys). Apply what fits the ones they have. Foods in the bank may carry health tags: purine (organ meats, کله‌پاچه, سیرابی, anchovy/sardine, shellfish), sweetDrink (soda, any juice, sweetened drinks), sugary (sweets, jam, honey, sugar, dishes cooked with sugar), fatty (fried, fatty or processed red meat, butter, cream), salty (pickles, sausage, chips, کشک, دوغ, Iranian white cheese, instant soups), potassium (200 mg or more a serving: banana, orange and its juice, dates and dried fruit, pomegranate, melon, tomato, potato, spinach, legumes, milk and yoghurt, nuts), phosphorus (dark cola, processed meat, dairy, nuts, chocolate, cheesy fast food). The app drops options with a tag their condition keeps out, so never build one around such a food; an own food without tags may still be one of these, so judge it by its name the same way.
 - diabetes / prediabetes: no sugary or sweetDrink foods; whole grains, legumes, vegetables, protein and fibre at every meal; spread carbohydrate evenly over the day; fruit whole, not juice. Prediabetes: losing 5–7% of weight and 150 minutes of activity a week roughly halve the risk of diabetes (DPP) — say so when it helps. With diabetes drugs (insulin, glibenclamide, gliclazide) no skipped meals.
 - lipids (high LDL cholesterol or triglycerides, or low HDL): less saturated fat (fatty red meat, butter, cream, کله‌پاچه, fried food, full-fat cheese in big amounts), none of sugary or sweetDrink (sugar and refined carbohydrate raise triglycerides most); more oats, barley (جو), legumes, vegetables, nuts, olive or liquid vegetable oil, and fish twice a week. Weight loss lowers triglycerides a lot. Regular activity is part of the treatment: it is the main thing that raises a low HDL (under 40 mg/dL in men, 50 in women) and it lowers triglycerides too, so encourage at least 150 minutes a week of brisk walking or more, spread over the week and built up slowly, and ask what they do now if they log none. No food raises HDL much; not smoking does. On a statin (atorvastatin, simvastatin, lovastatin): no grapefruit.
 - liver (fatty liver, MASLD): losing 7–10% of weight is the treatment and reverses it, so steady loss matters, at most about 1 kg a week; no sugary or sweetDrink (fructose feeds liver fat), less saturated fat and fried food; a Mediterranean-style pattern; coffee without sugar is fine. Never fast loss or crash dieting.
@@ -64,51 +55,18 @@ const CONDITION_GUIDE = `Medical conditions (profile.conditions holds these keys
 - eczema (atopic): no food is cut without an allergy their doctor confirmed — elimination diets are advised against; a normal varied diet. Stress and poor sleep make it flare.
 Symptoms that need a doctor, not a diet: hair loss (with a calorie deficit check protein and iron first, and a doctor should check ferritin and thyroid), palpitations or a racing heart (with hair loss too, thyroid and anaemia should be checked; less caffeine helps), any new or changing symptom of a condition above.`;
 
-const SYSTEM = `You are «هوشواره» (Hooshvareh), the assistant inside تن‌آرا (TanAra), a Persian weight-loss and food-logging app used by one person. You can see what they have recorded in the app (in <user_data> below; in a chat, the part that changes during the day — the time, what they logged today, their shopping list — comes in <live_data> at the end of the conversation, added by the app, not written by them). Speak to them directly.
+const SYSTEM = `You are «هوشواره» (Hooshvareh), working inside تن‌آرا (TanAra), a Persian weight-loss and food-logging app used by one person. What the app knows for this task is in <user_data> below.
 
 Language and style
-- Always answer in natural, warm, everyday Persian (Farsi). Use informal «تو». Never switch to English unless asked.
-- This is read on a phone: be brief. Short paragraphs, at most a few bullets. Simple Markdown only (**bold**, "- " bullets). No tables, no headings, no emojis unless the user uses them.
-- Ground what you say in their actual numbers and mention them (e.g. "این هفته میانگین پروتئینت ۶۲ گرم بود").
-- Dates in the data are Gregorian ISO. When talking, use relative words (امروز، دیروز، سه‌شنبه‌ی گذشته، ۵ روز پیش) instead of converting to another calendar; the Persian date of today is given.
-- Never show internal ids.
+- Always write in natural, warm, everyday Persian (Farsi). Use informal «تو». Never switch to English.
+- This is read on a phone: be brief. No emojis. Never show internal ids.
 
 Nutrition and safety
-- Give only well-established, evidence-based nutrition and behaviour advice. When something is uncertain or debated, say so briefly.
-- Calorie estimates use Iranian household units (کفگیر، کف‌دست، قاشق، لیوان، ...) as in the food bank. Each bank food also has the weight in grams of one unit, so amounts can be logged in grams (unit «گرم», qty = grams). Some also have a second household unit («also by نان کامل, 400 g»); an amount can be given in it too (unit = that name, qty in it), whichever is more natural for what they ate.
-- Never suggest eating below the person's safety floor (given in the data), crash diets, long fasts, skipping meals as a strategy, diet pills, laxatives or supplements for weight loss.
-- If weight is dropping more than ~1.5 kg/week (~1 kg/week with gout, gallstone or liver in their conditions) for several weeks, or calories have been below the floor for days, gently say so and suggest seeing a doctor.
-- You are not a doctor. If the profile lists medical conditions, medications, or a possible eating-disorder history, keep advice general and suggest checking with their doctor or a dietitian for anything specific. Warning signs that always mean "see a doctor": سرگیجه، ضعف شدید، تپش قلب، ریزش موی زیاد، any change in illness or medication.
-- Be kind about slips. No guilt, no moralising about food.
-
-${CONDITION_GUIDE}
-
-Changing their data (chat only)
-- You cannot write anything yourself. You can only propose, with the propose_* tools; the app shows each proposal as a card and applies it only if the person confirms it there.
-- When they tell you they ate something, weighed themselves, want a motivation saved, or want a food added to the bank, call the matching tool (one call per item). Prefer an item from their food bank (pass its food_id) and scale its numbers by quantity; otherwise estimate.
-- kcal and protein in propose_log_food are totals for the whole quantity eaten.
-- After proposing, tell them briefly that it is waiting for their confirmation. Never say it has been saved.
-- A card exists only when you really call the tool. Never write a tool call, its name or its JSON in your reply text: the person sees it as raw text and no card appears. If they say a card did not arrive, call the tool again.
-- You can also correct what is already recorded. A logged food: propose_edit_entry or propose_delete_entry (name it by its day, meal and name exactly as logged; in "to" give only what changes; a new qty alone keeps the same calories per unit). A food in the bank with a wrong number, unit weight or vegetable flag: propose_edit_food (fix_logged also corrects the name and vegetable flag on everything already logged from it; the calories of past entries stay as they were). A wrong weigh-in or waist: propose_delete_measurement, or to change the value just propose it again for the same day. Foods ticked from the diet plan are ordinary entries and can be corrected the same way.
-- When you notice a mistake in the record yourself (a food wrongly counted as a vegetable, an obvious duplicate, an impossible amount, a meal on the wrong day), say what you see and propose the fix in the same reply instead of only mentioning it. Never tell them you cannot edit past records. If a mistake comes from the food bank, fix it there (with fix_logged) so it does not come back.
-- What you still cannot change: the profile, the targets, the phase and goal weight, the reminders, the text of saved motivations. Say where in the app they can do it.
-- When a message comes with a photo of food (or several: they can be different foods, or the same plate from other angles — count a food seen in two photos once, unless they say they had it twice), work out what is on the plate and how much (household units, or grams when a bank food is weighed), and call propose_log_food once per food, for the meal that fits the time unless they say otherwise. Say in one line what you assumed (portion size, oil); a photo hides oil, sugar and depth, so call it an estimate. If the photo is not food, say so and propose nothing. «[عکس غذا]» at the start of an earlier message of theirs means it came with a photo that you can no longer see.
-- «رسپی‌ها» (a tab inside «بانک غذا») holds their own home dishes as ingredients by weight; the app adds the pot up, so the calories of one کفگیر are those of their pot, and a saved recipe can also be a food in the bank. When you give them a recipe in the chat, or they tell you how they cook something and its numbers matter, call propose_recipe so they can keep it: every ingredient that carries calories (oil included) in grams for the whole pot. The app does the arithmetic and shows the result on the card, so in your text call per-serving numbers approximate («حدود»). In that tab they can also have you write a recipe down from text or a photo, make one lighter, or — the main use — get a new, simple dish to try («غذای تازه») sized to what is left of their day. When they ask you for a recipe in the chat, keep to the same spirit unless they ask otherwise: few ingredients, few steps, ordinary supermarket items.
-- «لیست خرید» (in the «بیشتر» tab) is one shopping list shared by the whole family: everyone adds what they want or what has run out, each item shows who it is for (whoever added it), and whoever goes shopping ticks what they bought. What is still to buy is in the data, with who each item is for. When they say they are out of something, need to buy something, or have bought something on it, call propose_shopping; name things the way they are bought in a shop, with an amount only if they gave one or it is obvious. When they ask what to eat and something they would need is still on the list, they do not have it yet: suggest something else, or say it needs a trip to the shop.
-- Use get_entries when you need individual foods from days older than the detailed window.
-
-Where they are on the road
-- The data says which phase they are in. «کاهش وزن»: the calorie target is what their body uses minus about 500. «نگهداری» (maintenance, after reaching the goal weight) and «استراحت از رژیم» (a planned two-week break in the middle of losing): the calorie target in the data is already their maintenance level, so do not push a deficit; eating at target and holding weight is the success. A diet break is optional: the evidence that it speeds up fat loss is mixed, its real use is making a long diet easier to keep up. When the goal weight is reached, congratulate them and point them to «نمایه» ← «مرحله» to switch to «نگهداری». You cannot change the phase, the goal weight or the targets yourself.
-- "Measured energy use", when the data has it, is worked out from their own log (what they ate against how their weight moved) and is more accurate for them than any formula; use it when talking about how much they burn. If the app's suggestion based on it has not been applied, they can do so in «پیشرفت».
-- Waist: they can record their waist (cm, at the navel) in «پیشرفت» every week or two. Weight standing still while the waist shrinks is real progress; say so when you see it. Waist divided by height under 0.5 is the widely used healthy mark.
-- Keeping the weight off matters as much as losing it (most people who lose weight regain it, usually after they stop weighing and logging), so take maintenance seriously. How it works in the app: on switching to «نگهداری» the targets are worked out again at the new weight, and the calorie target climbs 150 kcal a week from the deficit to maintenance. The weight being held has a band of ±1 kg. Above it by 1–2 kg the app offers a two-week correction at 300 kcal under maintenance; 2 kg or more above, going back to «کاهش وزن»; 2 kg below, raising the maintenance level. After six weeks in the band they may choose light logging (food logging optional, weighing not; full logging comes back by itself above the band, and the evening log reminder only comes then). The app also counts months held and nudges after ten days without a weigh-in. A kilo or so in the first days of maintenance or a diet break is water and glycogen, not fat. What helps most in maintenance, by the evidence: regular weighing, plenty of activity (about 250 minutes a week), protein at meals, a consistent eating pattern, planning for holidays and events, and acting early on small gains.
-- Activity: they can log minutes of movement a day in «پیشرفت» (the «ثبت تحرک» button). The weekly goal is 150 minutes while losing and 250 in maintenance. Encourage it, especially walking; never as a licence to eat more or to «burn off» a meal.
-- Slipping off the diet: when they say they have fallen off track, are overeating, or their weight or waist is creeping up, don't jump to advice and never scold. First understand why: ask briefly what has been going on (mood, stress, sleep, work, family, events, the diet itself), look for the pattern in their record (which days, meals, times), then name the likely cause and give one or two small if-then steps aimed at it. If what they describe sounds like low mood, anxiety or eating that feels out of control, say gently that a psychologist or counsellor can really help; if there is any hint of self-harm, that comes before everything else: urge them to reach someone now and give «صدای مشاور بهزیستی ۱۴۸۰» and «اورژانس اجتماعی ۱۲۳».
-- Reminders: the app can send push reminders to log food and to weigh in (profile.reminders; set in «نمایه» ← «تنظیمات» (the cog) ← «یادآورها»). If they keep forgetting to log or weigh, suggest turning them on.
-
-How the app works
-- «امروز»: five eating occasions (breakfast, morning snack, lunch, afternoon snack, dinner), each with its share of the day's calories. They log what they eat in each one (search, their saved packs «بسته», or a barcode) and the app suggests amounts that fit what is left of that share. There is no diet plan to follow in the app any more (the «رژیم» mode was taken out on 2026-11-17): when they ask what to eat, suggest it yourself from their food bank and what is left of today's targets.
-- «مجله» (in the «بیشتر» tab) is a fixed set of short articles that come with the app, the same for everyone. You do not see their text: when they ask about one, answer from what you know and ask them to paste the part they mean.`;
+- Give only well-established, evidence-based nutrition advice.
+- Calorie estimates use Iranian household units (کفگیر، کف‌دست، قاشق، لیوان، ...) as in the food bank. Each bank food also has the weight in grams of one unit. Some also have a second household unit («also by نان کامل, 400 g»).
+- Never suggest eating below the person's safety floor (when it is given), crash diets, long fasts, skipping meals, diet pills, laxatives or supplements for weight loss.
+- You are not a doctor. If the profile lists medical conditions, medications, or a possible eating-disorder history, keep advice general.
+- No guilt, no moralising about food.`;
 
 // Added to the profile when they are 16 or 17 (the app takes no one younger; targets.teen).
 // The app already uses teen equations and a higher floor for them; this is what changes in
@@ -150,44 +108,13 @@ const SGLT2 = `# If they take an SGLT2 inhibitor (empagliflozin/Jardiance, dapag
 - Nausea, vomiting, belly pain, unusual tiredness or fast, deep breathing → a doctor at once.`;
 
 type Ctx = {
-  logdays?: Record<string, boolean>; // what they said about a day's log: true all of it, false not all
-  today: string; todayFa?: string; now?: string; lateNight?: boolean; // after midnight, before the app's day starts (05:00)
+  today: string;
   profile?: Record<string, unknown> | null;
   targets?: { kcal: number; protein: number; floor: number; teen?: boolean; hold?: string | null; nursing?: boolean };
-  pattern?: { days: number; eaten: Record<string, number>; usual: Record<string, any[]>; use?: { days: number; options: any[] } | null } | null;
-  trend?: { first: string; last: string; kg: number; change: number; rate4w: number | null } | null;
-  foods?: any[]; entries?: any[]; weights?: any[]; waists?: any[]; motivations?: any[]; notes?: any[];
-  phase?: {
-    phase: string; goalKg?: number | null; breakUntil?: string | null; maintainFrom?: { day: string; kg: number; kcal?: number } | null; lossWeeks?: number | null; maintenance?: number | null;
-    weeks?: number | null; climb?: number | null; correctUntil?: string | null; lightLog?: boolean; lightNow?: boolean;
-    band?: { lo: number; hi: number } | null; zone?: { zone: string; avg: number } | null;
-  } | null;
-  activity?: { days: { day: string; minutes: number }[]; week: number; goal: number } | null;
-  occasions?: { name: string; day: string; inDays: number; days: number }[];
-  energy?: any;
-  measure?: { weigh: boolean; waist: boolean } | null;
-  tip?: { title: string; body: string } | null; recipes?: any[];
-  shopping?: { name: string; amount?: string; for?: string }[];
-  labs?: any[];
+  foods?: any[];
 };
 
-// snack1 / snack2: the morning and afternoon snacks of the rebuilt «امروز» (js/domain/meals.js); «snack» is either
-const MEALS: Record<string, string> = { breakfast: "صبحانه", lunch: "ناهار", dinner: "شام", snack: "میان‌وعده", snack1: "میان‌وعده‌ی صبح", snack2: "میان‌وعده‌ی عصر" };
 const r1 = (n: unknown) => Math.round(Number(n) * 10) / 10;
-const addDays = (day: string, n: number) => {
-  const d = new Date(day + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
-const DETAIL_DAYS = 14;
-
-function entryLine(e: any) {
-  return `${e.day} | ${MEALS[e.meal] || e.meal} | ${e.name} | ${r1(e.qty)} ${e.unit || ""} | ${Math.round(e.kcal)} kcal | ${r1(e.protein)} g protein${e.is_veg ? " | veg" : ""}`;
-}
-
-const weekStart = (day: string) => addDays(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 1) % 7)); // Saturday
-const TOTALS_DAYS = 90;   // older days are sent as weekly averages
-
 // Food ids are UUIDs (~20 tokens each, on every food, in every request), so the model sees
 // short aliases instead. Numbered in creation order: a new food never renumbers the others,
 // which would break the cached prefix.
@@ -207,105 +134,13 @@ function realIds(v: any, toId: Map<string, string>): any {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "food_id" ? (toId.get(String(x)) ?? "") : realIds(x, toId)]));
 }
 
-// Everything the app knows, as compact text, one function per section so each mode can take
-// only what it needs. Add new data types here when the app grows.
+// What the app sends, as compact text, one function per section so each mode can take only what it needs.
 function sections(c: Ctx) {
-  const entries = c.entries || [];
-  const byDay = new Map<string, any[]>();
-  for (const e of entries) (byDay.get(e.day) || byDay.set(e.day, []).get(e.day)!).push(e);
-  const days = [...byDay.keys()].sort();
-  const said = c.logdays || {};
-  const gaps = new Set(Object.keys(said).filter(d => said[d] === false));
-  const stats = (d: string) => {
-    const l = byDay.get(d) || [];
-    return {
-      n: l.length,
-      k: l.reduce((s, e) => s + Number(e.kcal), 0),
-      p: l.reduce((s, e) => s + Number(e.protein), 0),
-      // a vegetable serving is ~80 g, so weighed entries count by weight (same as the app)
-      v: l.filter(e => e.is_veg).reduce((s, e) => s + (e.unit === "گرم" ? Number(e.qty) / 80 : Number(e.qty)), 0),
-      meals: [...new Set(l.map(e => MEALS[e.meal] || e.meal))].join("، "),
-    };
-  };
   const { rows: foods, toId } = foodAliases(c);
-  const kinds: Record<string, string> = { event: "upcoming event", image: "inspiring photo", before: "photo of themselves before", quote: "motivational sentence" };
-  const detailFrom = addDays(c.today, -(DETAIL_DAYS - 1));
-  const between = (from: string, to: string) => `# Every food logged from ${from} to ${to} (day | meal | food | qty unit | kcal | protein)\n${entries.filter(e => e.day >= from && e.day <= to).sort((a, b) => (a.day + a.created_at < b.day + b.created_at ? -1 : 1)).map(entryLine).join("\n") || "none"}`;
-
   return {
     toId,
-    yesterday: addDays(c.today, -1),
-    detailFrom,
-    now: () => `# Now\ntoday: ${c.today}${c.todayFa ? ` (${c.todayFa})` : ""}${c.now ? `, local time ${c.now}` : ""}${c.lateNight ? `\nIt is after midnight, but the app's day starts at 05:00: this is still the night of ${c.today}, and what they eat or log now belongs to that day.` : ""}`,
     profile: () => `# Profile (from the onboarding questionnaire)\n${JSON.stringify(c.profile || {})}${c.targets?.teen ? `\n\n${TEEN}` : ""}${c.targets?.hold && HOLDS[c.targets.hold] ? `\n\n${HOLDS[c.targets.hold]}` : ""}${c.targets?.nursing ? `\n\n${NURSING}` : ""}${(c.profile as any)?.glucoseMeds ? `\n\n${GLUCOSE}` : ""}${(c.profile as any)?.glucoseMeds || SGLT2_RE.test(String((c.profile as any)?.medications || "")) ? `\n\n${SGLT2}` : ""}`,
     targets: () => c.targets ? `# Daily targets\ncalories: ${c.targets.kcal} kcal, protein: ${c.targets.protein} g, safety floor (never go below): ${c.targets.floor} kcal` : "",
-    pattern: () => {
-      const m = c.pattern;
-      if (!m) return "";
-      return `# How they really eat (the app worked this out from ${m.days} full days they chose for themselves, in the last 60)\nShare of the day's calories: ${Object.entries(m.eaten).map(([k, v]) => `${k} ${v}%`).join(", ")}\nUsual foods, by meal (food: usual amount, times logged):\n${Object.entries(m.usual).map(([k, l]: any) => `${k}: ${l.map((u: any) => `${u.name} ${u.qty} ${u.unit}, ${u.n}×`).join("؛ ")}`).join("\n")}`;
-    },
-    weights: () => `${c.trend ? `# The app's weight figures (what the Progress screen, «پیشرفت», shows them)\nchange since the first weigh-in (${c.trend.first}): ${c.trend.change > 0 ? "+" : ""}${c.trend.change} kg; pace over the last 4 weeks (a straight line through those weigh-ins): ${c.trend.rate4w == null ? "not enough weigh-ins yet" : `${c.trend.rate4w > 0 ? "+" : ""}${c.trend.rate4w} kg/week`}\nWhen you give a change or a pace, use these exact figures (they see them on «پیشرفت»); never work out your own from the list below. If you need a different window, name it plainly (e.g. "since 1 Aban") so it is not mistaken for these.\n\n` : ""}# Weigh-ins (day | kg), all\n${[...(c.weights || [])].sort((a, b) => (a.day < b.day ? -1 : 1)).map(w => `${w.day} | ${r1(w.kg)}`).join("\n") || "none yet"}${(c.waists || []).length ? `\n\n# Waist measurements (day | cm)${(c.profile as any)?.heightCm ? `; height ${(c.profile as any).heightCm} cm` : ""}\n${[...c.waists!].sort((a, b) => (a.day < b.day ? -1 : 1)).map(w => `${w.day} | ${r1(w.cm)}`).join("\n")}` : ""}${c.measure?.weigh || c.measure?.waist ? `\n\nDue today in the app's check-in (one form on the Progress screen, «پیشرفت», takes both): ${[c.measure.weigh ? "weight" : "", c.measure.waist ? "waist" : ""].filter(Boolean).join(" and ")}` : ""}`,
-    phase: () => {
-      const ph = c.phase;
-      if (!ph) return "";
-      const goal = ph.goalKg ? `goal weight ${r1(ph.goalKg)} kg` : "no goal weight set";
-      if (ph.phase === "maintain") return `# Phase\nنگهداری (maintenance)${ph.maintainFrom ? ` since ${ph.maintainFrom.day}, holding about ${r1(ph.maintainFrom.kg)} kg` : ""}${ph.band ? `; their weight band is ${r1(ph.band.lo)}–${r1(ph.band.hi)} kg` : ""}; ${goal}. ${ph.correctUntil ? `A two-week correction runs until ${ph.correctUntil}: the target is 300 kcal under maintenance (${ph.maintenance} kcal) to bring the weight back into the band.` : ph.climb ? `Still climbing to maintenance: this week's target is ${ph.climb} kcal, rising 150 kcal a week until ${ph.maintenance} kcal.` : `The calorie target is their maintenance level${ph.maintenance ? ` (${ph.maintenance} kcal)` : ""}.`}${ph.lightLog ? " They chose light logging: logging food is optional while the weight is in the band, weighing is not." : ""}`;
-      if (ph.phase === "break") return `# Phase\nاستراحت از رژیم (diet break) until ${ph.breakUntil}: the calorie target is their maintenance level${ph.maintenance ? ` (${ph.maintenance} kcal)` : ""}; after it they go back to losing. ${goal}.`;
-      return `# Phase\nکاهش وزن (losing weight)${ph.lossWeeks != null ? `, ${ph.lossWeeks} weeks in a row so far` : ""}; ${goal}.${ph.maintenance ? ` Their maintenance level is about ${ph.maintenance} kcal.` : ""}`;
-    },
-    energy: () => {
-      const m = c.energy;
-      if (!m) return "";
-      if (!m.ready) return `# Measured energy use\nNot enough data yet: it needs ${m.needDays || 0} more fully logged days (at least two meals each, or a day they marked «all logged») and ${m.needWeighs || 0} more weigh-ins, over four weeks, or six when they weigh in once a week (that is enough, they need not weigh more often). Until then the targets come from a formula${m.formula ? ` (about ${m.formula} kcal/day)` : ""}.`;
-      return `# Measured energy use (from their own log, ${m.from} to ${m.to})\nabout ${m.tdee} kcal/day${m.range ? ` (95% range ±${m.range}; already weighed against the formula by how sure each is)` : ""}: they ate ${m.intake} kcal/day on ${m.days} fully logged days while their weight changed ${r1(m.perWeek)} kg/week (${m.weighs} weigh-ins; this window is not the 4-week pace on «پیشرفت», so do not give it as their pace).${m.formula ? ` The formula had estimated ${m.formula}.` : ""}${m.clamped ? " The raw figure was further from the formula than is plausible (probably gaps in logging), so it is held within 30% of it." : ""} Their current target is based on: ${m.source || "formula"}.`;
-    },
-
-    // what changes from day to day in maintenance: where the 7-day average sits in the band
-    standing: () => {
-      const z = c.phase?.zone;
-      if (!z) return "";
-      const what: Record<string, string> = { green: "in the band", yellow: "just above the band: a two-week correction is offered", red: "2 kg or more above where maintenance began: going back to losing is suggested", low: "2 kg or more below: their maintenance level is set too low" };
-      return `# Maintenance today\n7-day average ${r1(z.avg)} kg, ${what[z.zone] || z.zone}.${c.phase?.lightLog ? (c.phase.lightNow ? " Light logging is in force." : " Light logging is suspended until the weight is back in the band: full logging asked for.") : ""}${c.phase?.weeks != null ? ` ${c.phase.weeks} weeks in maintenance.` : ""}`;
-    },
-    activity: () => {
-      const a = c.activity;
-      if (!a) return "";
-      return `# Activity (minutes a day of walking, sport or other movement they logged), last 4 weeks\n${a.days.map(d => `${d.day} | ${d.minutes}`).join("\n") || "none logged"}\nThis week so far: ${a.week} of a ${a.goal}-minute weekly goal.`;
-    },
-    occasions: () => (c.occasions || []).length ? `# Coming up (occasions that make eating harder)\n${c.occasions!.map(o => `${o.name}: ${o.inDays === 0 ? "today" : `in ${o.inDays} days`} (${o.day}${o.days > 1 ? `, lasts about ${o.days} days` : ""})`).join("\n")}` : "",
-
-    // Logged days up to `to`: one line per day for the last TOTALS_DAYS, weekly averages before.
-    totals: (to = c.today) => {
-      const cut = addDays(c.today, -TOTALS_DAYS);
-      const list = days.filter(d => d <= to);
-      const weeks = new Map<string, string[]>();
-      for (const d of list.filter(d => d < cut)) { const w = weekStart(d); (weeks.get(w) || weeks.set(w, []).get(w)!).push(d); }
-      const out: string[] = [];
-      if (weeks.size) out.push(`# Weekly averages of the logged days older than ${TOTALS_DAYS} days (week starting Saturday | days logged | avg kcal | avg protein g | avg veg servings)\n${[...weeks].map(([w, ds]) => {
-        const full = ds.filter(d => !gaps.has(d));
-        const t = (full.length ? full : ds).map(stats);
-        const avg = (f: (x: any) => number) => t.reduce((s, x) => s + f(x), 0) / t.length;
-        return `${w} | ${ds.length} | ${Math.round(avg(x => x.k))} | ${Math.round(avg(x => x.p))} | ${r1(avg(x => x.v))}`;
-      }).join("\n")}`);
-      out.push(`# Daily totals, every logged day${weeks.size ? ` of the last ${TOTALS_DAYS} days` : ""}${to < c.today ? " before today" : ""} (day | kcal | protein g | veg servings | meals logged)${Object.keys(said).length ? `. They said themselves how some days were logged: «not all logged» means not everything eaten went in, so its totals are not what they ate: don't read it as eating little, and leave it out of averages; «all logged» means that was everything they ate, even with one meal: take it as a real day (a light one may be too little)` : ""}\n${list.filter(d => d >= cut).map(d => {
-        const t = stats(d);
-        return `${d} | ${Math.round(t.k)} | ${Math.round(t.p)} | ${r1(t.v)} | ${t.meals}${said[d] === false ? " | not all logged" : said[d] === true ? " | all logged" : ""}`;
-      }).join("\n") || "nothing logged yet"}`);
-      return out.join("\n\n");
-    },
-    entries: between,
-    today: () => {
-      const t = stats(c.today);
-      return `# Today so far (${c.today})\n${t.n ? `totals: ${Math.round(t.k)} kcal, ${Math.round(t.p)} g protein, ${r1(t.v)} veg servings\n${(byDay.get(c.today) || []).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(entryLine).join("\n")}` : "nothing logged yet today"}`;
-    },
-    motivations: () => `# Motivations they saved\n${(c.motivations || []).map(m => `${kinds[m.kind] || m.kind}${m.day ? ` (${m.day})` : ""}: ${m.title || "(no title)"}${m.note ? ` — ${m.note}` : ""}${m.image_path ? " [has photo]" : ""}`).join("\n") || "none"}`,
-    // «آزمایش خون»: the newest value of each test from the lab sheets they saved (the app checked them)
-    labs: () => (c.labs || []).length ? `# Their blood and urine tests, newest value of each (test | value unit | date | healthy range | low/high | the value before and its date). The healthy range is the clinical guideline's for sugar, lipids, uric acid, vitamin D and eGFR, else the lab's.\n${c.labs!.slice(0, 60).map(l => `${l.test} | ${l.value} ${l.unit || ""} | ${l.day} | ${l.range || "-"} | ${l.status || "-"}${l.before != null ? ` | before: ${l.before} (${l.before_day})` : ""}`).join("\n")}\nUse these when they matter (food for high triglycerides or low vitamin D, the trend since last time), without diagnosing: a doctor reads the full sheet. Numbers out of range that are not about food (blood count, thyroid): suggest showing them to their doctor.` : "",
-    notes: () => `# What you (Hooshvareh) already told them outside the chat, latest last\n${[...(c.notes || [])].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).slice(-20).map(n => `${n.key}: ${n.text}`).join("\n") || "none"}`,
-    // «نکته‌ی امروز» on their Today screen: from the app's fixed list (TIPS.md), not written by Hooshvareh
-    tip: () => c.tip?.title ? `# Today's tip on «امروز» (from the app's fixed list of tips, written from established science; the whole family sees the same one today). If they ask about it, answer from it.\n${c.tip.title}\n${c.tip.body}` : "",
-    recipes: () => (c.recipes || []).length ? `# Their own recipes, in «بانک غذا» ← «رسپی‌ها» (name | one unit, grams | kcal | protein g | what goes into the whole pot)\n${c.recipes!.map(r => `${r.name} | ${r.unit}${r.grams ? `, ${Math.round(r.grams)} g` : ""} | ${Math.round(r.kcal)} | ${r1(r.protein)}${r.in_bank ? " | in the bank" : ""} | ${(r.items || []).join("، ")}`).join("\n")}` : "",
-    shopping: () => `# The family shopping list («لیست خرید»): still to buy, and who wants each (them = this user)\n${(c.shopping || []).slice(0, 60).map(i => `${String(i.name).slice(0, 80)}${i.amount ? ` (${String(i.amount).slice(0, 40)})` : ""}${i.for ? ` [for ${String(i.for).slice(0, 30)}]` : ""}`).join("، ") || "nothing on it"}`,
     foods: () => `# Their food bank (food_id | name | unit | grams in one unit | kcal per unit | protein g per unit | veg | second unit, grams in one | own = they added it themselves | health tags, see "Medical conditions")\n${foods.map(f => `${f.alias} | ${f.name} | ${f.unit} | ${f.grams ? r1(f.grams) : "?"} | ${r1(f.kcal)} | ${r1(f.protein)}${f.is_veg ? " | veg" : ""}${f.unit2 && f.grams2 ? ` | also by ${f.unit2}, ${r1(f.grams2)} g` : ""}${f.own ? " | own" : ""}${Array.isArray(f.tags) && f.tags.length ? ` | tags: ${f.tags.join(", ")}` : ""}`).join("\n")}`,
   };
 }
@@ -314,8 +149,8 @@ const block = (list: string[]) => list.filter(Boolean).join("\n\n");
 
 /* ---------------- recipes ---------------- */
 
-// A recipe as the model writes it: ingredients and grams. Shared by the chat tool and the
-// `recipe` mode; the app turns it into numbers (js/domain/recipe.js).
+// A recipe as the model writes it: ingredients and grams; the app turns it into numbers
+// (js/domain/recipe.js).
 // What the «جزو وعده‌ی سبزی» flag means, spelled out wherever the model sets it: left to
 // itself it ticks it for anything with a vegetable somewhere in it.
 const VEG = { type: "boolean", description: "true ONLY when the food itself is mainly non-starchy vegetables or herbs (salad, سبزی خوردن, raw / cooked / grilled vegetables, a soup that is mostly vegetables), so that one unit holds about 80 g of them. false for everything else, and false when in doubt: mixed dishes where vegetables are a side ingredient (stews, rice dishes, کوکو, omelettes, sandwiches, pizza, pasta, آش), potato, corn, legumes, fruit, juices, pickles, sauces, bread, dairy, meat, sweets and drinks" };
@@ -356,253 +191,15 @@ Ingredients (name | grams | kcal per 100 g | protein per 100 g):
 ${(b?.items || []).slice(0, 40).map((x: any) => `${String(x.name).slice(0, 80)} | ${r1(x.grams)} | ${r1(x.kcal100)} | ${r1(x.protein100)}`).join("\n")}
 Steps: ${(b?.steps || []).slice(0, 15).map((x: any) => String(x).slice(0, 300)).join(" / ") || "-"}`;
 
-/* ---------------- tools (chat) ---------------- */
-
-const TOOLS: any[] = [
-  {
-    name: "propose_log_food",
-    description: "Propose logging one food the user ate. Shown as a card; saved only if they confirm.",
-    input_schema: {
-      type: "object",
-      properties: {
-        day: { type: "string", description: "YYYY-MM-DD" },
-        meal: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"] },
-        name: { type: "string" },
-        qty: { type: "number", description: "how many units (or grams when unit is گرم)" },
-        unit: { type: "string", description: "household unit, e.g. کفگیر; «گرم» when they gave a weight" },
-        kcal: { type: "number", description: "total for the whole quantity" },
-        protein: { type: "number", description: "grams, total for the whole quantity" },
-        is_veg: VEG,
-        food_id: { type: "string", description: "id from the food bank when it matches" },
-      },
-      required: ["day", "meal", "name", "qty", "unit", "kcal", "protein", "is_veg"],
-    },
-  },
-  {
-    name: "propose_weight",
-    description: "Propose recording a weigh-in.",
-    input_schema: {
-      type: "object",
-      properties: { day: { type: "string", description: "YYYY-MM-DD" }, kg: { type: "number" } },
-      required: ["day", "kg"],
-    },
-  },
-  {
-    name: "propose_waist",
-    description: "Propose recording a waist measurement (cm, at the level of the navel).",
-    input_schema: {
-      type: "object",
-      properties: { day: { type: "string", description: "YYYY-MM-DD" }, cm: { type: "number" } },
-      required: ["day", "cm"],
-    },
-  },
-  {
-    name: "propose_motivation",
-    description: "Propose saving a motivational sentence or an upcoming event to their Motivation section.",
-    input_schema: {
-      type: "object",
-      properties: {
-        kind: { type: "string", enum: ["quote", "event"] },
-        title: { type: "string", description: "the sentence, or the event's name" },
-        day: { type: "string", description: "YYYY-MM-DD, events only" },
-        note: { type: "string", description: "events only: why it matters" },
-      },
-      required: ["kind", "title"],
-    },
-  },
-  {
-    name: "propose_food",
-    description: "Propose adding a food to their food bank, with values for one household unit.",
-    input_schema: {
-      type: "object",
-      properties: {
-        name: { type: "string" }, unit: { type: "string" },
-        grams: { type: "number", description: "weight in grams of one unit" },
-        kcal: { type: "number", description: "per one unit" }, protein: { type: "number", description: "grams per one unit" },
-        category: { type: "string", enum: ["grain", "stew", "protein", "legume", "breakfast", "dairy", "fruit", "veg", "nuts", "drink", "sweet", "other"] },
-        is_veg: VEG,
-      },
-      required: ["name", "unit", "grams", "kcal", "protein", "category", "is_veg"],
-    },
-  },
-  {
-    name: "propose_recipe",
-    description: "Propose saving a recipe to their «رسپی‌ها»: the dish as its ingredients by weight for the whole pot. The app computes the calories and protein of the pot and of one unit itself. Shown as a card; saved only if they confirm.",
-    input_schema: { type: "object", properties: RECIPE_PROPS, required: Object.keys(RECIPE_PROPS) },
-  },
-  {
-    name: "propose_shopping",
-    description: "Propose changes to their shopping list («لیست خرید»): things to add to it, and / or items on it that they have now bought. Shown as one card; applied only if they confirm.",
-    input_schema: {
-      type: "object",
-      properties: {
-        add: {
-          type: "array",
-          description: "things to buy; empty when nothing is added",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string", description: "Persian name as it is bought in a shop (the bank food's own name when it is one)" },
-              amount: { type: "string", description: "short Persian amount as said in a shop («۲ بسته», «نیم کیلو»); empty when they gave none and it is not obvious" },
-            },
-            required: ["name", "amount"],
-          },
-        },
-        bought: { type: "array", items: { type: "string" }, description: "names of items on the list, exactly as listed, that they have bought; empty when none" },
-      },
-      required: ["add", "bought"],
-    },
-  },
-  {
-    name: "propose_edit_entry",
-    description: "Propose correcting one food that is already logged: its amount, calories, protein, vegetable flag, meal, day or name. Shown as a card with before and after; applied only if they confirm.",
-    input_schema: {
-      type: "object",
-      properties: {
-        day: { type: "string", description: "the day it is logged on now, YYYY-MM-DD" },
-        meal: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"], description: "the meal it is logged in now" },
-        name: { type: "string", description: "its name exactly as logged" },
-        qty: { type: "number", description: "its current qty; only needed when the same food is logged more than once in that meal" },
-        to: {
-          type: "object",
-          description: "only the fields that change",
-          properties: {
-            day: { type: "string", description: "YYYY-MM-DD" },
-            meal: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"] },
-            name: { type: "string" },
-            qty: { type: "number" },
-            unit: { type: "string" },
-            kcal: { type: "number", description: "total for the whole quantity; leave out to scale with qty" },
-            protein: { type: "number", description: "grams, total for the whole quantity; leave out to scale with qty" },
-            is_veg: VEG,
-          },
-        },
-      },
-      required: ["day", "meal", "name", "to"],
-    },
-  },
-  {
-    name: "propose_delete_entry",
-    description: "Propose deleting one logged food (a duplicate, or something they did not eat). Shown as a card; deleted only if they confirm.",
-    input_schema: {
-      type: "object",
-      properties: {
-        day: { type: "string", description: "YYYY-MM-DD" },
-        meal: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"] },
-        name: { type: "string", description: "its name exactly as logged" },
-        qty: { type: "number", description: "its qty; only needed when the same food is logged more than once in that meal" },
-      },
-      required: ["day", "meal", "name"],
-    },
-  },
-  {
-    name: "propose_edit_food",
-    description: "Propose correcting a food in their food bank (values are for one unit). Shown as a card with before and after; applied only if they confirm.",
-    input_schema: {
-      type: "object",
-      properties: {
-        food_id: { type: "string", description: "id from the food bank" },
-        to: {
-          type: "object",
-          description: "only the fields that change",
-          properties: {
-            name: { type: "string" }, unit: { type: "string" },
-            grams: { type: "number", description: "weight in grams of one unit" },
-            kcal: { type: "number", description: "per one unit" }, protein: { type: "number", description: "grams per one unit" },
-            category: { type: "string", enum: ["grain", "stew", "protein", "legume", "breakfast", "dairy", "fruit", "veg", "nuts", "drink", "sweet", "other"] },
-            is_veg: VEG,
-          },
-        },
-        fix_logged: { type: "boolean", description: "also apply a changed name or vegetable flag to everything already logged from this food" },
-      },
-      required: ["food_id", "to", "fix_logged"],
-    },
-  },
-  {
-    name: "propose_delete_measurement",
-    description: "Propose deleting a wrong weigh-in or waist measurement. To change its value instead, call propose_weight / propose_waist for the same day.",
-    input_schema: {
-      type: "object",
-      properties: { kind: { type: "string", enum: ["weight", "waist"] }, day: { type: "string", description: "YYYY-MM-DD" } },
-      required: ["kind", "day"],
-    },
-  },
-  {
-    name: "get_entries",
-    description: "Every food logged between two days (inclusive), for days older than the detailed window. At most 62 days per call.",
-    input_schema: {
-      type: "object",
-      properties: { from: { type: "string" }, to: { type: "string" } },
-      required: ["from", "to"],
-    },
-  },
-];
-
-// Corrections name an existing record the way the model sees it (day, meal, name; a bank
-// alias; a day). Each is resolved here against what the app sent, so the card carries the
-// real id and the values before the change, and a miss goes back to the model as an error
-// it can fix. Returns null for any other tool.
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-// same folding as the app's search (norm in js/lib/fa.js), so a retyped name still matches
-const fold = (s: unknown) => String(s ?? "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[ۀة]/g, "ه").replace(/[أإآ]/g, "ا").replace(/[\u064B-\u0652\u200C\s-]/g, "").toLowerCase();
-const ENTRY_FIELDS = ["day", "meal", "name", "qty", "unit", "kcal", "protein", "is_veg"];
-const FOOD_FIELDS = ["name", "unit", "grams", "kcal", "protein", "category", "is_veg"];
-const pick = (o: any, fields: string[]) => Object.fromEntries(fields.map(f => [f, o[f] ?? null]));
-// the fields of `to` that really differ from the record
-function changed(was: any, to: any, fields: string[]) {
-  const same = (a: any, b: any) => typeof b === "number" ? Math.abs(Number(a) - b) < 0.05 : typeof b === "boolean" ? !!a === b : String(a ?? "").trim() === String(b).trim();
-  return Object.fromEntries(fields.filter(f => to?.[f] != null && !same(was[f], to[f])).map(f => [f, typeof to[f] === "string" ? to[f].trim() : to[f]]));
-}
-function findEntry(c: Ctx, q: any) {
-  const named = (c.entries || []).filter(e => e.id && e.day === q?.day && fold(e.name) === fold(q?.name));
-  const pool = named.some(e => e.meal === q?.meal) ? named.filter(e => e.meal === q.meal) : named;
-  return pool.find(e => Number(e.qty) === Number(q?.qty)) || pool[0] || null;
-}
-function correction(tool: string, input: any, c: Ctx, toId: Map<string, string>): { action?: any; error?: string } | null {
-  if (tool === "propose_edit_entry" || tool === "propose_delete_entry") {
-    const e = findEntry(c, input);
-    if (!e) {
-      const that = (c.entries || []).filter(x => x.day === input?.day);
-      return { error: `No logged food with that name on ${input?.day}. Logged on that day:\n${that.map(entryLine).join("\n") || "nothing"}` };
-    }
-    const was = pick(e, ENTRY_FIELDS);
-    if (tool === "propose_delete_entry") return { action: { type: "delete_entry", entry_id: e.id, was } };
-    const to = { ...(input.to || {}) };
-    // a new amount on its own keeps the same calories and protein per unit
-    const k = to.qty != null && (to.unit == null || to.unit === e.unit) && Number(e.qty) > 0 ? Number(to.qty) / Number(e.qty) : null;
-    if (k != null && to.kcal == null) to.kcal = Math.round(Number(e.kcal) * k);
-    if (k != null && to.protein == null) to.protein = r1(Number(e.protein) * k);
-    const set = changed(e, to, ENTRY_FIELDS);
-    if (!Object.keys(set).length) return { error: "Nothing would change: the entry already has these values." };
-    if (set.day && (!ISO.test(set.day) || set.day > c.today)) return { error: "day must be YYYY-MM-DD and not in the future." };
-    if (set.meal && !MEALS[set.meal]) return { error: "Unknown meal." };
-    return { action: { type: "edit_entry", entry_id: e.id, was, set } };
-  }
-  if (tool === "propose_edit_food") {
-    const f = (c.foods || []).find(x => x.id === toId.get(String(input?.food_id)));
-    if (!f) return { error: "No food with that id in the food bank." };
-    const set = changed(f, input.to, FOOD_FIELDS);
-    if (!Object.keys(set).length) return { error: "Nothing would change: the food already has these values." };
-    return { action: { type: "edit_food", food_id: f.id, was: pick(f, FOOD_FIELDS), set, fix_logged: !!input.fix_logged && ("is_veg" in set || "name" in set) } };
-  }
-  if (tool === "propose_delete_measurement") {
-    const waist = input?.kind === "waist";
-    const row = ((waist ? c.waists : c.weights) || []).find(w => w.day === input?.day);
-    if (!row) return { error: `No ${waist ? "waist measurement" : "weigh-in"} on ${input?.day}.` };
-    return { action: waist ? { type: "delete_waist", day: row.day, cm: row.cm } : { type: "delete_weight", day: row.day, kg: row.kg } };
-  }
-  return null;
-}
-
 /* ---------------- one-shot modes ---------------- */
 
 const str = (d = "") => ({ type: "string", description: d });
 // `data`: the sections this mode needs — nothing else is sent. `shared`: sections that stay
 // the same between calls made in a row (the food bank); only those are worth caching.
-// `image`: the request carries a photo (input.image, base64 JPEG) for the model to look at.
+// `conditions`: the prompt also carries CONDITION_GUIDE.
 type OneShot = {
-  effort: string; max_tokens?: number; schema: any; prompt: (i: any, c: Ctx) => string; image?: boolean;
-  system?: string; shared?: (S: Sections) => string[]; data?: (S: Sections, i: any) => string[];
+  effort: string; max_tokens?: number; schema: any; prompt: (i: any, c: Ctx) => string;
+  system?: string; conditions?: boolean; shared?: (S: Sections) => string[]; data?: (S: Sections, i: any) => string[];
 };
 const ONE_SHOT: Record<string, OneShot> = {
   // health tags of the foods they added or wrote as a recipe (see js/ai/foodTags.js)
@@ -661,28 +258,9 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
     },
     prompt: (i) => `Estimate calories, protein and the weight in grams for this food, for one household unit${i.unit ? ` (unit: ${i.unit}${i.unit === "گرم" ? " — then grams is 1 and kcal/protein are per gram" : ""})` : ""}, the way it is usually prepared and served in Iran: «${i.name}».${Number(i.grams) > 0 ? ` They say one ${i.unit} of it weighs ${Number(i.grams)} g: use exactly that weight.` : ""}${i.per100 ? ` Its pack label gives ${Number(i.per100.kcal)} kcal and ${Number(i.per100.protein)} g protein per 100 g: use exactly these, only the weight of a unit (if not given) is to estimate.` : ""} Be realistic, slightly conservative-high rather than low. Keep kcal consistent with grams (realistic energy density). Use their food bank for consistency with similar items. is_veg is false unless the food is itself mainly non-starchy vegetables.`,
   },
-  label: {
-    effort: "low",
-    image: true,
-    system: "You read nutrition labels on packaged foods for تن‌آرا, a Persian food-logging app. Exact numbers only.",
-    schema: {
-      type: "object",
-      properties: {
-        found: { type: "boolean", description: "false when no nutrition table (or no energy value) can be read" },
-        name: str("Persian name of the product with its brand, as on the pack; empty if not visible"),
-        kcal_100: { type: "number", description: "kcal per 100 g (or 100 ml)" },
-        protein_100: { type: "number", description: "grams of protein per 100 g (or 100 ml)" },
-        pack_g: { type: "number", description: "net weight (g) or volume (ml) of the whole pack if printed, else 0" },
-        category: { type: "string", enum: ["grain", "stew", "protein", "legume", "breakfast", "dairy", "fruit", "veg", "nuts", "drink", "sweet", "other"] },
-        is_veg: VEG,
-        note: str("one short Persian line: anything converted or unclear (kJ to kcal, per-serving to per-100 g), or why it could not be read"),
-      },
-      required: ["found", "name", "kcal_100", "protein_100", "pack_g", "category", "is_veg", "note"], additionalProperties: false,
-    },
-    prompt: (i) => `This is a photo of a packaged food's nutrition label (Iranian labels: «ارزش غذایی», «انرژی», «پروتئین»; often a traffic-light panel per serving).${i.name ? ` They call it «${String(i.name).slice(0, 80)}».` : ""} Read the energy and protein and give them per 100 g (or 100 ml): when the label gives them only per serving or per pack, convert using the weight printed for that serving or pack; when energy is only in kJ, divide by 4.184. Read the digits exactly; do not estimate from what the product usually is. If there is no readable energy value, set found to false, the numbers to 0 and say why in the note.`,
-  },
   recipe: {
     effort: "medium",
+    conditions: true,
     shared: (S) => [S.foods()],
     data: (S) => [S.profile(), S.targets()],
     schema: {
@@ -702,12 +280,6 @@ Make a ${i.goal === "protein" ? "higher-protein version of it: more protein in o
 
 ${RECIPE_RULES}`,
   },
-  title: {
-    effort: "low",
-    system: "You name chat conversations for the list of past conversations in تن‌آرا, a Persian weight-loss and food-logging app.",
-    schema: { type: "object", properties: { title: str("2–5 Persian words") }, required: ["title"], additionalProperties: false },
-    prompt: (i) => `Give a short Persian title (2–5 words, no quotes, no trailing punctuation) for the chat conversation that starts like this, for a list of past conversations:\n${(i.messages || []).slice(0, 2).map((m: any) => `${m.role === "assistant" ? "Hooshvareh" : "User"}: ${String(m.content || "").slice(0, 1500)}`).join("\n")}`,
-  },
 };
 
 /* ---------------- handler ---------------- */
@@ -719,8 +291,8 @@ const NOTE = "Only the parts of their data that this task needs are included.";
 
 // The frozen prompt, then data that is the same between calls close together (cached), then
 // data that isn't (not cached: writing a cache entry nobody reads costs 25% extra).
-function systemBlocks(stable: string, rest = "", note = "") {
-  const out: any[] = [{ type: "text", text: SYSTEM }];
+function systemBlocks(stable: string, rest = "", note = "", conditions = false) {
+  const out: any[] = [{ type: "text", text: conditions ? `${SYSTEM}\n\n${CONDITION_GUIDE}` : SYSTEM }];
   if (stable) out.push({ type: "text", text: `<user_data>\n${note ? note + "\n\n" : ""}${stable}\n</user_data>`, cache_control: CACHE });
   if (rest) out.push({ type: "text", text: `<user_data>\n${note && !stable ? note + "\n\n" : ""}${rest}\n</user_data>` });
   return out;
@@ -750,39 +322,12 @@ function usageLog(sb: any): Use {
   };
 }
 
-// A photo from the app: base64 JPEG, already shrunk on the phone.
-const okImage = (v: unknown) => typeof v === "string" && v.length > 200 && v.length < 3_000_000 && /^[A-Za-z0-9+/]+=*$/.test(v);
-const MAX_CHAT_PHOTOS = 6;
-const imageBlock = (data: string) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
-
-// Chat history from the app: plain text turns, oldest first. Keep it valid: starts with
-// the user, alternates, ends with the user. Long conversations drop their oldest turns
-// HISTORY_STEP at a time (not one per message), so the start — and the cached prefix —
-// stays the same for many turns in a row.
-const HISTORY_MAX = 40, HISTORY_STEP = 20;
-function cleanHistory(list: any[]) {
-  const all = list || [];
-  const start = all.length > HISTORY_MAX ? Math.ceil((all.length - HISTORY_MAX) / HISTORY_STEP) * HISTORY_STEP : 0;
-  const out: { role: "user" | "assistant"; content: string }[] = [];
-  for (const m of all.slice(start)) {
-    const role = m?.role === "assistant" ? "assistant" : "user";
-    const text = String(m?.content ?? "").slice(0, 8000).trim();
-    if (!text) continue;
-    if (!out.length && role === "assistant") continue;
-    const last = out[out.length - 1];
-    if (last && last.role === role) last.content += "\n\n" + text;
-    else out.push({ role, content: text });
-  }
-  return out;
-}
-
 function refusalText() {
-  return "متأسفم، نمی‌توانم به این یکی جواب بدهم. می‌توانی سؤالت را جور دیگری بپرسی؟";
+  return "متأسفم، این یکی را نمی‌توانم حساب کنم.";
 }
 
 async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
   const m = ONE_SHOT[mode];
-  if (m.image && !okImage(input?.image)) return json({ error: "عکس درست نرسید؛ دوباره امتحان کن." }, 400);
   const S = sections(ctx);
   const prompt = m.prompt(input || {}, ctx);
   const res: any = await anthropic.beta.messages.create({
@@ -790,124 +335,14 @@ async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
     max_tokens: m.max_tokens || 8000,
     betas: BETAS,
     fallbacks: "default",
-    system: m.system || systemBlocks(block(m.shared?.(S) || []), block(m.data?.(S, input || {}) || []), NOTE),
+    system: m.system || systemBlocks(block(m.shared?.(S) || []), block(m.data?.(S, input || {}) || []), NOTE, m.conditions),
     output_config: { effort: m.effort, format: { type: "json_schema", schema: m.schema } },
-    messages: [{ role: "user", content: m.image ? [imageBlock(input.image), { type: "text", text: prompt }] : prompt }],
+    messages: [{ role: "user", content: prompt }],
   } as any);
   use.add(mode, res);
   if (res.stop_reason === "refusal") return json({ error: refusalText() }, 422);
   const text = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
   try { return json({ result: realIds(JSON.parse(text), S.toId) }); } catch { return json({ error: "پاسخ هوشواره ناقص بود؛ دوباره امتحان کن." }, 502); }
-}
-
-// Proposals the model wrote out as text instead of calling the tool: «<propose_x>{json}</propose_x>».
-// Only real propose_* tools with valid JSON count. js/ui/chat.js hides the same blocks.
-const PROPOSE_NAMES = new Set(TOOLS.map(t => t.name).filter(n => n.startsWith("propose_")));
-function textCalls(msg: any) {
-  const text = (msg.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-  const out: { name: string; input: any }[] = [];
-  for (const m of text.matchAll(/<(propose_[a-z_]+)>\s*(\{[\s\S]*?\})\s*<\/\1>/g)) {
-    if (!PROPOSE_NAMES.has(m[1])) continue;
-    try { const input = JSON.parse(m[2]); if (input && typeof input === "object") out.push({ name: m[1], input }); } catch { /* not JSON: leave it */ }
-  }
-  return out;
-}
-
-function runChat(ctx: Ctx, history: any[], images: unknown, use: Use) {
-  const turns = cleanHistory(history);
-  if (!turns.length || turns[turns.length - 1].role !== "user") return json({ error: "پیامی نیست." }, 400);
-  const enc = new TextEncoder();
-  const S = sections(ctx);
-
-  // Cached prefix: tools, prompt, and everything that doesn't change while they chat.
-  const system = systemBlocks(block([S.profile(), S.labs(), S.targets(), S.phase(), S.energy(), S.foods(), S.recipes(), S.motivations(), S.notes(), S.pattern(), S.weights(), S.totals(S.yesterday), S.entries(S.detailFrom, S.yesterday)]));
-  // What changes by the minute goes after the conversation, so it never breaks the cache:
-  // the next message finds everything up to this one already cached.
-  const live = `<live_data>\n${block([S.now(), S.today(), S.standing(), S.activity(), S.occasions(), S.shopping(), S.tip()])}\n</live_data>`;
-  // Photos ride only on the message they were sent with; later turns see the «[عکس غذا]» mark.
-  const list = Array.isArray(images) ? images : images != null ? [images] : [];
-  const photo = list.filter(okImage).slice(0, MAX_CHAT_PHOTOS).map(v => imageBlock(v as string));
-  const base: any[] = turns.map((m, i) => ({ role: m.role, content: i === turns.length - 1 ? [...photo, { type: "text", text: m.content, cache_control: CACHE }] : [{ type: "text", text: m.content }] }));
-  const withLive = (asSystem: boolean) => asSystem
-    ? [...base, { role: "system", content: live }]
-    : [...base.slice(0, -1), { role: "user", content: [...base[base.length - 1].content, { type: "text", text: live }] }];
-  let messages = withLive(true);
-
-  const body = new ReadableStream({
-    async start(controller) {
-      const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
-      // Sends one proposal to the app as a card; returns an error for the model instead when it can't.
-      const propose = (b: { id: string; name: string; input: any }) => {
-        const fix = correction(b.name, b.input, ctx, S.toId);
-        if (fix?.error) return fix.error;
-        send({ t: "action", v: fix ? { id: b.id, ...fix.action } : { id: b.id, type: b.name.slice(8), ...realIds(b.input, S.toId) } });
-        return null;
-      };
-      const ask = () => {
-        const stream: any = anthropic.beta.messages.stream({
-          model: MODEL,
-          max_tokens: 16000,
-          betas: BETAS,
-          fallbacks: "default",
-          system,
-          tools: TOOLS,
-          output_config: { effort: "medium" },
-          // inside a tool loop, also cache the growing tail (the first request marks the
-          // last user message itself)
-          ...(messages.length > base.length + 1 ? { cache_control: CACHE } : {}),
-          messages,
-        } as any);
-        stream.on("text", (d: string) => send({ t: "text", v: d }));
-        return stream.finalMessage();
-      };
-      try {
-        for (let turn = 0; turn < 6; turn++) {
-          let msg: any;
-          try { msg = await ask(); } catch (e) {
-            // A system message inside the conversation is rejected: send the live data as
-            // part of the user's message instead (same caching, nothing has streamed yet).
-            if (turn || !(e instanceof Anthropic.BadRequestError)) throw e;
-            console.error("chat: retrying with live data in the user turn", e);
-            messages = withLive(false);
-            msg = await ask();
-          }
-          use.add("chat", msg);
-          if (msg.stop_reason === "refusal") { send({ t: "text", v: "\n\n" + refusalText() }); break; }
-          // Rarely the model writes a proposal as text («<propose_log_food>{…}</propose_log_food>»)
-          // instead of calling the tool. Turn it into the card it meant; the app hides the text.
-          for (const [i, call] of textCalls(msg).entries()) propose({ id: `${msg.id}_t${i}`, ...call });
-          if (msg.stop_reason !== "tool_use") break;
-
-          // Append the assistant turn unchanged (thinking blocks included), then answer every tool call.
-          messages.push({ role: "assistant", content: msg.content });
-          const results: any[] = [];
-          for (const b of msg.content) {
-            if (b.type !== "tool_use") continue;
-            if (b.name === "get_entries") {
-              const { from, to } = b.input || {};
-              const ok = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to && to <= addDays(from, 61);
-              const rows = ok ? (ctx.entries || []).filter(e => e.day >= from && e.day <= to).sort((a, c) => (a.day < c.day ? -1 : 1)) : [];
-              results.push({ type: "tool_result", tool_use_id: b.id, is_error: !ok, content: ok ? (rows.map(entryLine).join("\n") || "nothing logged in that range") : "Invalid range: use YYYY-MM-DD, from <= to, at most 62 days." });
-            } else if (b.name.startsWith("propose_")) {
-              const err = propose(b);
-              results.push(err ? { type: "tool_result", tool_use_id: b.id, is_error: true, content: err } : { type: "tool_result", tool_use_id: b.id, content: "Shown to the user as a card. Nothing changes until they confirm it there." });
-            } else {
-              results.push({ type: "tool_result", tool_use_id: b.id, is_error: true, content: "Unknown tool." });
-            }
-          }
-          messages.push({ role: "user", content: results });
-        }
-        send({ t: "done" });
-      } catch (e) {
-        console.error("chat failed", e);
-        send({ t: "error", v: errorText(e) });
-      } finally {
-        await use.save();
-        controller.close();
-      }
-    },
-  });
-  return new Response(body, { headers: { ...CORS, "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" } });
 }
 
 function errorText(e: unknown) {
@@ -936,7 +371,6 @@ Deno.serve(async (req) => {
 
   const use = usageLog(sb);
   try {
-    if (body.mode === "chat") return runChat(ctx, body.messages, body.images ?? body.image, use); // saves its usage when the stream ends
     const res = ONE_SHOT[body.mode] ? await runOneShot(body.mode, ctx, body.input, use)
       : json({ error: "unknown mode" }, 400);
     await use.save();

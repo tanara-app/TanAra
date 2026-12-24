@@ -18,6 +18,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
    notes (keep `fast`), and remove this line.
 6. From 2027-01-06: drop the empty table `public.reviews` («مرور هفته», removed 2026-12-23). It waits only because an app copy
    not yet updated still reads it when it syncs. Then remove this line.
+7. From 2027-01-07: drop the empty table `public.chat` (the chat, removed 2026-12-24), for the same reason. Then remove this line.
 
 ## Working rules (the owner's)
 
@@ -47,8 +48,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Little text.** No hint lines or explanations unless asked; a number goes where the member already looks; an action that
   can be an icon is an icon. Before adding any sentence or label, ask whether the screen works without it.
 - **No emoji in the UI.** Icons are inline SVG like those in `js/ui/dom.js`.
-- **Mascots:** Heimerdinger and «پِفِردینگر» appear only where they already are. The chat (هوشواره) has no character, face
-  or persona (2026-11-20). Voice (ElevenLabs): always the newest model, and ask before generating anything.
+- **Mascots:** Heimerdinger and «پِفِردینگر» appear only where they already are. Voice (ElevenLabs): always the newest model, and ask before generating anything.
 - **Betas** (`profile.beta`) carry «آزمایشی» next to their name where they are opened, until released to all.
 - **No game of our own** (all removed 2026-11-18). The one exception is «تنگاتنگ» (PACKABUNCHAS, js13kGames 2021, MIT, keep its
   `LICENSE`), a downloaded game earned in «جوایز»; a downloaded game must not be on Google Play and must be new to members.
@@ -56,7 +56,9 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
   removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md),
-  «مرور هفته», «تحلیل روند», «مرور ماهانه‌ی نگهداری» and the occasion plans (2026-12-23, HOOSHVAREH.md).
+  «مرور هفته», «تحلیل روند», «مرور ماهانه‌ی نگهداری» and the occasion plans (2026-12-23, HOOSHVAREH.md),
+  the chat with Hooshvareh and its reading of photos, labels and lab PDFs (2026-12-24, HOOSHVAREH.md; the member's own assistant does it
+  through the MCP).
 - **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
@@ -95,7 +97,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
   `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote;
   `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins; `reviews_20261223` and `ai_notes_review_20261223` the weekly
-  reviews and the AI's analyses of the week, the trend and maintenance.
+  reviews and the AI's analyses of the week, the trend and maintenance; `chat_20261224` and
+  `ai_notes_thread_20261224` the conversations with Hooshvareh and their titles.
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)
@@ -107,7 +110,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   `https://raw.githubusercontent.com/tanara-app/TanAra/<full commit hash>/supabase/functions/<name>/index.ts`, with the same
   JWT setting. Check it boots (OPTIONS or GET 200). The `remind` cron (pg_net) waits only 5 s, so `timed_out` in
   `net._http_response` is normal.
-- **When the assistant stops answering**, look at the `hooshvareh` logs: in Nov 2026 the Anthropic credit ran out
+- **When «تخمین با هوشواره» stops answering**, look at the `hooshvareh` logs: in Nov 2026 the Anthropic credit ran out
   («credit balance is too low»). Only the owner can add credit (console.anthropic.com).
 - **Cloudflare** (Wrangler signed in on this account): the Worker `tanara-mcp` (`workers/mcp/`) gives the MCP the address
   `https://tanara-mcp.tanara.workers.dev/mcp`, because Gemini can't reach the Supabase function's own address. Deploy it with
@@ -116,9 +119,9 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 ## Where things are
 
 - Code: `index.html`, `js/app.js`, `js/ui/` (screens), `js/domain/` (pure logic, tested in `tests/`), `js/data/` (local store and
-  Supabase sync), `sw.js`. `supabase/`: migrations and the Edge Functions `hooshvareh` (the AI assistant), `remind` (pushes),
+  Supabase sync), `sw.js`. `supabase/`: migrations and the Edge Functions `hooshvareh` (the AI estimate), `remind` (pushes),
   `mcp`. `games/tangatang/`. `tools/`: scripts.
-- `HOOSHVAREH.md`: everything the AI assistant and the app do. Keep it current with every feature.
+- `HOOSHVAREH.md`: everything the AI and the app do. Keep it current with every feature.
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: the «سهم وعده» algorithm (`fitUsual`, `fitPlate`, `mealBudget`) and its decisions.

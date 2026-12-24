@@ -2,21 +2,19 @@
   «لیست خرید»: what the family has to buy. One list for everyone (js/data/shop.js): each item
   says who wants it (whoever added it), anyone can tick what they bought, and only the one who
   added a waiting item can take it off. Opened from «نمایه»; items also arrive from a recipe's
-  ingredients, from a plan food they don't have (the swap sheet) and from the chat
-  (propose_shopping).
+  ingredients and from the assistant a member connected (MCP).
 */
 import * as store from '../data/store.js';
 import * as shop from '../data/shop.js';
-import { toBuy, bought, shopAdd, shopMatch, shopText } from '../domain/shopping.js';
+import { toBuy, bought, shopAdd, shopText } from '../domain/shopping.js';
 import { fa, esc, norm } from '../lib/fa.js';
 import { sheet, toast, icon } from './dom.js';
-import { sparkle } from '../ai/hooshvareh.js';
 
 export const shopping = () => shop.list();
 
 // Adds [{ name, amount, food_id }] for this member; what is already waiting is skipped.
 // Returns how many changed.
-export function addToShopping(incoming) {
+function addToShopping(incoming) {
   const all = shopping();
   // someone else's waiting item keeps its amount: only the one who added it changes it
   const rows = shopAdd(all, incoming, store.get().foods).filter(r => {
@@ -33,13 +31,6 @@ export function addToShopping(incoming) {
   return rows.length;
 }
 
-// Ticks the waiting items these names point at. Returns how many.
-export function markBought(names) {
-  const hit = shopMatch(shopping(), names);
-  hit.forEach(i => shop.change(i.id, { done: true }));
-  return hit.length;
-}
-
 const close = `<button class="icon-btn" data-close aria-label="بستن">${icon.close}</button>`;
 
 /* ---------------- the list ---------------- */
@@ -53,7 +44,7 @@ export function openShopping() {
         <label class="field shop-amt"><span>مقدار</span><input name="amount" enterkeyhint="done" autocomplete="off" placeholder="۶ عدد"></label>
         <button class="icon-btn shop-plus" aria-label="افزودن به لیست">${icon.plus}</button>
       </form>
-      <div class="chat-sugg shop-sugg" data-sugg hidden></div>
+      <div class="shop-sugg" data-sugg hidden></div>
       <div class="shop-list" data-list></div>
       <div class="stack shop-acts" data-acts></div>`;
     const form = body.querySelector('form');
@@ -166,17 +157,16 @@ export function openShopping() {
 
 /*
   A list of things that could go on the list, each with a tick: [{ name, amount, food_id, why }].
-  What is already waiting is left out. Used for Hooshvareh's suggestions (ticked to begin
-  with) and a recipe's ingredients (unticked: they tick what they don't have).
+  What is already waiting is left out. Used for a recipe's ingredients (unticked: they tick
+  what they don't have).
 */
-export function pickForShopping(title, items, { note = '', hint = '', checked = true, onDone } = {}) {
+export function pickForShopping(title, items, { hint = '', checked = true, onDone } = {}) {
   const have = new Set(toBuy(shopping()).map(i => norm(i.name)));
   const rows = (items || []).filter(i => String(i?.name || '').trim() && !have.has(norm(i.name)));
   if (!rows.length) return toast(items?.length ? 'همه‌ی این‌ها در لیست خرید هست' : 'چیزی برای افزودن نبود');
   sheet.open(body => {
     body.innerHTML = `
       <div class="sheet-head"><h2>${esc(title)}</h2>${close}</div>
-      ${note ? `<p class="small shop-note">${sparkle(14)} ${esc(note)}</p>` : ''}
       ${hint ? `<p class="muted small">${esc(hint)}</p>` : ''}
       <form class="stack" novalidate>
         ${rows.map((i, n) => `<label class="check"><input type="checkbox" data-n="${n}" ${checked ? 'checked' : ''}><span>${esc(i.name)}${i.amount ? ` · ${esc(i.amount)}` : ''}${i.why ? `<small class="muted">${esc(i.why)}</small>` : ''}</span></label>`).join('')}

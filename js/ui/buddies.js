@@ -68,7 +68,7 @@ export const BUDDIES = {
       night: { mood: 'sleepy', lines: ['شب بخیر! خواب خوب هم بخشی از برنامه‌ست.', 'دیروقته! بدنت به استراحت نیاز داره.'] },
       back: { mood: 'hello', lines: ['خوش برگشتی! دلم برات تنگ شده بود.', 'سلام دوباره! از همین‌جا ادامه می‌دیم، بی‌دغدغه.'] },
     },
-    // curious, then fussy, then giving up (mascot.js STAGES); the last says where the chat is
+    // curious, then fussy (mascot.js STAGES)
     pokes: [
       { mood: 'surprised', text: 'اوه! داشتم یه فرمول رو حل می‌کردم.' },
       { mood: 'happy', text: 'سلام! دنبال من می‌گشتی؟' },
@@ -76,7 +76,6 @@ export const BUDDIES = {
       { mood: 'thinking', text: 'هیس! وسط یه آزمایش حساسم.' },
       { mood: 'surprised', text: 'این دکمه نیست‌ها! من پروفسورم!' },
       { mood: 'proud', text: 'نظریه‌ی جدید: تو عاشق دست زدن به پروفسوری!' },
-      { mood: 'calm', text: 'باشه، تو بردی. سؤالی داشتی، روی همین نوشته بزن.' },
     ],
   },
 
@@ -147,7 +146,6 @@ export const BUDDIES = {
       { mood: 'thinking', text: 'هیس! دارم زعفرون دم می‌کنم، حواسمو پرت نکن.' },
       { mood: 'surprised', text: 'ای بابا! مگه من خمیرم که هی فشارم می‌دی؟' },
       { mood: 'proud', text: 'یه بار دیگه بزنی، آشی برات می‌پزم که یه وجب روغن روش باشه!' },
-      { mood: 'calm', text: 'باشه، کفگیرم خورد ته دیگ. سؤالی داری، روی همین نوشته بزن.' },
     ],
   },
 };

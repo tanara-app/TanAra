@@ -23,7 +23,6 @@ import './combos.test.js';
 import './meals.test.js';
 import './quality.test.js';
 import './nutrients.test.js';
-import './chatText.test.js';
 import './rewards.test.js';
 import './labs.test.js';
 import './tips.test.js';

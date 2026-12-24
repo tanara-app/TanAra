@@ -1,5 +1,5 @@
 import { suite, test, eq } from './harness.js';
-import { shopList, toBuy, shopAdd, shopMatch, shopText } from '../js/domain/shopping.js';
+import { shopList, toBuy, shopAdd, shopText } from '../js/domain/shopping.js';
 
 const FOODS = [{ id: 'milk', name: 'شیر کم‌چرب' }, { id: 'egg', name: 'تخم‌مرغ' }];
 const item = o => ({ id: 'x', name: 'x', amount: '', food_id: null, done: false, at: '2026-10-01', ...o });
@@ -31,11 +31,6 @@ suite('shopping', () => {
   test('a new amount updates the waiting item; a bought one comes back', () => {
     eq(shopAdd(LIST, [{ name: 'تخم‌مرغ', amount: '۱۲ عدد' }], FOODS)[0], { ...LIST[0], amount: '۱۲ عدد' });
     eq(shopAdd(LIST, [{ name: 'ماست', amount: '۱ سطل' }], FOODS, 'T')[0], { ...LIST[1], amount: '۱ سطل', done: false, at: 'T' });
-  });
-
-  test('bought items are matched by name, loosely, among those still to buy', () => {
-    eq(shopMatch(LIST, ['تخم مرغ', 'ماست']).map(i => i.id), ['a']);
-    eq(shopMatch([item({ id: 'c', name: 'شیر کم‌چرب' })], ['شیر']).map(i => i.id), ['c']);
   });
 
   test('needed foods and the shared text only count what is still to buy', () => {

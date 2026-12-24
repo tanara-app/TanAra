@@ -13,9 +13,9 @@
 import { SEED_FOODS, UNIT_GRAMS, GRAM } from './seedFoods.js';
 import { parseNum } from '../lib/fa.js';
 
-export const KEY = { profile: 'user_id', foods: 'id', entries: 'id', weights: 'day', waists: 'day', activity: 'day', motivations: 'id', chat: 'id', ai_notes: 'key' };
+export const KEY = { profile: 'user_id', foods: 'id', entries: 'id', weights: 'day', waists: 'day', activity: 'day', motivations: 'id', ai_notes: 'key' };
 
-const empty = () => ({ profile: null, foods: [], entries: [], weights: [], waists: [], activity: [], motivations: [], chat: [], ai_notes: [] });
+const empty = () => ({ profile: null, foods: [], entries: [], weights: [], waists: [], activity: [], motivations: [], ai_notes: [] });
 
 let ns = 'local';
 let remote = null;
@@ -53,7 +53,8 @@ export function init(namespace, remoteAdapter) {
   ns = namespace;
   remote = remoteAdapter;
   state = { ...empty(), ...lsGet('state', {}) };
-  queue = lsGet('queue', []);
+  delete state.chat; // the chat with Hooshvareh, removed 2026-12-24
+  queue = lsGet('queue', []).filter(op => op.table !== 'chat');
   urlCache = null;
   syncStatus = { pending: queue.length, error: null, lastPull: null };
   // copies of files from the removed «صندوقچه»; gone at once, without waiting for the new service worker
@@ -107,7 +108,6 @@ export async function flush() {
         else if (op.op === 'insert') res = await remote.insert(op.table, op.row);
         else if (op.op === 'update') res = await remote.update(op.table, op.key, op.patch);
         else if (op.op === 'clear') res = await remote.clear(op.table);
-        else if (op.op === 'deleteWhere') res = await remote.removeWhere(op.table, op.col, op.val);
         else if (op.op === 'replaceAll') res = await remote.replaceAll(op.data);
       } catch (e) { res = { error: { message: String(e) } }; }
       if (res?.error) {
@@ -423,31 +423,9 @@ export async function loadImageUrls(paths) {
 }
 
 /*
-  Hooshvareh (the AI): chat history and the notes it writes elsewhere (today's tip, week
-  analysis, ...). Both sync like everything else; the AI itself never writes — the app does.
+  Notes: small records under a key (recipes, day marks, food tags, lab sheets, ...). They sync
+  like everything else; the AI itself never writes — the app does.
 */
-export function saveChat(m) {
-  const old = state.chat.find(x => x.id === m.id);
-  const row = {
-    id: m.id || uid(),
-    thread: m.thread ?? old?.thread ?? null,
-    role: m.role,
-    content: m.content || '',
-    actions: m.actions || [],
-    created_at: old?.created_at || m.created_at || now(),
-  };
-  put('chat', row);
-  commit({ op: 'upsert', table: 'chat', row });
-  return row;
-}
-
-// Deletes one conversation. thread null is the conversation from before threads existed.
-export function deleteThread(thread) {
-  state.chat = state.chat.filter(m => (m.thread ?? null) !== thread);
-  persist(); emit();
-  enqueue({ op: 'deleteWhere', table: 'chat', col: 'thread', val: thread });
-}
-
 export const note = key => state.ai_notes.find(n => n.key === key) || null;
 
 export function saveNote(n) {
@@ -516,7 +494,6 @@ export function exportData() {
       waists: state.waists.map(strip),
       activity: state.activity.map(strip),
       motivations: state.motivations.map(strip),
-      chat: state.chat.map(strip),
       ai_notes: state.ai_notes.map(strip),
     },
   };
@@ -541,7 +518,6 @@ export function importData(obj) {
     waists: Array.isArray(d.waists) ? d.waists : [], // files from before waist was tracked have none
     activity: Array.isArray(d.activity) ? d.activity : [],
     motivations: Array.isArray(d.motivations) ? d.motivations : [],
-    chat: Array.isArray(d.chat) ? d.chat : [],
     ai_notes: Array.isArray(d.ai_notes) ? d.ai_notes : [],
   };
   state = structuredClone(data);

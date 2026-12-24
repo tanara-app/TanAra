@@ -2,8 +2,7 @@
   The companion: a small character (Heimerdinger, or Pfefferdinger the little chef once she is
   earned in «جوایز» and picked in «تنظیمات»; their lines and pictures are in buddies.js) who says a
   short line when something gets done — the first meal of the day, all three meals, a run of
-  days, moving more — and greets them at the top of «امروز». The chat has no
-  character (the owner's decision, 2026-11-20).
+  days, moving more — and greets them at the top of «امروز».
 
   The lines are written, not asked of the AI: they cost nothing and work offline. A companion never
   judges amounts or comments on weight going up or down. With a possible eating-disorder history
@@ -225,8 +224,8 @@ export function cheer(kind) {
   clearTimeout(entryTimer);
   entryTimer = setTimeout(() => { if (!quiet()) onEntry(); }, 900);
 }
-// not over the keyboard or the chat (Hooshvareh is already talking there)
-const quiet = () => document.body.classList.contains('kb') || document.body.classList.contains('chat-mode');
+// not over the keyboard
+const quiet = () => document.body.classList.contains('kb');
 
 function onEntry() {
   const t = today();
@@ -261,18 +260,17 @@ export function greetCard() {
   const i = seed % g.lines.length;
   return `<div class="greet" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}">
     <button type="button" class="greet-face" data-greet-face aria-label="${b.name}"><img src="${face(g.mood)}" alt="" width="60" height="60"></button>
-    <button type="button" class="greet-say" data-greet-say aria-label="گفت‌وگو با هوشواره"><span>${esc(g.lines[i])}</span></button>
+    <p class="greet-say" data-greet-say><span>${esc(g.lines[i])}</span></p>
   </div>`;
 }
 
 /*
-  Tap the companion for an answer, more so the more it is tapped: curious, then fussy, then giving up.
+  Tap the companion for an answer, more so the more it is tapped: curious, then fussy.
   The lines take the place of the greeting for a moment and don't count towards the six a day,
-  since they asked for them. Nothing here is about food or the body, so they suit everyone. The
-  last one says where the chat is, since tapping the face does not open it. Each has a recording
-  poke-<n> (buddies.js).
+  since they asked for them. Nothing here is about food or the body, so they suit everyone. Each has
+  a recording poke-<n> (buddies.js).
 */
-const STAGES = [[0, 1, 2], [3, 4], [5], [6]]; // by how many taps in a row
+const STAGES = [[0, 1, 2], [3, 4], [5]]; // by how many taps in a row
 const plainSrc = img => img.getAttribute('src').replace('-blink', '');
 let pokes = 0, pokeAt = 0, lastPoke = -1, pokeTimer = 0, pokeId = 0;
 
@@ -324,7 +322,6 @@ let waiting = false;
 export function bindGreet(root) {
   const g = root.querySelector('[data-greet]');
   if (!g) return;
-  g.querySelector('[data-greet-say]').addEventListener('click', () => document.querySelector('#nav a[data-route="ai"]')?.click());
   g.querySelector('[data-greet-face]').addEventListener('click', () => poke(g));
   const greet = async () => {
     const now = document.querySelector('[data-greet]');

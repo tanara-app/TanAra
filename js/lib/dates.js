@@ -26,8 +26,6 @@ export function dayAt(d) {
   return fastingDay(cal) ? cal : addDays(cal, -1);
 }
 export const today = () => dayAt(new Date());
-// After midnight but still the day before (the app's day has not started yet).
-export const lateNight = () => today() !== iso(new Date());
 export function addDays(day, n) {
   const d = parse(day);
   d.setDate(d.getDate() + n);

@@ -1,27 +1,15 @@
 /*
   Hooshvareh client: talks to the `hooshvareh` Supabase Edge Function, which holds the
-  Claude API key. Every request carries the app's full local state (see context()), so the
-  AI sees exactly what the person sees; the function decides which parts each mode needs, to
-  keep token use low. When the app gains a new kind of data, add it to context() and to
-  sections() in the function (and only to the modes that need it), and update HOOSHVAREH.md.
+  Claude API key. Every request carries what its modes need (see context()): the profile, the
+  targets and the food bank. When a mode needs more, add it here and to sections() in the
+  function, and update HOOSHVAREH.md.
 */
-import { eatingPattern } from '../domain/pattern.js';
 import * as store from '../data/store.js';
 import { SEED_FOODS } from '../data/seedFoods.js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
-import { effectiveTargets, computeTargets, phaseOn, maintenanceKcal, rampKcal, correcting, ageOn } from '../domain/targets.js';
-import { measuredTdee } from '../domain/energy.js';
-import { lossStart, zone, maintainWeeks, lightOn } from '../domain/phase.js';
-import { sortedWeights, rate4w, measureDue, activityWeek, weekStart, ACTIVITY_GOAL, logMarks } from '../domain/stats.js';
-import { upcoming } from '../domain/occasions.js';
-import { today, parse, addDays, diffDays, lateNight } from '../lib/dates.js';
-import { perUnit } from '../domain/recipe.js';
+import { effectiveTargets } from '../domain/targets.js';
+import { today } from '../lib/dates.js';
 import { tagsOf, TAGS_KEY } from '../domain/health.js';
-import { toBuy } from '../domain/shopping.js';
-import { forAI, sheetsOf } from '../domain/labs.js';
-import * as shop from '../data/shop.js';
-import { TIPS } from '../data/tips.js';
-import { tipOfDay } from '../domain/tips.js';
 
 const URL_ = `${SUPABASE_URL}/functions/v1/hooshvareh`;
 const SEED_NAMES = new Set(SEED_FOODS.map(f => f.name));
@@ -32,10 +20,6 @@ export const aiOnline = () => !!getToken && navigator.onLine !== false;
 // The signed-in person's access token, for the app's other Edge Function (reminders).
 export const authToken = async () => (getToken ? getToken() : null);
 
-// The diet plan («رژیم») is not sent: since the rebuilt «امروز» (2026-11-17) nobody sees a plan,
-// and an old plan with no ticks made the assistant talk about a plan they can't open (and paid
-// for a few thousand tokens with every message). Removed from the AI on 2026-11-18.
-
 // Profile keys that only remember the app's own screens, not the person: they cost tokens with
 // every request and say nothing about them («game» is the removed game's save, about 4,000
 // characters). Everything else in the profile (the questionnaire, conditions, medications,
@@ -43,112 +27,22 @@ export const authToken = async () => (getToken ? getToken() : null);
 const SCREEN_ONLY = ['game', 'toolsOrder', 'newsSeen', 'newsShown', 'beta', 'mode', 'planKcal', 'onboarded', 'kidneyAsked', 'glucoseMedsAsked', 'tipOff', 'rewardPlan', 'rewardsSeen'];
 const profileForAI = p => (p ? Object.fromEntries(Object.entries(p).filter(([k]) => !SCREEN_ONLY.includes(k))) : p);
 
-// How they really eat (domain/pattern.js).
-function patternContext(s, t) {
-  const m = eatingPattern(s.entries, s.ai_notes, t);
-  if (!m.ready) return null;
-  const { days, eaten, shares, usual } = m;
-  return { days, eaten, shares, usual };
-}
-
-// Where they are on the road: the phase, the goal, how long they have been losing; in
-// maintenance the band, the climb or correction, light logging and where the weight sits now.
-function phaseContext(s, p, t) {
-  if (!p) return null;
-  const phase = phaseOn(p, t);
-  const since = lossStart(p);
-  const z = zone(p, sortedWeights(s.weights), t);
-  const m = phase === 'maintain';
-  return {
-    phase, goalKg: Number(p.goalKg) || null, breakUntil: phase === 'break' ? p.breakUntil : null,
-    maintainFrom: m ? p.maintainFrom || null : null,
-    lossWeeks: phase === 'loss' && since ? Math.floor(diffDays(t, since) / 7) : null,
-    maintenance: maintenanceKcal(p) || null,
-    ...(m ? {
-      weeks: maintainWeeks(p, t), climb: rampKcal(p, t), correctUntil: correcting(p, t) ? p.correctUntil : null,
-      lightLog: !!p.lightLog, lightNow: lightOn(p, sortedWeights(s.weights), t),
-      band: z ? { lo: z.lo, hi: z.hi } : null, zone: z ? { zone: z.zone, avg: Math.round(z.avg * 10) / 10 } : null,
-    } : {}),
-  };
-}
-
-// Minutes of activity: the last four weeks day by day, this week's total and the goal.
-function activityContext(s, p, t) {
-  const from = addDays(t, -27);
-  return {
-    days: s.activity.filter(a => a.day >= from && a.day <= t).sort((a, b) => (a.day < b.day ? -1 : 1)).map(({ day, minutes }) => ({ day, minutes })),
-    week: activityWeek(s.activity, weekStart(t)),
-    goal: ACTIVITY_GOAL[phaseOn(p, t)] || 150,
-  };
-}
-
-// What the body really uses, measured from the log (or what is still missing for that).
-function energyContext(s, p, t) {
-  if (!p?.startDate) return null;
-  const w = sortedWeights(s.weights);
-  const formula = computeTargets({ ...p, weightKg: w.length ? Number(w[w.length - 1].kg) : p.targets?.baseWeight }).tdee;
-  const m = measuredTdee(s.entries, s.weights, { day: t, startDate: p.startDate, formula, marks: logMarks(s.ai_notes), body: { sex: p.sex, age: ageOn(p, t), heightCm: p.heightCm } });
-  return { ...m, formula: Number.isFinite(formula) ? formula : null, source: p.targets?.manualKcal ? 'manual' : p.targets?.source || 'formula' };
-}
-
-// what «پیشرفت» shows above the weight chart: the change from the first weigh-in and the 4-week pace
-// (a straight line through the last 28 days, rate4w), with the same rounding
-function trendContext(weights, t) {
-  const w = sortedWeights(weights);
-  if (w.length < 2) return null;
-  const r2 = x => Math.round(x * 100) / 100;
-  const rate = rate4w(w, t);
-  return { first: w[0].day, last: w[w.length - 1].day, kg: Number(w[w.length - 1].kg), change: r2(w[w.length - 1].kg - w[0].kg), rate4w: rate == null ? null : r2(rate) };
-}
-
 function context() {
   const s = store.get();
   const tagNote = s.ai_notes.find(n => n.key === TAGS_KEY)?.data || {};
   const recipeOf = f => s.ai_notes.find(n => n.kind === 'recipe' && n.data?.food_id === f.id)?.data || null;
   const p = store.profile();
-  const t = today();
-  const d = new Date();
   return {
-    today: t,
-    todayFa: new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(parse(t)),
-    now: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
-    // after midnight, before the app's day starts at 5 am: `today` is still the day that is ending
-    ...(lateNight() ? { lateNight: true } : {}),
+    today: today(),
     profile: profileForAI(p),
     targets: p ? effectiveTargets(p) : null,
-    // own: added by the person, not one of the app's starter foods; the diet plan favours these
+    // own: added by the person, not one of the app's starter foods
     // tags: what the food is for their medical conditions (js/domain/health.js), when known
     foods: s.foods.map(f => {
       const { id, name, category, unit, grams, kcal, protein, is_veg, created_at, unit2, grams2 } = f;
       const tags = tagsOf(f, tagNote, SEED_NAMES, recipeOf);
       return { id, name, category, unit, grams, kcal, protein, is_veg, created_at, ...(unit2 ? { unit2, grams2 } : {}), ...(SEED_NAMES.has(name) ? {} : { own: true }), ...(tags?.length ? { tags } : {}) };
     }),
-    // ids are not shown to the model; the Edge Function needs them to point a correction at a record
-    entries: s.entries.map(({ id, day, meal, name, qty, unit, kcal, protein, is_veg, created_at }) => ({ id, day, meal, name, qty, unit, kcal, protein, is_veg, created_at })),
-    // what they said about a day's log: true «ثبت کامل» (all they ate, even one meal), false «ثبت ناقص»
-    logdays: Object.fromEntries(logMarks(s.ai_notes)),
-    weights: s.weights.map(({ day, kg }) => ({ day, kg })),
-    // the figures «پیشرفت» shows, so the assistant quotes the same ones instead of working out its own
-    trend: trendContext(s.weights, t),
-    waists: s.waists.map(({ day, cm }) => ({ day, cm })),
-    // what the check-in asks for today (the two are entered together on «پیشرفت»)
-    measure: p ? (({ weigh, waist }) => ({ weigh, waist }))(measureDue(s.weights, s.waists, p, t, p.reminders?.weigh?.every)) : null,
-    phase: phaseContext(s, p, t),
-    activity: p ? activityContext(s, p, t) : null,
-    // yearly occasions and their own events in the coming week
-    occasions: upcoming(t, s.motivations).map(({ name, day, inDays, days }) => ({ name, day, inDays, days })),
-    energy: energyContext(s, p, t),
-    motivations: s.motivations.map(({ kind, title, note, day, image_path }) => ({ kind, title, note, day, image_path: image_path ? 1 : null })),
-    pattern: patternContext(s, t),
-    // their own recipes, as one unit of the finished dish and what goes in it
-    recipes: s.ai_notes.filter(n => n.kind === 'recipe' && n.data?.items?.length).map(({ data: r }) => ({ name: r.name, ...perUnit(r), in_bank: s.foods.some(f => f.id === r.food_id), items: r.items.map(i => `${i.name} ${Math.round(i.grams)} g`) })),
-    // «لیست خرید» of the whole family: what is still waiting to be bought, and for whom
-    shopping: toBuy(shop.list()).map(({ name, amount, who, me }) => ({ name, amount, for: me ? 'them' : who })),
-    // «آزمایش خون»: the newest value of every test, with the one before it
-    labs: forAI(sheetsOf(s.ai_notes), p?.sex),
-    notes: s.ai_notes.filter(n => !['thread', 'plan', 'pick', 'mag', 'recipe', 'shop', 'tags', 'logday', 'lab'].includes(n.kind)).map(({ key, text, created_at }) => ({ key, text, created_at })),
-    // «نکته‌ی امروز» as it shows on «امروز» (ui/tip.js), unless they turned it off
-    tip: (x => (x ? { title: x.title, body: x.body } : null))(p && !p.tipOff ? tipOfDay(TIPS, p, t) : null),
   };
 }
 
@@ -172,41 +66,12 @@ async function post(body) {
   return res;
 }
 
-// One-shot modes: estimate, label, recipe, title, food_tags. Resolves to the result object.
+// Modes: estimate, recipe, food_tags. Resolves to the result object.
 export async function ask(mode, input = {}) {
   const res = await post({ mode, input });
   const j = await res.json();
   if (!j.result) throw new Error(j.error || 'هوشواره جواب نداد.');
   return j.result;
-}
-
-/*
-  Chat: messages are [{ role, content }] oldest first. Calls onText(delta) as the reply
-  streams and onAction(proposal) for each proposed change. Resolves when the reply ends.
-  `images` (base64 JPEGs) are the photos sent with the last message.
-*/
-export async function chat(messages, { onText, onAction, images = [] }) {
-  const res = await post({ mode: 'chat', messages, ...(images.length ? { images } : {}) });
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  let errored = null;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i); buf = buf.slice(i + 1);
-      if (!line.trim()) continue;
-      let ev;
-      try { ev = JSON.parse(line); } catch { continue; }
-      if (ev.t === 'text') onText(ev.v);
-      else if (ev.t === 'action') onAction(ev.v);
-      else if (ev.t === 'error') errored = ev.v;
-    }
-  }
-  if (errored) throw new Error(errored);
 }
 
 /* ---------------- shared bits for the screens ---------------- */

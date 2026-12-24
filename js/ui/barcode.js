@@ -4,14 +4,13 @@
   The camera is read with the browser's BarcodeDetector (Android Chrome has one); where it
   is missing (iPhone) a ZXing WebAssembly polyfill is loaded from the CDN on first use.
   The product is looked up on Open Food Facts; when it isn't there (most Iranian brands
-  aren't) Hooshvareh can read a photo of the nutrition label instead.
+  aren't) they type the pack's numbers, or give a photo of the label to the assistant they
+  connected (MCP): the app itself reads no photos (2026-12-24).
 */
-import { validBarcode, offFood, labelFood } from '../domain/barcode.js';
+import { validBarcode, offFood } from '../domain/barcode.js';
 import { GRAM } from '../data/seedFoods.js';
 import { fa, faDigits } from '../lib/fa.js';
 import { toast, icon } from './dom.js';
-import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
-import { pickPhoto, foodPhoto, cameraIcon } from './photo.js';
 
 const POLYFILL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.0.8/dist/es/ponyfill.js';
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
@@ -113,7 +112,7 @@ export const barcodeBox = code => `<div class="bc-box" data-bc><p class="small m
 /*
   Looks the code up and fills the form (name if empty, unit, weight, kcal, protein, and
   category / veg where the form has them). When the product or its numbers aren't found,
-  offers to photograph the label for Hooshvareh. onFill(food) hears every fill (a form
+  says what to do instead. onFill(food) hears every fill (a form
   without a category field can keep the product's category that way).
 */
 export async function fillFromBarcode(root, F, units, code, onFill) {
@@ -128,39 +127,18 @@ export async function fillFromBarcode(root, F, units, code, onFill) {
     onFill?.(f);
     msg.textContent = `· ${src}: هر ۱۰۰ گرم ${fa(f.kcal100)} کالری، ${fa(f.protein100, 1)} گرم پروتئین. با برچسب بسته چک کن.`;
   };
-  const offerLabel = text => {
-    msg.textContent = `· ${text}`;
-    if (!aiAvailable() || box.querySelector('[data-label]')) return;
-    box.insertAdjacentHTML('beforeend', `<button type="button" class="btn ai-btn block" data-label>${cameraIcon} از جدول ارزش غذایی عکس بگیر؛ هوشواره بخواند</button><p class="muted small ai-est-note" hidden></p>`);
-    const btn = box.querySelector('[data-label]');
-    btn.onclick = async () => {
-      const file = await pickPhoto();
-      if (!file || !btn.isConnected) return;
-      const label = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = `${sparkle()} هوشواره دارد برچسب را می‌خواند…`;
-      try {
-        const shot = await foodPhoto(file);
-        URL.revokeObjectURL(shot.url);
-        const r = await ask('label', { image: shot.b64, name: F.name.value.trim() });
-        const f = r.found && labelFood({ name: r.name, kcal100: r.kcal_100, protein100: r.protein_100, packG: r.pack_g, category: r.category, is_veg: r.is_veg });
-        const note = box.querySelector('.ai-est-note');
-        if (f) fill(f, 'از روی برچسب');
-        if (note) { note.textContent = r.note; note.hidden = !r.note; }
-        if (!f) toast('عددهای برچسب خوانده نشد');
-      } catch (x) { toast(x.message || 'عکس خوانده نشد'); }
-      btn.disabled = false;
-      btn.innerHTML = label;
-    };
+  // not found: the numbers are on the pack; the assistant they connected (MCP) can read them off a photo
+  const notFound = text => {
+    msg.textContent = `· ${text} عددهای روی بسته را بنویس، یا عکس برچسب را به دستیار وصل‌شده‌ات بده.`;
   };
 
   let p;
-  try { p = await lookupBarcode(code); } catch { return offerLabel('بانک جهانی محصولات در دسترس نبود.'); }
+  try { p = await lookupBarcode(code); } catch { return notFound('بانک جهانی محصولات در دسترس نبود.'); }
   const f = offFood(p);
   if (f) return fill(f, 'از Open Food Facts');
   if (p) {
     const named = offFood({ ...p, nutriments: { 'energy-kcal_100g': 0 } })?.name;
     if (named && !F.name.value.trim()) F.name.value = named;
   }
-  offerLabel(p ? 'پیدا شد ولی کالری‌اش ثبت نشده.' : 'این محصول در بانک جهانی محصولات نیست.');
+  notFound(p ? 'پیدا شد ولی کالری‌اش ثبت نشده.' : 'این محصول در بانک جهانی محصولات نیست.');
 }

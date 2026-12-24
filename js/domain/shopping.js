@@ -40,12 +40,6 @@ export function shopAdd(list, incoming, foods = [], at = new Date().toISOString(
   return out;
 }
 
-// The items still to buy that `names` point at (for «خریدم» said in the chat).
-export function shopMatch(list, names) {
-  const want = (names || []).map(norm).filter(Boolean);
-  return toBuy(list).filter(i => want.some(w => norm(i.name) === w || norm(i.name).includes(w) || w.includes(norm(i.name))));
-}
-
 // Bank foods waiting to be bought, by id.
 
 // «شیر (۲ بطری)» lines, for sharing the list with someone.
