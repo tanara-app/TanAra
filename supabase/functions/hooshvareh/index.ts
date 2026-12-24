@@ -6,9 +6,8 @@
               propose new records and also corrections (edit / delete) of existing ones.
     estimate  calories / protein / weight of one unit for a food the bank doesn't have
     label     a packaged food's nutrition label, read from a photo (when its barcode wasn't found)
-    recipe    a home recipe as ingredients by weight (the app adds it up): theirs written
-              down from text or a photo, a lighter version of one, or a new and simple
-              dish to try that fits what is left of the day
+    recipe    a lighter or higher-protein version of one of their recipes, as ingredients by
+              weight (the app adds it up)
     title     a short name for a chat conversation
     food_tags    health tags (purine, sugary, fatty…) of the foods they added or wrote as recipes
 
@@ -352,13 +351,6 @@ const RECIPE_RULES = `How to write the recipe down:
 - unit and servings: the household unit the finished dish is served by and how many of them the whole pot gives. cooked_grams: a realistic weight of the whole finished dish (rice and legumes take up water, stews cook down).
 - steps: 3–7 short Persian steps a home cook can follow.
 - note: one or two short Persian sentences to them, as described above.`;
-// what they can ask of a suggested dish (the chips in «غذای تازه»)
-const RECIPE_WANTS: Record<string, string> = {
-  quick: "on the plate in 15 minutes or less",
-  protein: "as high in protein as a normal dish can be",
-  nomeat: "no meat, chicken or fish (eggs, dairy and legumes are fine)",
-  nocook: "no cooking at all, or only a kettle or a toaster",
-};
 const recipeText = (b: any) => `«${String(b?.name || "").slice(0, 100)}» — the whole pot gives ${Number(b?.servings) || 1} ${String(b?.unit || "پرس").slice(0, 30)}${Number(b?.cooked_grams) > 0 ? `, about ${Math.round(Number(b.cooked_grams))} g cooked` : ""}
 Ingredients (name | grams | kcal per 100 g | protein per 100 g):
 ${(b?.items || []).slice(0, 40).map((x: any) => `${String(x.name).slice(0, 80)} | ${r1(x.grams)} | ${r1(x.kcal100)} | ${r1(x.protein100)}`).join("\n")}
@@ -607,10 +599,9 @@ function correction(tool: string, input: any, c: Ctx, toId: Map<string, string>)
 const str = (d = "") => ({ type: "string", description: d });
 // `data`: the sections this mode needs — nothing else is sent. `shared`: sections that stay
 // the same between calls made in a row (the food bank); only those are worth caching.
-// `image`: the request carries a photo (input.image, base64 JPEG) for the model to look at;
-// "optional" when the mode also works without one.
+// `image`: the request carries a photo (input.image, base64 JPEG) for the model to look at.
 type OneShot = {
-  effort: string; max_tokens?: number; schema: any; prompt: (i: any, c: Ctx) => string; image?: boolean | "optional";
+  effort: string; max_tokens?: number; schema: any; prompt: (i: any, c: Ctx) => string; image?: boolean;
   system?: string; shared?: (S: Sections) => string[]; data?: (S: Sections, i: any) => string[];
 };
 const ONE_SHOT: Record<string, OneShot> = {
@@ -692,44 +683,24 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
   },
   recipe: {
     effort: "medium",
-    image: "optional",
     shared: (S) => [S.foods()],
-    data: (S, i) => i.base ? [S.profile(), S.targets()] : i.have != null ? [S.recipes(), S.now(), S.profile(), S.targets(), S.phase(), S.today()] : [],
+    data: (S) => [S.profile(), S.targets()],
     schema: {
       type: "object",
       properties: {
         ...RECIPE_PROPS,
         note: str("one or two short Persian sentences to them"),
         minutes: { type: "integer", description: "total time from start to plate, in minutes" },
-        changes: { type: "array", items: str("one change, a short Persian line"), description: "only for a lighter / higher-protein version; otherwise empty" },
+        changes: { type: "array", items: str("one change, a short Persian line"), description: "what was changed" },
       },
       required: [...Object.keys(RECIPE_PROPS), "note", "minutes", "changes"], additionalProperties: false,
     },
-    prompt: (i) => {
-      if (i.base) return `This is one of their own recipes:
+    prompt: (i) => `This is one of their own recipes:
 ${recipeText(i.base)}
 
 Make a ${i.goal === "protein" ? "higher-protein version of it: more protein in one unit, without more calories" : "lighter version of it: fewer calories in one unit"}. It must stay recognisably the same dish and something they would still enjoy: change what matters most (the oil, a fatty cut, sugar, the share of rice or bread, more vegetables or a leaner protein) and leave the rest alone. No extremes: roughly 15–30% better is the aim. Keep the same name, the same unit and a similar yield. In "changes" list each change as one short Persian line («روغن از ۶ قاشق به ۳ قاشق»), most important first. Respect allergies, dislikes (profile.planPrefs) and medical conditions in the profile. note: what stays the same in taste, or what to watch while cooking it this way.
 
-${RECIPE_RULES}`;
-      if (i.have != null) {
-        const want = (i.want || []).map((k: string) => RECIPE_WANTS[k]).filter(Boolean);
-        return `They want a NEW and SIMPLE dish to cook for ${MEALS[i.meal] || "a meal"} today, for ${Math.round(Number(i.people)) || 2} ${Number(i.people) === 1 ? "person" : "people"}: something they do not already make, that an ordinary home cook gets right the first time.${String(i.have).trim() ? ` They wrote (what they have at home, or what they feel like): «${String(i.have).slice(0, 600)}» — build on it.` : ""}${want.length ? ` They asked for: ${want.join("; ")}.` : ""}
-
-Suggest ONE dish:
-- New to them: not a dish that is already in their food bank or their recipes (both are in the data; those are what they eat now), and not just one of them renamed. It may come from any cuisine as long as it suits an Iranian palate.
-- Simple: at most 6 ingredients that carry calories (pantry basics — oil, onion, garlic, spices, salt, tomato paste, lemon — do not count), all sold in an ordinary Iranian supermarket, one pan or pot, 3–5 steps, no special equipment or technique. minutes: the honest total time from start to plate, 30 or less unless the dish cannot be done faster.
-- Fits their day: write it with unit «پرس» and servings = the number of people, so that one پرس is one person's whole meal of about ${Math.round(Number(i.kcal)) || 450} kcal (within 10%: do the arithmetic, the app recomputes it). If rice or bread normally goes with it, put it in the recipe so the پرس is the complete meal. As much protein as the dish realistically allows, looking at what is left of today's protein target, and vegetables where they fit. Go easy on the oil and say the amount in the steps.${(i.avoid || []).length ? `\n- Not any of these, which you already suggested: ${i.avoid.slice(0, 10).map((n: string) => `«${String(n).slice(0, 60)}»`).join("، ")}. Go for a clearly different kind of dish.` : ""}
-Respect profile.planPrefs (dislikes, allergies, notes) and medical conditions in the profile strictly. note: one sentence on why it is worth trying and how it fits their day. "changes": empty.
-
-${RECIPE_RULES}`;
-      }
-      return `They cook this at home and want to know what it really holds: ${String(i.text || "").trim() ? `«${String(i.text).slice(0, 2000)}»` : "(see the photo)"}${i.image ? "\nThe photo that comes with it shows the recipe (handwritten, a screenshot, a page of a book) or the ingredients; read it together with the text, and trust the text where they differ." : ""}
-
-Write it down exactly as they make it: keep every amount they gave and do not make it healthier. Where an amount is missing, assume what an Iranian home cook would usually use for that many people (be realistic about oil: slightly high rather than low). If they gave only the name of a dish, write the usual home recipe for 4 people. note: say which amounts you assumed, so they can correct them. If this is not a dish or a recipe at all, return an empty items list and say so in the note. "changes": empty.
-
-${RECIPE_RULES}`;
-    },
+${RECIPE_RULES}`,
   },
   title: {
     effort: "low",
@@ -811,8 +782,7 @@ function refusalText() {
 
 async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
   const m = ONE_SHOT[mode];
-  const image = m.image && input?.image != null;
-  if ((m.image === true || image) && !okImage(input?.image)) return json({ error: "عکس درست نرسید؛ دوباره امتحان کن." }, 400);
+  if (m.image && !okImage(input?.image)) return json({ error: "عکس درست نرسید؛ دوباره امتحان کن." }, 400);
   const S = sections(ctx);
   const prompt = m.prompt(input || {}, ctx);
   const res: any = await anthropic.beta.messages.create({
@@ -822,7 +792,7 @@ async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
     fallbacks: "default",
     system: m.system || systemBlocks(block(m.shared?.(S) || []), block(m.data?.(S, input || {}) || []), NOTE),
     output_config: { effort: m.effort, format: { type: "json_schema", schema: m.schema } },
-    messages: [{ role: "user", content: image ? [imageBlock(input.image), { type: "text", text: prompt }] : prompt }],
+    messages: [{ role: "user", content: m.image ? [imageBlock(input.image), { type: "text", text: prompt }] : prompt }],
   } as any);
   use.add(mode, res);
   if (res.stop_reason === "refusal") return json({ error: refusalText() }, 422);

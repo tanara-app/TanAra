@@ -816,7 +816,6 @@ body.kb .toast, body.chat-mode .toast { bottom: calc(var(--nav-h) + var(--safe-b
 .card > .tiles:last-child { margin-bottom: 0; }
 
 /* photos: a recipe's and the chat's */
-.photo-prev.shot { width: 100%; height: auto; max-height: 240px; margin: 4px 0 8px; }
 .ai-btn svg, .shot-tag svg { vertical-align: -5px; }
 .attach { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .attach:active { color: var(--ai); border-color: var(--ai); }

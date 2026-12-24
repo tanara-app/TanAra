@@ -3,25 +3,20 @@
   the pot up (js/domain/recipe.js) and a saved recipe can be a bank food, so the calories of
   one کفگیر are those of *their* pot.
 
-  Hooshvareh's part (mode `recipe`): suggest a new, simple dish sized to what is left of
-  today (the main use), write their own recipe down from text or a photo, or make one lighter. It only
-  names ingredients and grams; the numbers on screen are computed here.
+  Hooshvareh's part: make a recipe lighter (mode `recipe`; it only names ingredients and grams, the
+  numbers on screen are computed here) and estimate one ingredient in the form (mode `estimate`).
 
   A recipe is an ai_note with key `recipe:<id>`; data.food_id links it to its bank food.
 */
 import * as store from '../data/store.js';
 import { CATEGORIES, UNITS, GRAM } from '../data/seedFoods.js';
 import { recipeFrom, recipeItems, recipeTotals, perUnit, recipeFood } from '../domain/recipe.js';
-import { MEALS, entriesOn, totals } from '../domain/stats.js';
-import { effectiveTargets } from '../domain/targets.js';
-import { SLOTS } from '../domain/plan.js';
-import { fa, esc, parseNum, round50 } from '../lib/fa.js';
+import { fa, esc, parseNum } from '../lib/fa.js';
 import { today, mealForNow } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, icon } from './dom.js';
 import { cheer } from './mascot.js';
 import { foodMeta, mountAmount } from './units.js';
 import { mealSeg, bindMeal } from './logFood.js';
-import { pickPhoto, foodPhoto, cameraIcon } from './photo.js';
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { pickForShopping } from './shopping.js';
 
@@ -62,18 +57,13 @@ export function recipesPanel(box, onChange) {
   const draw = () => {
     const list = recipes();
     box.innerHTML = `
-      ${aiAvailable() ? `
-        <button class="btn primary block big" data-idea>${sparkle()} یک غذای تازه و ساده پیشنهاد بده</button>
-        <button class="btn block ai-btn" data-mine>${sparkle()} رسپی خودم را حساب کن</button>` : ''}
-      <button class="btn block" data-new>${icon.plus} رسپی دستی</button>
+      <button class="btn primary block big" data-new>${icon.plus} رسپی تازه</button>
       <div class="food-list bank">${list.map(r => `
         <button class="food-row" data-id="${r.id}">
           <span class="fname">${esc(r.name)}</span>
           <span class="fmeta">${foodMeta(perUnit(r))}${bankFood(r) ? ' · در بانک غذا' : ''}</span>
-        </button>`).join('') || `<div class="empty">هنوز رسپی‌ای نداری.${aiAvailable() ? ' هوشواره غذای تازه و ساده‌ای پیشنهاد می‌دهد که در کالری امروزت جا شود؛ هر کدام را پسندیدی نگه دار.' : ''}</div>`}</div>`;
+        </button>`).join('') || `<div class="empty">هنوز رسپی‌ای نداری.</div>`}</div>`;
     const done = () => { draw(); onChange?.(); };
-    box.querySelector('[data-mine]')?.addEventListener('click', () => openMine(done));
-    box.querySelector('[data-idea]')?.addEventListener('click', () => openIdea(done));
     box.querySelector('[data-new]').onclick = () => openRecipeForm(null, done);
     box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openRecipe(recipes().find(r => r.id === b.dataset.id), { onChange: done }));
   };
@@ -92,10 +82,10 @@ const numbers = r => {
 
 /*
   Shows a recipe. A saved one can be logged («پختم»), made lighter, edited or deleted. A draft
-  (fresh from Hooshvareh, not saved yet) is kept or thrown away: `another` asks for a different
-  suggestion, `base` is the recipe a lighter version was made from, `changes` what was changed.
+  (a lighter version from Hooshvareh, not saved yet) is kept or thrown away: `base` is the recipe
+  it was made from, `changes` what was changed.
 */
-export function openRecipe(recipe, { draft = false, another = null, base = null, changes = [], onChange } = {}) {
+export function openRecipe(recipe, { draft = false, base = null, changes = [], onChange } = {}) {
   let r = recipe;
   sheet.open(body => {
     const draw = () => {
@@ -111,9 +101,8 @@ export function openRecipe(recipe, { draft = false, another = null, base = null,
         ${r.steps?.length ? `<h3 class="list-h">روش پخت</h3><ol class="recipe-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
         <div class="stack recipe-acts">${draft ? `
           <label class="check"><input type="checkbox" data-bank checked><span>در بانک غذا هم باشد<small class="muted">تا در ثبت غذا و رژیم بیاید</small></span></label>
-          <button class="btn primary block big" data-keep>${base ? 'جایگزین رسپی قبلی کن' : 'ذخیره در رسپی‌ها'}</button>
-          ${base ? '<button class="btn block" data-keep-new>جدا ذخیره کن</button>' : ''}
-          ${another ? `<button class="btn block ai-btn" data-another>${sparkle()} یک پیشنهاد دیگر</button>` : ''}
+          <button class="btn primary block big" data-keep>جایگزین رسپی قبلی کن</button>
+          <button class="btn block" data-keep-new>جدا ذخیره کن</button>
           <button class="btn block" data-edit>${icon.edit} اول ویرایشش کنم</button>` : `
           <button class="btn primary block big" data-cooked>پختم</button>
           <div class="recipe-tools">
@@ -129,9 +118,8 @@ export function openRecipe(recipe, { draft = false, another = null, base = null,
         saveRecipe({ ...r, id, food_id: id ? base.food_id : null }, { toBank: body.querySelector('[data-bank]').checked });
         sheet.close(); toast('رسپی ذخیره شد'); onChange?.();
       };
-      on('[data-keep]', () => keep(base?.id));
+      on('[data-keep]', () => keep(base.id));
       on('[data-keep-new]', () => keep(null));
-      on('[data-another]', () => { sheet.close(); another(); });
       on('[data-edit]', () => {
         if (draft) { sheet.close(); return openRecipeForm({ ...r, id: null, food_id: null }, onChange); }
         openRecipeForm(r, () => { r = recipes().find(x => x.id === r.id) || r; draw(); onChange?.(); });
@@ -199,119 +187,6 @@ function openCooked(r, onChange) {
       onChange?.();
     };
   });
-}
-
-/* ---------------- Hooshvareh: my own recipe, from text or a photo ---------------- */
-
-function openMine(onChange) {
-  let shot = null;
-  sheet.open(body => {
-    const draw = (text = '') => {
-      body.innerHTML = `
-        <div class="sheet-head"><h2>رسپی خودم</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <form class="stack" novalidate>
-          <label class="field"><span>اسم غذا و موادش را بنویس، هر جور راحتی</span><textarea name="text" rows="5" placeholder="مثلاً قورمه‌سبزی برای ۶ نفر: ۴۰۰ گرم گوشت، ۱ کیلو سبزی، ۱ لیوان لوبیا قرمز، ۵ قاشق روغن">${esc(text)}</textarea></label>
-          ${shot ? `<img class="photo-prev shot" src="${shot.url}" alt="">` : ''}
-          <button type="button" class="btn block" data-photo>${cameraIcon} ${shot ? 'عکس دیگر' : 'عکس رسپی یا اسکرین‌شات'}</button>
-          <button class="btn primary block big">${sparkle()} حساب کن</button>
-          <p class="muted small">هر چه مقدارها دقیق‌تر باشد (مخصوصاً روغن)، عدد دقیق‌تر است. مقداری را که ننویسی هوشواره مقدار معمول فرض می‌کند و می‌گوید کدام‌ها را فرض کرده.</p>
-        </form>`;
-      const form = body.querySelector('form');
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-photo]').onclick = async () => {
-        const file = await pickPhoto('ask');
-        if (!file || !body.isConnected) return;
-        try { shot = await foodPhoto(file); draw(form.elements.text.value); } catch { toast('عکس خوانده نشد'); }
-      };
-      form.onsubmit = async e => {
-        e.preventDefault();
-        const t = form.elements.text.value.trim();
-        if (!t && !shot) return toast('اسم غذا یا موادش را بنویس');
-        wait(body, 'رسپی خودم', 'هوشواره دارد مواد را وزن می‌کند…');
-        try {
-          const raw = await ask('recipe', { text: t, ...(shot ? { image: shot.b64 } : {}) });
-          if (!body.isConnected) return;
-          const r = recipeFrom(raw, store.get().foods);
-          if (!r) { toast(raw.note || 'رسپی‌ای از این درنیامد.'); return draw(t); }
-          sheet.close();
-          openRecipe(r, { draft: true, onChange });
-        } catch (x) {
-          toast(x.message);
-          if (body.isConnected) draw(t);
-        }
-      };
-    };
-    draw();
-  }, { tall: true });
-}
-
-/* ---------------- Hooshvareh: a new, simple dish to try ---------------- */
-
-const MEAL_SLOT = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'snack2' };
-const WANTS = { quick: 'زیر ۱۵ دقیقه', protein: 'پرپروتئین', nomeat: 'بدون گوشت', nocook: 'بدون پخت‌وپز' };
-
-// Calories one serving should have: that meal's share of the day, less when little is left
-// of today (but never a starvation plate).
-function mealBudget(meal) {
-  const p = store.profile();
-  if (!p) return 450;
-  const t = effectiveTargets(p);
-  const share = round50(t.kcal * SLOTS[MEAL_SLOT[meal]].share);
-  const left = t.kcal - totals(entriesOn(store.get().entries, today())).kcal;
-  return Math.max(round50(share * 0.6), Math.min(share, round50(left)));
-}
-
-function openIdea(onChange) {
-  let meal = mealForNow();
-  const want = new Set();
-  const seen = []; // dishes already suggested this round
-  sheet.open(body => {
-    const draw = (have = '', people = 1) => {
-      body.innerHTML = `
-        <div class="sheet-head"><h2>غذای تازه</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        ${mealSeg(meal)}
-        <p class="muted small center" data-budget></p>
-        <form class="stack" novalidate>
-          <div class="chat-sugg" data-want>${Object.entries(WANTS).map(([k, l]) => `<button type="button" class="chip-btn${want.has(k) ? ' on' : ''}" data-v="${k}">${l}</button>`).join('')}</div>
-          <label class="field"><span>چیزی در خانه داری یا هوس چیزی کرده‌ای؟ <em>اختیاری</em></span><textarea name="have" rows="2" placeholder="مثلاً سینه‌ی مرغ و قارچ دارم؛ یا: یک چیز تند">${esc(have)}</textarea></label>
-          <label class="field"><span>برای چند نفر؟</span><input name="people" inputmode="numeric" value="${fa(people)}"></label>
-          <button class="btn primary block big">${sparkle()} پیشنهاد بده</button>
-          <p class="muted small">غذایی که تا حالا نپخته‌ای، با چند ماده‌ی معمولی و چند مرحله‌ی کوتاه. اگر نپسندیدی «یک پیشنهاد دیگر» بزن.</p>
-        </form>`;
-      const form = body.querySelector('form');
-      const budget = () => { body.querySelector('[data-budget]').textContent = `برای ${MEALS[meal]}ِ امروز حدود ${fa(mealBudget(meal))} کالری جا داری؛ پیشنهاد در همین اندازه است.`; };
-      budget();
-      bindMeal(body, v => { meal = v; budget(); });
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-want]').onclick = e => {
-        const b = e.target.closest('[data-v]');
-        if (!b) return;
-        want.has(b.dataset.v) ? want.delete(b.dataset.v) : want.add(b.dataset.v);
-        b.classList.toggle('on', want.has(b.dataset.v));
-      };
-      form.onsubmit = e => {
-        e.preventDefault();
-        const n = parseNum(form.elements.people.value);
-        suggest(form.elements.have.value.trim(), n >= 1 && n <= 20 ? Math.round(n) : 1);
-      };
-    };
-    async function suggest(have, people) {
-      wait(body, 'غذای تازه', 'هوشواره دارد یک غذای ساده برایت پیدا می‌کند…');
-      try {
-        const raw = await ask('recipe', { have, people, meal, kcal: mealBudget(meal), want: [...want], avoid: seen });
-        if (!body.isConnected) return;
-        const r = recipeFrom(raw, store.get().foods);
-        if (!r) { toast(raw.note || 'پیشنهادی درنیامد.'); return draw(have, people); }
-        seen.push(r.name);
-        sheet.close();
-        openRecipe(r, { draft: true, onChange, another: () => sheet.open(b => { body = b; suggest(have, people); }, { tall: true }) });
-      } catch (x) {
-        toast(x.message);
-        if (body.isConnected) draw(have, people);
-      }
-    }
-    draw();
-  }, { tall: true });
 }
 
 /* ---------------- the form: write or correct a recipe by hand ---------------- */
