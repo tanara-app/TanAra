@@ -127,7 +127,7 @@
 
 - **تابع:** `npx supabase functions deploy mcp --project-ref whmzjvmeyxdoqjtkukix --no-verify-jwt --yes`. **`verify_jwt` خاموش** بماند (401ِ
   شروع ورود باید از خود تابع بیاید). بی login CLI: ابزار `deploy_edge_function` با `index.ts` یک‌خطی که فایل raw همان کامیت را import کند.
-- **آخرین استقرار:** `mcp` نسخه‌ی ۱۵، کامیت 9461a9f (۲۰۲۶-۱۲-۲۳).
+- **آخرین استقرار:** `mcp` کامیت e4ced5f (۲۰۲۶-۱۲-۲۴).
 - **واسطه‌ی Cloudflare** ([workers/mcp/index.js](workers/mcp/index.js)، `tanara-mcp`، تست [tests/mcpProxy.test.js](tests/mcpProxy.test.js)):
   well-known را خودش جواب می‌دهد و بقیه را به تابع می‌فرستد. فقط وقتی خود واسطه عوض شود: از `workers/mcp/` با `npx wrangler@4 deploy`
   (Wrangler فقط روی `m.b.a` وارد است؛ login تازه را کاربر خودش می‌زند).

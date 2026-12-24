@@ -8,6 +8,7 @@ alter table archive.ai_notes_thread_20261224 enable row level security;
 alter table archive.chat_20261224 add foreign key (user_id) references auth.users(id) on delete cascade;
 alter table archive.ai_notes_thread_20261224 add foreign key (user_id) references auth.users(id) on delete cascade;
 
+-- NOT RUN YET (2026-12-24): the part above ran; these two wait for the owner's yes in the confirmation Supabase asks for.
 delete from public.chat c using archive.chat_20261224 a where c.id = a.id;
 delete from public.ai_notes n using archive.ai_notes_thread_20261224 a
   where n.user_id = a.user_id and n.key = a.key and n.kind = 'thread';
