@@ -1,9 +1,8 @@
-// «آزمایش خون»: reading a lab sheet's numbers and checking them. Made-up sheets only (no member's data).
+// «آزمایش خون»: a lab sheet's numbers, typed in or read by an assistant, and the checks on them. Made-up sheets only (no member's data).
 import { suite, test, eq, ok, near } from './harness.js';
-import { parseValue, unitKey, toUnit, parseRange, normRow, mergeReads, status, series, latest, sheetsOf, suggestions, toSaved, KEYS, TESTS } from '../js/domain/labs.js';
+import { parseValue, unitKey, toUnit, parseRange, normRow, checkSums, typedRows, unitsOf, status, series, latest, sheetsOf, suggestions, toSaved, KEYS, TESTS } from '../js/domain/labs.js';
 
-const today = '2026-11-17';
-// a sheet as one read returns it, with the units and spellings labs print
+// a sheet as an assistant reads it, with the units and spellings labs print
 const row = (key, name, value, unit, range = '', prev = '') => ({ key, name, value, unit, range, prev });
 const READ = {
   found: true, lab: 'آزمایشگاه نمونه', date: '2026-11-10', prev_date: '2026-03-02',
@@ -36,6 +35,9 @@ const READ = {
   ],
 };
 const copy = o => JSON.parse(JSON.stringify(o));
+// as save_lab_sheet does it
+const rowsOf = sheet => checkSums(sheet.rows.map(normRow));
+const saved = sheet => toSaved({ day: sheet.date, prevDay: sheet.prev_date, lab: sheet.lab }, rowsOf(sheet));
 
 suite('labs', () => {
   test('numbers as labs print them: Persian digits, decimal commas, thousands, < and text', () => {
@@ -83,70 +85,58 @@ suite('labs', () => {
     eq(parseRange('> 60', 'egfr', 'ml/min'), [60, null]);
   });
 
-  test('two reads that agree: nothing to look at', () => {
-    const m = mergeReads([READ, copy(READ)], { today });
-    eq(m.flagged, 0);
-    eq(m.day, '2026-11-10');
-    eq(m.prevDay, '2026-03-02');
-    eq(m.rows.length, READ.rows.length);
-    const wbc = m.rows.find(r => r.k === 'wbc');
+  test('a sheet read well: every row in the app\'s units, nothing to look at', () => {
+    const rows = rowsOf(READ);
+    eq(rows.filter(r => r.why || r.bad).length, 0);
+    const wbc = rows.find(r => r.k === 'wbc');
     near(wbc.v, 6.2);
     near(wbc.p, 5.9);
-    eq(m.rows.find(r => r.k === 'u_glucose').t, 'neg');
-    eq(m.rows.find(r => r.k === 'other').pq, '<');
+    eq(rows.find(r => r.k === 'u_glucose').t, 'neg');
+    eq(rows.find(r => r.k === 'other').pq, '<');
   });
 
-  test('a number read differently the second time is flagged with both values', () => {
-    const b = copy(READ);
-    b.rows.find(r => r.key === 'hdl').value = '41'; // the previous-result column by mistake
-    const m = mergeReads([READ, b], { today });
-    const hdl = m.rows.find(r => r.k === 'hdl');
-    eq(hdl.ok, false);
-    eq(hdl.v, 38);
-    eq(hdl.alts[0].v, 41);
-    // HDL is part of cholesterol = LDL + HDL + TG/5, which still adds up with 38
-    eq(m.flagged, 1);
+  test('numbers that do not add up are pointed out', () => {
+    const change = (key, value) => { const a = copy(READ); a.rows.find(r => r.key === key).value = value; return rowsOf(a); };
+    const why = (rows, k) => !!rows.find(r => r.k === k).why;
+    const ldl = change('ldl', '172');
+    for (const k of ['chol', 'ldl', 'hdl', 'tg']) ok(why(ldl, k), k);
+    ok(why(change('mchc', '38.3'), 'mchc'));
+    ok(why(change('lymph', '45'), 'neut'));
   });
 
-  test('numbers that do not add up are flagged even when both reads agree', () => {
-    const a = copy(READ);
-    a.rows.find(r => r.key === 'ldl').value = '172'; // 112 misread as 172 in both
-    const m = mergeReads([a, copy(a)], { today });
-    for (const k of ['chol', 'ldl', 'hdl', 'tg']) eq(m.rows.find(r => r.k === k).ok, false, k);
-    const c = copy(READ);
-    c.rows.find(r => r.key === 'mchc').value = '38.3';
-    eq(mergeReads([c, copy(c)], { today }).rows.find(r => r.k === 'mchc').ok, false);
-    const d = copy(READ);
-    d.rows.find(r => r.key === 'lymph').value = '45';
-    eq(mergeReads([d, copy(d)], { today }).rows.find(r => r.k === 'neut').ok, false);
+  test('typed by hand: Persian digits, a slash for the decimal, empty rows left out', () => {
+    const rows = typedRows([
+      { k: 'fbs', value: '۱۰۸', unit: 'mg/dL' }, { k: 'hba1c', value: '۵/۴', unit: '%' }, { k: 'tsh', value: ' ', unit: 'mIU/L' },
+      { k: 'vitd', value: '۲۲٫۵', unit: 'ng/mL' }, { k: 'u_protein', value: '++', unit: '' },
+    ]);
+    eq(rows.map(r => [r.k, r.v ?? r.t]), [['fbs', 108], ['hba1c', 5.4], ['vitd', 22.5], ['u_protein', '++']]);
+    ok(rows.every(r => !r.bad && !r.why));
+    eq(toSaved({ day: '2026-12-19', lab: '' }, rows).rows[0], { k: 'fbs', n: 'قند ناشتا', v: 108, u: 'mg/dL' });
   });
 
-  test('an impossible number, a guessed unit and a date in the future', () => {
-    const a = copy(READ);
-    a.rows.find(r => r.key === 'hgb').value = '150';
-    a.rows.find(r => r.key === 'chol').unit = '';
-    a.rows.find(r => r.key === 'chol').value = '4.66';
-    a.date = '2027-01-01';
-    const m = mergeReads([a], { today });
-    eq(m.rows.find(r => r.k === 'hgb').ok, false);
-    const chol = m.rows.find(r => r.k === 'chol');
-    eq(chol.why, 'واحد خوانده نشد');
-    near(chol.v, 180.2, 0.1);
-    eq(m.day, today);
+  test('typed by hand: the other unit, a full blood count, an impossible number', () => {
+    const one = (k, value, unit = unitsOf(k)[0]) => typedRows([{ k, value, unit }])[0];
+    near(one('chol', '4.66', 'mmol/L').v, 180.2, 0.1);
+    ok(one('chol', '4.66').bad);
+    near(one('wbc', '6200').v, 6.2);
+    near(one('plt', '250000').v, 250);
+    near(one('plt', '250').v, 250);
+    ok(one('hgb', '150').bad);
+    ok(one('fbs', 'abc').bad);
+    ok(one('hdl', '-5').bad);
   });
 
-  test('a row only one read found is kept', () => {
-    const b = copy(READ);
-    b.rows = b.rows.filter(r => r.key !== 'tsh');
-    const m = mergeReads([READ, b], { today });
-    const tsh = m.rows.find(r => r.k === 'tsh');
-    ok(tsh.single);
-    eq(tsh.ok, true);
+  test('every unit offered for typing is one the app can convert', () => {
+    eq(unitsOf('fbs'), ['mg/dL', 'mmol/L']);
+    eq(unitsOf('cr'), ['mg/dL', 'µmol/L']);
+    eq(unitsOf('wbc').length, 1);
+    eq(unitsOf('u_ketone'), []);
+    for (const k of KEYS) for (const u of unitsOf(k).slice(1)) ok(TESTS[k].conv[unitKey(u)], `${k} ${u}`);
   });
 
   test('status uses the guideline range where there is one, the lab range otherwise', () => {
-    const m = mergeReads([READ], { today });
-    const st = k => status(m.rows.find(r => r.k === k), 'male');
+    const rows = rowsOf(READ);
+    const st = k => status(rows.find(r => r.k === k), 'male');
     eq(st('hdl'), 'low'); // the lab says 30–70; under 40 is low for a man
     eq(st('tg'), 'high'); // 150 is over the guideline's 149, inside the lab's 35–160
     eq(st('vitd'), 'low');
@@ -157,13 +147,11 @@ suite('labs', () => {
   });
 
   test('saved sheets become one series per test, with the previous-result column as an older point', () => {
-    const m = mergeReads([READ], { today });
-    const notes = [{ key: 'lab:a', kind: 'lab', data: toSaved(m, m.rows) }];
+    const notes = [{ key: 'lab:a', kind: 'lab', data: saved(READ) }];
     const later = copy(READ);
     later.date = '2026-12-20'; later.prev_date = '2026-11-10';
     later.rows.find(r => r.key === 'hdl').value = '42';
-    const m2 = mergeReads([later], { today: '2026-12-31' });
-    notes.push({ key: 'lab:b', kind: 'lab', data: toSaved(m2, m2.rows) });
+    notes.push({ key: 'lab:b', kind: 'lab', data: saved(later) });
     const sheets = sheetsOf(notes);
     eq(sheets[0].key, 'lab:b');
     const s = series(sheets, 'hdl');
@@ -177,20 +165,8 @@ suite('labs', () => {
   });
 
   test('conditions the numbers point to', () => {
-    const m = mergeReads([READ], { today });
-    const list = latest(sheetsOf([{ key: 'lab:a', kind: 'lab', data: toSaved(m, m.rows) }]), 'male');
+    const list = latest(sheetsOf([{ key: 'lab:a', kind: 'lab', data: saved(READ) }]), 'male');
     eq(suggestions(list, { sex: 'male', conditions: [] }).map(s => [s.cond, s.keys]), [['lipids', ['tg', 'hdl']]]);
     eq(suggestions(list, { sex: 'male', conditions: ['lipids'] }), []);
-  });
-
-  test('the Edge Function offers the same test keys as the app', async () => {
-    if (typeof process === 'undefined') return;
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../supabase/functions/hooshvareh/index.ts', import.meta.url), 'utf8');
-    const m = src.match(/const LAB_TESTS = \{([\s\S]*?)\n\};/);
-    ok(m, 'LAB_TESTS in the Edge Function');
-    const keys = [...m[1].matchAll(/^\s+(\w+):/gm)].map(x => x[1]);
-    eq(keys.sort(), [...KEYS].sort());
-    ok(Object.values(TESTS).every(t => t.fa && t.g));
   });
 });

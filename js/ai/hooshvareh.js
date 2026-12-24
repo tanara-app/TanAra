@@ -152,7 +152,7 @@ function context() {
   };
 }
 
-async function post(body, ctx = null) {
+async function post(body) {
   if (!getToken) throw new Error('هوشواره فقط وقتی وارد حساب شده‌ای کار می‌کند.');
   if (navigator.onLine === false) throw new Error('برای هوشواره به اینترنت وصل شو.');
   const token = await getToken();
@@ -162,7 +162,7 @@ async function post(body, ctx = null) {
     res = await fetch(URL_, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_KEY },
-      body: JSON.stringify({ ...body, ctx: ctx || context() }),
+      body: JSON.stringify({ ...body, ctx: context() }),
     });
   } catch { throw new Error('به هوشواره وصل نشد. اینترنت را بررسی کن.'); }
   if (!res.ok) {
@@ -172,10 +172,9 @@ async function post(body, ctx = null) {
   return res;
 }
 
-// One-shot modes: estimate, label, recipe, title, food_tags, lab. Resolves to the result object.
+// One-shot modes: estimate, label, recipe, title, food_tags. Resolves to the result object.
 export async function ask(mode, input = {}) {
-  // «آزمایش خون»: a lab PDF is read on its own; none of the member's data goes with it
-  const res = await post({ mode, input }, mode === 'lab' ? { today: today() } : null);
+  const res = await post({ mode, input });
   const j = await res.json();
   if (!j.result) throw new Error(j.error || 'هوشواره جواب نداد.');
   return j.result;

@@ -218,7 +218,7 @@ export async function shrink(file, max = 1280) {
   return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', 0.82));
 }
 
-function dateFields(day, years) {
+export function dateFields(day, years) {
   const j = jParts(day);
   if (!years.includes(j.y)) years = [...years, j.y].sort();
   return `<div class="date3">

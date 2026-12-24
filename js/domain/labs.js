@@ -1,15 +1,9 @@
 /*
-  «آزمایش خون» (LABS.md): the tests the app knows, and the checks that let a member trust a lab
-  sheet that Hooshvareh read from a PDF without going over every number themselves.
-
-  A sheet is read twice, independently (two calls with different instructions, the `lab` mode of
-  the Edge Function). What both reads agree on, and what passes the checks below, is taken as is;
-  only the rest is shown to the member, with what is wrong and the candidate values:
-    - the two reads disagree (a different number, unit or previous result);
-    - a number is impossible for that test, or its unit is unknown and no unit makes it possible;
-    - numbers that are tied by arithmetic do not add up (cholesterol = LDL + HDL + TG/5; VLDL = TG/5;
-      MCHC = Hb / Hct; MCV = Hct / RBC; MCH = Hb / RBC; the white-cell percentages add up to 100);
-    - the same test twice with different numbers.
+  «آزمایش خون» (LABS.md): the tests the app knows, and the checks on the numbers of a lab sheet, typed
+  in by the member (js/ui/labs.js) or read by an assistant through the MCP (supabase/functions/mcp/labs.js):
+    - a number that is impossible for that test in its unit is not saved;
+    - numbers that are tied by arithmetic and do not add up are pointed out (cholesterol = LDL + HDL + TG/5;
+      VLDL = TG/5; MCHC = Hb / Hct; MCV = Hct / RBC; MCH = Hb / RBC; the white-cell percentages add up to 100).
   Values are kept in one unit per test (the one Iranian labs use most), converted from the sheet's.
 
   For the tests where clinical guidelines set the healthy range (sugar, lipids, uric acid, vitamin D,
@@ -249,73 +243,31 @@ export function normRow(r) {
   return out;
 }
 
-const same = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) <= Math.max(1e-6, Math.abs(a) * 0.002));
-const sameRow = (a, b) => a.t != null || b.t != null ? (a.t ?? '') === (b.t ?? '') && (a.pt ?? '') === (b.pt ?? '') : same(a.v, b.v) && same(a.p, b.p) && (a.q || '') === (b.q || '');
-const matchKey = row => (row.k !== 'other' ? row.k : `other:${normName(row.n)}`);
-
-/*
-  Two reads of one sheet → what to show for confirming:
-  { day, prevDay, lab, person, rows, flagged, dayAlt, prevAlt }
-  Every row has `ok` (taken as is) or `why` (a short Persian reason) and maybe `alts` (other values).
-*/
-export function mergeReads(reads, { today } = {}) {
-  const good = (reads || []).filter(r => r && r.found !== false && Array.isArray(r.rows) && r.rows.length);
-  if (!good.length) return null;
-  const [A, B] = good;
-  const rowsA = A.rows.map(normRow);
-  const rowsB = B ? B.rows.map(normRow) : null;
-  const out = {
-    day: validDay(A.date, today) || validDay(B?.date, today) || today || '',
-    prevDay: validDay(A.prev_date, today) || validDay(B?.prev_date, today) || '',
-    lab: String(A.lab || B?.lab || '').trim(),
-    person: { name: String(A.person?.name || B?.person?.name || '').trim(), age: Number(A.person?.age || B?.person?.age) || null, sex: A.person?.sex || B?.person?.sex || '' },
-  };
-  if (B && validDay(B.date, today) && validDay(A.date, today) && B.date !== A.date) out.dayAlt = B.date;
-  if (out.prevDay && out.day && out.prevDay >= out.day) out.prevDay = '';
-
-  // pair the rows: the n-th row with a key in A is the n-th with that key in B
-  const pool = new Map();
-  if (rowsB) rowsB.forEach(r => { const k = matchKey(r); (pool.get(k) || pool.set(k, []).get(k)).push(r); });
-  const rows = rowsA.map(a => {
-    const row = { ...a };
-    if (rowsB) {
-      const list = pool.get(matchKey(a)) || [];
-      const b = list.shift();
-      if (!b) { row.single = true; }
-      else if (!sameRow(a, b)) {
-        row.why = 'دو بار خواندن فرق داشت';
-        row.alts = [b];
-      }
-    }
-    return row;
-  });
-  // rows only the second read found (a skipped section in the first)
-  if (rowsB) for (const list of pool.values()) for (const b of list) rows.push({ ...b, single: true });
-
-  for (const r of rows) {
-    if (r.why) continue;
-    if (r.bad) r.why = 'این عدد برای این آزمایش ممکن نیست';
-    else if (r.guess) r.why = 'واحد خوانده نشد';
-  }
-  checkSums(rows);
-  // the same test twice with different numbers
-  const seen = new Map();
-  for (const r of rows) {
-    if (r.k === 'other' || TESTS[r.k]?.text) continue;
-    const o = seen.get(r.k);
-    if (o && !same(o.v, r.v)) { o.why ||= 'دو بار در برگه آمده'; r.why ||= 'دو بار در برگه آمده'; }
-    else seen.set(r.k, r);
-  }
-  for (const r of rows) r.ok = !r.why;
-  out.rows = rows;
-  out.flagged = rows.filter(r => !r.ok).length;
-  return out;
+const UNIT_FA = u => u.replace(/^u(?=mol|g)/, 'µ').replace(/^l\//, 'L/').replace(/\/l$/, '/L').replace(/dl$/, 'dL').replace(/ml$/, 'mL');
+// The units a member can type a test in: the app's own first, then the others labs print.
+// (A blood count typed in full, 6200 for 6.2 thousand, needs no choice: toUnit sees it.)
+export function unitsOf(k) {
+  const def = TESTS[k];
+  if (def.text) return [];
+  const own = unitKey(def.u);
+  return [def.u, ...(def.conv[own] ? Object.keys(def.conv).filter(u => u !== own && def.conv[u] !== 1).map(UNIT_FA) : [])];
 }
 
-function validDay(d, today) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
-  if (d < '1990-01-01' || (today && d > today)) return '';
-  return d;
+/*
+  What a member typed, [{ k, value, unit }], → rows ready for toSaved. Empty ones are left out;
+  `bad` marks a number that is impossible (or not a number), `why` numbers that do not add up.
+*/
+export function typedRows(entries) {
+  const rows = [];
+  for (const e of entries) {
+    // «5/4» is how many type 5.4 in Persian
+    const value = latin(e.value).trim().replace(/^(\d+)\/(\d+)$/, '$1.$2');
+    if (!value) continue;
+    const r = normRow({ key: e.k, name: TESTS[e.k].fa, value, unit: e.unit });
+    if (!TESTS[e.k].text && (r.v == null || r.v < 0)) r.bad = true;
+    rows.push(r);
+  }
+  return checkSums(rows);
 }
 
 // Numbers tied by arithmetic must agree; when they don't, every one involved is flagged.
@@ -342,10 +294,10 @@ export function checkSums(rows) {
   return rows;
 }
 
-// What is saved for a sheet (the checked rows as the member left them).
-export function toSaved(merged, rows) {
+// What is saved for a sheet.
+export function toSaved(sheet, rows) {
   return {
-    day: merged.day, prevDay: merged.prevDay || '', lab: merged.lab || '', person: merged.person || {},
+    day: sheet.day, prevDay: sheet.prevDay || '', lab: sheet.lab || '', person: sheet.person || {},
     rows: rows.map(r => {
       const o = { k: r.k, n: r.n };
       for (const f of ['v', 'q', 't', 'u', 'lo', 'hi', 'p', 'pq', 'pt']) if (r[f] != null && r[f] !== '') o[f] = r[f];

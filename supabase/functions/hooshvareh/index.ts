@@ -11,8 +11,6 @@
               dish to try that fits what is left of the day
     title     a short name for a chat conversation
     food_tags    health tags (purine, sugary, fatty…) of the foods they added or wrote as recipes
-    lab       a lab-results PDF («آزمایش خون»), read twice in parallel by Claude Opus 5.5 so the app can
-              compare the reads and check the numbers (js/domain/labs.js); no member data is sent
 
   The app sends its whole local state (it's the source of truth, including writes not yet
   synced), so the model always sees exactly what the user sees. The API key lives only in
@@ -33,7 +31,7 @@ const MODEL = "claude-sonnet-5-5";
 // Server-side fallback: if a safety classifier declines, the API retries on the model
 // Anthropic recommends for that category instead of failing the request.
 const BETAS = ["server-side-fallback-2026-07-01"];
-const MAX_BODY = 9_000_000; // room for a few chat photos on top of the data, or a lab PDF (sent without the data)
+const MAX_BODY = 9_000_000; // room for a few chat photos on top of the data
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -811,149 +809,6 @@ function refusalText() {
   return "متأسفم، نمی‌توانم به این یکی جواب بدهم. می‌توانی سؤالت را جور دیگری بپرسی؟";
 }
 
-/* ---------------- lab sheets («آزمایش خون», LABS.md) ---------------- */
-
-/*
-  A lab-results PDF, read twice at the same time by the most capable model, with two different
-  ways of working through the sheet. The app compares the two reads and checks the numbers against
-  each other (js/domain/labs.js), so the member only looks at what is doubtful. Nothing about the
-  member is sent: the app sends only today's date with the PDF. The PDF itself is not kept here.
-*/
-const LAB_MODEL = "claude-opus-5-5";
-const MAX_PDF = 7_000_000; // base64 characters: a PDF of about 5 MB
-// The tests the app knows. Keys match TESTS in js/domain/labs.js (a test in tests/labs.test.js checks).
-const LAB_TESTS = {
-  fbs: "fasting blood glucose / sugar (FBS, Glucose F, Blood Sugar (F))",
-  rbs: "random or non-fasting blood glucose (RBS)",
-  pp2: "glucose 2 hours after a meal or a glucose load (2hPP, GTT 2 h)",
-  hba1c: "glycated haemoglobin (HbA1c, A1C)",
-  chol: "total cholesterol",
-  tg: "triglycerides",
-  hdl: "HDL cholesterol",
-  ldl: "LDL cholesterol",
-  vldl: "VLDL cholesterol",
-  alt: "ALT / SGPT / alanine transaminase",
-  ast: "AST / SGOT / aspartate transaminase",
-  alp: "alkaline phosphatase (ALP)",
-  ggt: "gamma-GT (GGT)",
-  bili: "total bilirubin (not direct or indirect)",
-  cr: "serum creatinine",
-  urea: "blood urea (urea itself, not BUN)",
-  bun: "BUN (blood urea nitrogen)",
-  uric: "uric acid in blood",
-  egfr: "eGFR",
-  vitd: "25-OH vitamin D",
-  b12: "vitamin B12",
-  ferritin: "ferritin",
-  iron: "serum iron",
-  ca: "total calcium (not ionised)",
-  na: "sodium",
-  k: "potassium",
-  cl: "chloride",
-  mg: "magnesium",
-  phos: "phosphorus / phosphate",
-  tsh: "TSH",
-  ft4: "free T4 (FT4)",
-  t4: "total T4 / thyroxine",
-  t3: "total T3 (not free T3)",
-  hgb: "haemoglobin (Hb, HGB) in the blood count",
-  wbc: "total white blood cells (WBC)",
-  plt: "platelets (PLT)",
-  rbc: "red blood cells (RBC)",
-  hct: "haematocrit (HCT, PCV)",
-  mcv: "MCV",
-  mch: "MCH",
-  mchc: "MCHC",
-  rdw: "RDW-CV",
-  mpv: "MPV",
-  neut: "neutrophils, percent",
-  lymph: "lymphocytes, percent",
-  mono: "monocytes, percent",
-  eos: "eosinophils, percent",
-  baso: "basophils, percent",
-  esr: "ESR (sedimentation rate)",
-  crp: "CRP (C-reactive protein, quantitative)",
-  u_glucose: "glucose / sugar in a URINE test (GUE, urinalysis)",
-  u_protein: "protein / albumin in a URINE test",
-  u_ketone: "ketones in a URINE test",
-};
-const LAB_SCHEMA = {
-  type: "object",
-  properties: {
-    found: { type: "boolean", description: "false if this is not a laboratory result sheet" },
-    lab: str("the laboratory or hospital name as printed, empty if none"),
-    date: str("the date of this sheet's results (sample taken or reported, not the date it was printed when another is shown), as YYYY-MM-DD in the Gregorian calendar; empty if none"),
-    prev_date: str("the date of the previous-result column, if the sheet has one, as YYYY-MM-DD; empty otherwise"),
-    person: {
-      type: "object",
-      properties: {
-        name: str("the patient's name as printed, empty if none"),
-        age: { type: "number", description: "age in years as printed, 0 if not printed" },
-        sex: { type: "string", enum: ["male", "female", ""] },
-      },
-      required: ["name", "age", "sex"], additionalProperties: false,
-    },
-    rows: {
-      type: "array",
-      description: "every test with a result on the sheet, in the order printed",
-      items: {
-        type: "object",
-        properties: {
-          key: { type: "string", enum: [...Object.keys(LAB_TESTS), "other"], description: "the test it is, or other" },
-          name: str("the test's name exactly as printed, without any code number"),
-          value: str("this sheet's result exactly as printed: the number with its decimal point and any < or >, or the word or signs (Negative, Absent, Trace, ++)"),
-          unit: str("the unit as printed in the row, empty if none"),
-          range: str("the normal or reference range as printed for this row, empty if none"),
-          prev: str("the previous result for this test, if the sheet has a previous-result column, exactly as printed; empty otherwise"),
-        },
-        required: ["key", "name", "value", "unit", "range", "prev"], additionalProperties: false,
-      },
-    },
-  },
-  required: ["found", "lab", "date", "prev_date", "person", "rows"], additionalProperties: false,
-};
-const LAB_SYSTEM = `You copy medical laboratory result sheets into data for تن‌آرا, a Persian health app. Members rely on these numbers without checking them one by one, so an exact copy matters more than anything else.
-
-Rules for every row:
-- Copy each result character by character as printed. Never round, compute, correct or convert a number or a unit, and keep every decimal point. Write Persian or Arabic digits as Western digits.
-- The value is this sheet's result. It is never the reference range, never the previous result, and never a code or catalogue number that some sheets print next to the name (like "RESULT / 2841" or "S. Cholesterol / 1172": 2841 and 1172 are codes, not results).
-- Read across the row: the unit, range and previous result you write must be on the same printed row as the value.
-- Map each test to the closest key in this list, and use "other" for any test not in it (IgE, ASO, rheumatoid factor, urine microscopy and so on). A glucose in a urine test is u_glucose, never fbs; blood urea and BUN are different tests.
-${Object.entries(LAB_TESTS).map(([k, d]) => `  ${k}: ${d}`).join("\n")}
-- Include every row that has a result, also those with the key "other". Leave out headings and rows with no result.
-- If the sheet has no previous-result column, prev is empty for every row.
-Dates: give them in the Gregorian calendar as YYYY-MM-DD; convert a Jalali (۱۴۰۵/۰۸/۲۳) or Hijri date. Labs in Iran and Iraq usually print the year first.`;
-const LAB_PROMPTS = [
-  "Copy every result on this lab sheet, page by page and row by row.",
-  "Work through this lab sheet column by column first: on every page, find each table's header row and decide which column holds this sheet's result, which the unit, which the reference range and which an earlier (previous) result, if any. Then copy every result row using those columns.",
-];
-
-async function runLab(input: any, use: Use) {
-  const pdf = input?.pdf;
-  if (typeof pdf !== "string" || !pdf.startsWith("JVBER") || pdf.length > MAX_PDF || !/^[A-Za-z0-9+/]+=*$/.test(pdf)) {
-    return json({ error: "فایل PDF درست نرسید یا خیلی بزرگ است." }, 400);
-  }
-  const read = async (prompt: string) => {
-    const res: any = await anthropic.beta.messages.create({
-      model: LAB_MODEL,
-      max_tokens: 16000,
-      betas: BETAS,
-      fallbacks: "default",
-      system: LAB_SYSTEM,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: LAB_SCHEMA } },
-      messages: [{ role: "user", content: [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf } }, { type: "text", text: prompt }] }],
-    } as any);
-    use.add("lab", res);
-    if (res.stop_reason !== "end_turn") throw new Error(`lab read stopped: ${res.stop_reason}`);
-    return JSON.parse(res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join(""));
-  };
-  const out = await Promise.allSettled(LAB_PROMPTS.map(read));
-  out.forEach(o => { if (o.status === "rejected") console.error("lab read failed", o.reason); });
-  const reads = out.map(o => (o.status === "fulfilled" ? o.value : null));
-  if (!reads.some(Boolean)) return json({ error: "برگه خوانده نشد؛ دوباره امتحان کن." }, 502);
-  return json({ result: { reads } });
-}
-
 async function runOneShot(mode: string, ctx: Ctx, input: any, use: Use) {
   const m = ONE_SHOT[mode];
   const image = m.image && input?.image != null;
@@ -1112,8 +967,7 @@ Deno.serve(async (req) => {
   const use = usageLog(sb);
   try {
     if (body.mode === "chat") return runChat(ctx, body.messages, body.images ?? body.image, use); // saves its usage when the stream ends
-    const res = body.mode === "lab" ? await runLab(body.input, use)
-      : ONE_SHOT[body.mode] ? await runOneShot(body.mode, ctx, body.input, use)
+    const res = ONE_SHOT[body.mode] ? await runOneShot(body.mode, ctx, body.input, use)
       : json({ error: "unknown mode" }, 400);
     await use.save();
     return res;

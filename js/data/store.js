@@ -464,7 +464,7 @@ export function deleteNote(key) {
 
 /*
   «آزمایش خون» (LABS.md): each lab sheet is a note `lab:<id>`; its original PDF goes straight to the
-  remote's private `labs` storage (it needs a connection anyway: Hooshvareh just read it). Without
+  remote's private `labs` storage (so adding one needs a connection; the numbers do not). Without
   a remote the PDF stays inline as a data URL.
 */
 export async function uploadLabPdf(id, blob) {
@@ -481,7 +481,7 @@ export async function uploadLabPdf(id, blob) {
   if (error) throw new Error('فایل آپلود نشد. دوباره امتحان کن.');
   return path;
 }
-// The PDF of a sheet that has none (one an assistant added through the MCP).
+// The PDF of a sheet that has none (typed in without it, or added through the MCP).
 export async function addLabPdf(key, blob) {
   // its own name: an assistant may have sent a file under the sheet's name without attaching it
   const file = await uploadLabPdf(`${key.replace(/^lab:/, '')}-${Date.now()}`, blob);

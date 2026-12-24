@@ -1,20 +1,20 @@
 /*
-  «آزمایش خون» (a tile in «بیشتر», for everyone since 2026-11-17; LABS.md): the member adds a lab sheet as a PDF,
-  Hooshvareh reads it twice and js/domain/labs.js checks the numbers, so the confirm sheet shows
-  only what is doubtful (both reads, the reason) and folds the rest under one line. The tests are
+  «آزمایش خون» (a tile in «بیشتر», for everyone since 2026-11-17; LABS.md): the member types a sheet's
+  numbers into a ready list of tests by group (since 2026-12-24; before that Hooshvareh read a PDF), or an
+  assistant connected through the MCP adds the sheet. js/domain/labs.js checks the numbers. The tests are
   tiles by group, each with its newest value and the change since the time before; a tile opens
   the test's trend with the healthy range as a band. The original PDFs are behind the folder icon,
   to download or delete. The numbers can point to a condition the profile does not have: one card
   offers to add it.
 */
 import * as store from '../data/store.js';
-import { sheet, icon, toast, confirmBox } from './dom.js';
-import { fa, esc } from '../lib/fa.js';
-import { today, faDMY, faDM, faShort } from '../lib/dates.js';
-import { ask } from '../ai/hooshvareh.js';
-import { GROUPS, TESTS, TEXT_FA, mergeReads, toSaved, sheetsOf, latest, series, rangeOf, status, suggestions, parseValue } from '../domain/labs.js';
+import { sheet, icon, toast, confirmBox, choose } from './dom.js';
+import { fa, faDigits, esc } from '../lib/fa.js';
+import { today, faDMY, faDM, jParts, fromJalali } from '../lib/dates.js';
+import { GROUPS, TESTS, TEXT_FA, typedRows, unitsOf, toSaved, sheetsOf, latest, series, rangeOf, status, suggestions } from '../domain/labs.js';
 import { CONDITIONS } from '../domain/targets.js';
 import { recalcTargets } from './profile.js';
+import { dateFields } from './motivation.js';
 
 const MAX_PDF = 5 * 1024 * 1024;
 const FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
@@ -23,6 +23,8 @@ const DOWN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke
 const DOC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4" stroke-linecap="round"/></svg>';
 const ARROW = up => `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="${up ? 'M6 2l4 6H2z' : 'M6 10l4-6H2z'}" fill="currentColor"/></svg>`;
 const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const CAL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>';
+const CLIP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/></svg>';
 const closeBtn = '<button class="icon-btn" data-close aria-label="بستن">' + icon.close + '</button>';
 const sexOf = () => store.profile()?.sex;
 // up to the test's decimals, or 2 (a lab prints 88.32 or 0.95; whole numbers stay whole)
@@ -52,12 +54,12 @@ export function openLabs() {
       const list = latest(sheets(), sexOf());
       body.innerHTML = `
         <div class="sheet-head"><button class="icon-btn" data-files aria-label="برگه‌ها">${FOLDER}</button><h2>آزمایش خون</h2>${closeBtn}</div>
-        <button class="btn primary block" data-add>${UPLOAD}افزودن برگه‌ی آزمایش (PDF)</button>
+        <button class="btn primary block" data-add>${icon.plus}افزودن آزمایش</button>
         ${suggest(list)}
         ${GROUPS.map(([g, name]) => group(g, name, list.filter(l => l.g === g))).join('')}`;
       body.querySelector('[data-close]').onclick = () => sheet.close();
       body.querySelector('[data-files]').onclick = () => openFiles(draw);
-      body.querySelector('[data-add]').onclick = () => pickPdf(draw);
+      body.querySelector('[data-add]').onclick = () => openEntry(draw);
       body.querySelectorAll('[data-test]').forEach(b => b.onclick = () => openTest(b.dataset.test));
       body.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { open.add(b.dataset.more); draw(); });
       body.querySelector('[data-cond-yes]')?.addEventListener('click', () => {
@@ -183,7 +185,7 @@ function openFiles(redraw) {
           <button class="icon-btn" data-del="${esc(s.key)}" aria-label="پاک کردن">${icon.trash}</button></div>`).join('')}</div>` : '<p class="muted center">هنوز برگه‌ای نیست.</p>'}`;
       body.querySelector('[data-close]').onclick = () => sheet.close();
       body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => download(all.find(x => x.key === b.dataset.dl)));
-      // a sheet an assistant added through the MCP can lack its PDF
+      // a sheet added without its PDF can get it later
       body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => choosePdf(async f => {
         b.disabled = true;
         try {
@@ -215,8 +217,6 @@ async function download(s) {
 
 /* ---------- adding a sheet ---------- */
 
-const pickPdf = redraw => choosePdf(f => readSheet(f, redraw));
-
 function choosePdf(use) {
   const input = document.createElement('input');
   input.type = 'file';
@@ -231,124 +231,147 @@ function choosePdf(use) {
   input.click();
 }
 
-const toBase64 = file => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result).split(',')[1] || '');
-  r.onerror = () => reject(new Error('فایل خوانده نشد.'));
-  r.readAsDataURL(file);
-});
-
-async function readSheet(file, redraw) {
-  let gone = false;
-  const ctx = sheet.open(body => {
-    body.innerHTML = `<div class="sheet-head"><span></span><h2>آزمایش خون</h2>${closeBtn}</div>
-      <p class="muted small ai-wait"><span class="typing"><i></i><i></i><i></i></span> هوشواره دارد برگه را می‌خواند…</p>`;
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-  }, { onClose: () => { gone = true; } });
-  let merged = null, error = null;
-  try {
-    const pdf = await toBase64(file);
-    if (!pdf.startsWith('JVBER')) throw new Error('این فایل PDF نیست.');
-    const res = await ask('lab', { pdf });
-    merged = mergeReads(res?.reads, { today: today() });
-    if (!merged) throw new Error('در این فایل آزمایشی پیدا نشد.');
-  } catch (e) { error = e.message || 'برگه خوانده نشد؛ دوباره امتحان کن.'; }
-  if (gone) return;
-  if (error) {
-    ctx.body.querySelector('.ai-wait').outerHTML = `<p class="center">${esc(error)}</p>`;
-    return;
-  }
-  sheet.close();
-  showConfirm(merged, file, redraw);
-}
+// What is being typed survives the sheet closing by accident; «ثبت» clears it.
+let draft = null;
+const freshDraft = () => ({ day: today(), lab: '', file: null, vals: {}, units: {}, open: new Set() });
 
 /*
-  What came out of the sheet. Doubtful rows first, each with why and the values to pick from (the
-  first read, the second, or one typed in); every other row folded under one line, still there to
-  look at and untick. «ثبت» saves the ticked rows and, with a connection, the PDF.
+  A ready list of tests by group (design 1 of three, 2026-12-24): only the ones on the sheet get a
+  number; the less common ones are behind «n آزمایش دیگر». A unit in green can be tapped for the
+  other one labs print. The clip keeps the sheet's PDF beside the numbers.
 */
-function showConfirm(merged, file, redraw) {
-  const rows = merged.rows.map((r, i) => ({ ...r, i, keep: true, pick: 0 }));
-  let foldOpen = false, editing = null, saving = false;
-  const p = store.profile();
-  const other = merged.person?.sex && p?.sex && merged.person.sex !== p.sex;
-  const label = r => TESTS[r.k]?.fa || r.n;
-  const cands = r => [r, ...(r.alts || [])];
-  const chosen = r => (r.typed ? r.typed : cands(r)[r.pick]);
-  // the PDF itself, to look at while deciding
-  const pdfUrl = file ? URL.createObjectURL(file) : null;
+function openEntry(redraw) {
+  draft ||= freshDraft();
+  const d = draft;
+  const entry = k => ({ k, value: d.vals[k] || '', unit: d.units[k] ?? unitsOf(k)[0] });
+  const filled = () => Object.keys(TESTS).filter(k => (d.vals[k] || '').trim());
+  let saving = false;
   sheet.open(body => {
-    const draw = () => {
-      const bad = rows.filter(r => !r.ok), good = rows.filter(r => r.ok);
-      const n = rows.filter(r => r.keep).length;
-      body.innerHTML = `
-        <div class="sheet-head">${pdfUrl ? `<a class="icon-btn" href="${pdfUrl}" target="_blank" rel="noopener" aria-label="دیدن برگه">${DOC}</a>` : '<span></span>'}<h2>برگه‌ی ${merged.day ? faDMY(merged.day) : ''}</h2>${closeBtn}</div>
-        <div class="lb-meta">${esc([merged.lab, merged.person?.name, merged.person?.age ? `${fa(merged.person.age)} ساله` : ''].filter(Boolean).join('، '))}</div>
-        ${other ? '<p class="lb-warn">این برگه مال خودت است؟</p>' : ''}
-        ${merged.dayAlt ? `<div class="lb-fix"><div class="lb-fix-h"><b>تاریخ برگه</b><span class="lb-why">دو بار خواندن فرق داشت</span></div>
-          <div class="lb-chips">${[merged.day, merged.dayAlt].map(d => `<button class="chip${merged.day === d ? ' on' : ''}" data-day="${d}">${faDMY(d)}</button>`).join('')}</div></div>` : ''}
-        ${bad.length ? `<div class="lb-sec">${fa(bad.length)} مورد را نگاه کن</div>${bad.map(fixRow).join('')}` : ''}
-        ${good.length ? `<button class="lb-fold${foldOpen ? ' open' : ''}" data-fold>${icon.check}<span>${fa(good.length)} مورد خوانده و چک شد</span>${CHEV}</button>
-          ${foldOpen ? `<div class="lb-list">${good.map(okRow).join('')}</div>` : ''}` : ''}
-        <div class="lb-foot"><button class="btn primary block big" data-save ${n && !saving ? '' : 'disabled'}>${saving ? 'در حال ثبت…' : `ثبت ${fa(n)} آزمایش`}</button></div>`;
-      bind();
+    const row = k => {
+      const t = TESTS[k];
+      const u = unitsOf(k), hide = !t.main && !d.vals[k] && !d.open.has(t.g);
+      return `<label class="lb-erow" data-k="${k}"${hide ? ' hidden' : ''}><span class="n">${esc(t.fa)}<em hidden>این عدد ممکن نیست</em></span>
+        ${t.text ? `<button type="button" class="lb-in" data-text aria-label="${esc(t.fa)}">${esc(TEXT_FA[d.vals[k]] || d.vals[k] || '')}</button><span></span>`
+        : `<input class="lb-in" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(d.vals[k] || '')}">
+          ${u.length > 1 ? `<button type="button" class="lb-unit" data-unit>${esc(d.units[k] ?? u[0])}</button>` : `<small class="lb-unit">${esc(u[0])}</small>`}`}</label>`;
     };
-    const fixRow = r => {
-      const c = cands(r);
-      const prevOf = x => (x.p != null || x.pt != null ? shown(r.k, { v: x.p, q: x.pq, t: x.pt }) : '');
-      const diffPrev = c.length > 1 && prevOf(c[0]) !== prevOf(c[1]);
-      return `<div class="lb-fix${r.keep ? '' : ' dropped'}" data-row="${r.i}">
-        <div class="lb-fix-h"><b>${esc(label(r))}</b><span class="lb-why">${esc(r.why)}</span></div>
-        ${editing === r.i ? `<div class="lb-chips"><input class="lb-input" inputmode="decimal" enterkeyhint="done" value="${shown(r.k, chosen(r)).replace(/<|>/g, '')}" aria-label="عدد درست"><span class="muted small">${unitOf(r.k, r.u)}</span><button class="chip on" data-typed>${icon.check}</button></div>`
-        : `<div class="lb-chips">${c.map((x, j) => `<button class="chip${r.keep && !r.typed && r.pick === j ? ' on' : ''}" data-pick="${j}">${shown(r.k, x)}${diffPrev ? `<small> · قبلی ${prevOf(x) || '-'}</small>` : ''}</button>`).join('')}
-            ${r.typed ? `<button class="chip on">${shown(r.k, r.typed)}</button>` : ''}
-            <button class="chip" data-edit aria-label="عدد دیگر">${icon.edit}</button>
-            <button class="chip${r.keep ? '' : ' on'}" data-drop aria-label="ثبت نکن">${icon.trash}</button>
-            <span class="muted small">${unitOf(r.k, r.u)}</span></div>`}
-      </div>`;
+    body.innerHTML = `
+      <div class="sheet-head"><button class="icon-btn" data-clip>${CLIP}</button><h2>آزمایش تازه</h2>${closeBtn}</div>
+      <div class="lb-when"><button type="button" data-day></button><input data-lab placeholder="آزمایشگاه" aria-label="آزمایشگاه" maxlength="80" autocomplete="off" value="${esc(d.lab)}"></div>
+      ${GROUPS.filter(([g]) => g !== 'other').map(([g, name]) => {
+        const ks = Object.keys(TESTS).filter(k => TESTS[k].g === g);
+        const n = ks.filter(k => !TESTS[k].main && !d.vals[k]).length;
+        return `<div class="lb-sec">${name}</div><div class="lb-list">${ks.sort((a, b) => !!TESTS[b].main - !!TESTS[a].main).map(row).join('')}</div>
+          ${n && !d.open.has(g) ? `<button type="button" class="lb-more" data-more="${g}">${fa(n)} آزمایش دیگر ${CHEV}</button>` : ''}`;
+      }).join('')}
+      <div class="lb-foot"><button class="btn primary block big" data-save></button></div>`;
+    const rowEl = k => body.querySelector(`[data-k="${k}"]`);
+    const btn = body.querySelector('[data-save]');
+    const paint = () => {
+      const n = filled().length;
+      btn.textContent = saving ? 'در حال ثبت…' : n ? `ثبت ${fa(n)} آزمایش` : 'ثبت';
+      btn.disabled = !n || saving;
+      body.querySelector('[data-day]').innerHTML = `${CAL}<span>${faDMY(d.day)}</span>`;
+      const clip = body.querySelector('[data-clip]');
+      clip.classList.toggle('lb-has', !!d.file);
+      clip.setAttribute('aria-label', d.file ? 'فایل برگه: هست' : 'افزودن فایل PDF برگه');
     };
-    const okRow = r => `<button class="lb-crow${r.keep ? '' : ' dropped'}" data-tog="${r.i}"><i class="lb-chk${r.keep ? '' : ' no'}">${r.keep ? icon.check : ''}</i>
-      <span class="n">${esc(label(r))}${r.p != null || r.pt != null ? `<span class="p">${merged.prevDay ? faDM(merged.prevDay) : 'قبلی'}: ${shown(r.k, { v: r.p, q: r.pq, t: r.pt })}</span>` : ''}</span>
-      <span class="lb-val${['high', 'low'].includes(status(r, p?.sex)) ? ' off' : ''}"><b>${shown(r.k, r)}</b><small>${unitOf(r.k, r.u)}</small></span></button>`;
-    const bind = () => {
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-fold]')?.addEventListener('click', () => { foldOpen = !foldOpen; draw(); });
-      body.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { merged.day = b.dataset.day; draw(); });
-      body.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const r = rows[b.dataset.tog]; r.keep = !r.keep; draw(); });
-      body.querySelectorAll('[data-row]').forEach(el => {
-        const r = rows[el.dataset.row];
-        el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { r.pick = Number(b.dataset.pick); r.typed = null; r.keep = true; draw(); });
-        el.querySelector('[data-drop]')?.addEventListener('click', () => { r.keep = !r.keep; draw(); });
-        el.querySelector('[data-edit]')?.addEventListener('click', () => { editing = r.i; draw(); body.querySelector('.lb-input')?.focus(); });
-        const input = el.querySelector('.lb-input');
-        const done = () => {
-          const val = parseValue(input.value);
-          editing = null;
-          if (val) {
-            const t = TESTS[r.k];
-            r.typed = val.n != null && !t?.text ? { ...chosen(r), v: val.n, q: val.q, t: undefined } : { ...chosen(r), v: undefined, t: val.t ?? String(val.n) };
-            r.keep = true;
-          }
-          draw();
+    // amber when out of the healthy range, a word under the name when impossible
+    const judge = k => {
+      const [r] = typedRows([entry(k)]);
+      const el = rowEl(k);
+      el.classList.toggle('bad', !!r?.bad);
+      el.querySelector('em').hidden = !r?.bad;
+      el.classList.toggle('off', !!r && !r.bad && ['high', 'low'].includes(status(r, sexOf())));
+    };
+    filled().forEach(judge);
+    paint();
+    body.querySelector('[data-close]').onclick = () => sheet.close();
+    body.querySelector('[data-lab]').oninput = e => { d.lab = e.target.value; };
+    body.querySelector('[data-day]').onclick = async () => { const day = await pickDay(d.day); if (day) { d.day = day; paint(); } };
+    body.querySelector('[data-clip]').onclick = async () => {
+      if (d.file && await choose(d.file.name, [{ value: 'keep', label: 'بماند' }, { value: 'drop', label: 'برداشتن فایل' }], 'keep') !== 'drop') return;
+      if (d.file) { d.file = null; paint(); return; }
+      choosePdf(f => { d.file = f; paint(); });
+    };
+    body.querySelectorAll('[data-more]').forEach(b => b.onclick = () => {
+      d.open.add(b.dataset.more);
+      body.querySelectorAll('.lb-erow[hidden]').forEach(el => { if (TESTS[el.dataset.k].g === b.dataset.more) el.hidden = false; });
+      b.remove();
+    });
+    body.querySelectorAll('.lb-erow').forEach(el => {
+      const k = el.dataset.k;
+      const input = el.querySelector('input');
+      if (input) {
+        input.oninput = () => { d.vals[k] = input.value; el.classList.remove('bad', 'off'); el.querySelector('em').hidden = true; paint(); };
+        input.onchange = () => { input.value = d.vals[k] = faDigits(input.value.trim()).replace(/^([۰-۹]+)\/([۰-۹]+)$/, '$1٫$2'); judge(k); };
+        input.onkeydown = e => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const all = [...body.querySelectorAll('.lb-erow:not([hidden]) input')];
+          const next = all[all.indexOf(input) + 1];
+          next ? next.focus() : input.blur();
         };
-        if (input) { el.querySelector('[data-typed]').onclick = done; input.onkeydown = e => { if (e.key === 'Enter') done(); }; }
+      }
+      el.querySelector('[data-unit]')?.addEventListener('click', e => {
+        e.preventDefault();
+        const u = unitsOf(k);
+        d.units[k] = u[(u.indexOf(d.units[k] ?? u[0]) + 1) % u.length];
+        e.currentTarget.textContent = d.units[k];
+        judge(k);
       });
-      body.querySelector('[data-save]')?.addEventListener('click', save);
-    };
-    const save = async () => {
-      saving = true; draw();
+      el.querySelector('[data-text]')?.addEventListener('click', async e => {
+        e.preventDefault();
+        const b = e.currentTarget;
+        const v = await choose(TESTS[k].fa, [{ value: '', label: '-' }, ...['neg', 'trace', '+', '++', '+++', '++++'].map(x => ({ value: x, label: TEXT_FA[x] || x }))], d.vals[k] || '');
+        if (v === null) return;
+        d.vals[k] = v;
+        b.textContent = TEXT_FA[v] || v;
+        judge(k); paint();
+      });
+    });
+    btn.onclick = async () => {
+      const rows = typedRows(filled().map(entry));
+      const bad = rows.filter(r => r.bad);
+      if (bad.length) {
+        bad.forEach(r => judge(r.k));
+        rowEl(bad[0].k).scrollIntoView({ block: 'center' });
+        return toast(`${TESTS[bad[0].k].fa}: این عدد ممکن نیست`);
+      }
+      const odd = rows.filter(r => r.why);
+      if (odd.length && !await confirmBox(`${odd.map(r => esc(TESTS[r.k].fa)).join('، ')} با هم جور نیستند. درست نوشته‌ای؟`, 'بله، ثبت کن', 'نگاه می‌کنم')) return;
+      saving = true; paint();
       const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-      // a number typed by hand is in the unit shown, which is the app's own
-      const keep = rows.filter(r => r.keep).map(r => ({ ...chosen(r), k: r.k, n: r.n, u: r.u }));
-      const data = toSaved(merged, keep);
+      const data = toSaved({ day: d.day, lab: d.lab.trim() }, rows);
       try {
-        if (file) data.file = await store.uploadLabPdf(id, file);
-      } catch (e) { saving = false; draw(); return toast(e.message); }
+        if (d.file) data.file = await store.uploadLabPdf(id, d.file);
+      } catch (e) { saving = false; if (body.isConnected) paint(); return toast(e.message); }
       store.saveNote({ key: `lab:${id}`, kind: 'lab', data });
-      sheet.close();
-      toast('برگه ثبت شد');
+      draft = null;
+      if (body.isConnected) sheet.close();
+      toast('آزمایش ثبت شد');
       redraw();
     };
-    draw();
-  }, { tall: true, onClose: () => { if (pdfUrl) setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000); } });
+  }, { tall: true });
+}
+
+// The day the blood was taken; resolves to null when dismissed.
+function pickDay(day) {
+  return new Promise(resolve => {
+    sheet.open(body => {
+      const y = jParts(today()).y;
+      body.innerHTML = `<div class="sheet-head"><span></span><h2>تاریخ آزمایش</h2>${closeBtn}</div>
+        <form class="stack">${dateFields(day, Array.from({ length: 10 }, (_, i) => y - 9 + i))}<button class="btn primary block">تأیید</button></form>`;
+      body.querySelector('[data-close]').onclick = () => sheet.close();
+      body.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        const F = e.target.elements;
+        const v = fromJalali(Number(F.jy.value), Number(F.jm.value), Number(F.jd.value));
+        if (!v) return toast('این تاریخ در تقویم وجود ندارد.');
+        if (v > today()) return toast('این تاریخ هنوز نیامده.');
+        resolve(v);
+        sheet.close();
+      };
+    }, { onClose: () => resolve(null) });
+  });
 }
