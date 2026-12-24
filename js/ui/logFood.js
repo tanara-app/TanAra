@@ -1,5 +1,4 @@
 // The food-logging sheet: frequents → search → quantity → save. Built for 2–3 taps.
-// Or one photo: Hooshvareh lists what is on the plate and it is logged after a look.
 // Or a packaged food's barcode: from the bank if scanned before, else looked up (barcode.js).
 import * as store from '../data/store.js';
 import { MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
@@ -12,8 +11,6 @@ import { openFoodBank, openFoodForm } from './foodBank.js';
 import { foodMeta, amountLabel, unitFields, bindUnitFields, mountAmount } from './units.js';
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { cheer } from './mascot.js';
-import { photoItems } from '../domain/photo.js';
-import { pickPhoto, foodPhoto, cameraIcon } from './photo.js';
 import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
 
 // the rebuilt «امروز» (REDESIGN.md; on for everyone from 2026-11-17) has five meals: two snacks
@@ -40,8 +37,8 @@ const aiEstBtn = () => (aiAvailable() ? `<button type="button" class="btn ai-btn
 
 // `onSaved` is called with every entry the sheet logs.
 // `onPick(food)` (the single meal screen): a food chosen here (from the list, a barcode or typed in)
-// is handed back instead of asking an amount, and the sheet closes. `via`: 'photo', 'scan' or
-// 'custom' starts there; a photo or scan given up closes the sheet.
+// is handed back instead of asking an amount, and the sheet closes. `via`: 'scan' or
+// 'custom' starts there; a scan given up closes the sheet.
 export function openLogSheet({ day = today(), meal = null, onSaved = null, onPick = null, via = null, query: q0 = '' } = {}) {
   let curMeal = meal || (day === today() ? meal5ForNow(mealForNow()) : 'lunch');
   let query = q0; // a name typed in the meal screen's search, for «غذای دلخواه»
@@ -60,7 +57,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, onPic
         <div class="search">${icon.search}<input type="search" placeholder="جست‌وجو در بانک غذا" value="${esc(query)}" autocomplete="off"></div>
         <div class="food-list"></div>
         <div class="sheet-foot">
-          ${aiAvailable() ? `<button class="btn block ai-btn" data-photo>${cameraIcon} عکس بگیر؛ هوشواره ثبتش می‌کند</button>` : ''}
           <div class="row gap">
             <button class="btn grow" data-scan>${barcodeIcon} بارکد</button>
             <button class="btn grow" data-custom>غذای دلخواه</button>
@@ -106,7 +102,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, onPic
       });
       body.querySelector('.sheet-foot [data-custom]').onclick = () => drawCustom();
       body.querySelector('[data-scan]').onclick = () => scan();
-      body.querySelector('[data-photo]')?.addEventListener('click', () => takePhoto());
     }
 
     // A barcode seen before opens its bank food; a new one opens «غذای دلخواه», filled in.
@@ -117,80 +112,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, onPic
       const food = store.get().foods.find(f => f.barcode === code);
       if (food) return drawQty(food);
       drawCustom(code);
-    }
-
-    /*
-      Photo → list of foods → log. The amounts come from Hooshvareh's look at the plate;
-      calories of bank foods come from the bank (photoItems). Nothing is saved before «ثبت».
-    */
-    async function takePhoto(closeIfNone = false) {
-      const file = await pickPhoto();
-      if (!file && closeIfNone && body.isConnected) return sheet.close();
-      if (!file || !body.isConnected) return;
-      let shot;
-      try { shot = await foodPhoto(file); } catch { return toast('عکس خوانده نشد'); }
-      readPhoto(shot, '');
-    }
-
-    async function readPhoto(shot, hint) {
-      body.innerHTML = `
-        <div class="sheet-head"><button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button><h2>از روی عکس</h2><span></span></div>
-        <img class="photo-prev shot" src="${shot.url}" alt="">
-        <p class="muted small ai-wait"><span class="typing"><i></i><i></i><i></i></span> هوشواره دارد بشقابت را نگاه می‌کند…</p>`;
-      body.querySelector('[data-back]').onclick = drawList;
-      try {
-        const r = await ask('photo', { image: shot.b64, meal: curMeal, hint });
-        if (body.isConnected && body.querySelector('.shot')) drawPhoto(shot, r, hint);
-      } catch (e) {
-        toast(e.message);
-        if (body.isConnected && body.querySelector('.shot')) drawList();
-      }
-    }
-
-    function drawPhoto(shot, result, hint) {
-      const items = photoItems(result, store.get().foods);
-      const off = new Set();
-      body.innerHTML = `
-        <div class="sheet-head"><button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button><h2>از روی عکس</h2><span></span></div>
-        ${seg()}
-        <img class="photo-prev shot" src="${shot.url}" alt="">
-        ${result.note ? `<p class="small ai-est-note">${sparkle(14)} ${esc(result.note)}</p>` : ''}
-        ${items.length ? `<div class="shot-list">${items.map((it, n) => `
-          <label class="check shot-item"><input type="checkbox" data-i="${n}" checked>
-            <span><b>${esc(it.name)}</b><small class="muted">${amountLabel(it.qty, it.unit)} · ${fa(it.kcal)} کالری · ${fa(it.protein, 1)} گرم پروتئین${it.bank ? '' : ' · تخمینی'}</small></span>
-          </label>`).join('')}</div>
-          <div class="preview" data-total></div>` : '<div class="empty">غذایی در این عکس پیدا نشد.</div>'}
-        <form class="row gap shot-hint" novalidate>
-          <label class="field grow"><span>چیزی اشتباه است؟ بنویس تا دوباره ببیند</span><input name="hint" value="${esc(hint)}" placeholder="مثلاً برنج دو کفگیر بود، مرغ سرخ‌شده است"></label>
-          <button class="btn">دوباره</button>
-        </form>
-        ${items.length ? '<button class="btn primary block big" data-save></button>' : ''}
-        <p class="muted small">تخمین از روی عکس تقریبی است: روغن، شکر و عمق ظرف در عکس دیده نمی‌شود. بعد از ثبت هم می‌توانی هر مورد را باز و اصلاح کنی.</p>`;
-      onMeal(body, v => { curMeal = v; });
-      body.querySelector('[data-back]').onclick = drawList;
-      const paint = () => {
-        const on = items.filter((_, n) => !off.has(n));
-        const save = body.querySelector('[data-save]');
-        if (!save) return;
-        save.textContent = on.length ? `ثبت ${fa(on.length)} مورد` : 'موردی انتخاب نشده';
-        save.disabled = !on.length;
-        body.querySelector('[data-total]').innerHTML = `<b>${fa(on.reduce((s, i) => s + i.kcal, 0))}</b> کالری · ${fa(Math.round(on.reduce((s, i) => s + i.protein, 0)))} گرم پروتئین`;
-      };
-      paint();
-      body.querySelectorAll('.shot-item input').forEach(c => c.onchange = () => { c.checked ? off.delete(Number(c.dataset.i)) : off.add(Number(c.dataset.i)); paint(); });
-      body.querySelector('.shot-hint').onsubmit = e => {
-        e.preventDefault();
-        const h = e.target.elements.hint.value.trim();
-        if (!h) return toast('بنویس چه چیزی را درست کند');
-        readPhoto(shot, h);
-      };
-      body.querySelector('[data-save]')?.addEventListener('click', () => {
-        const on = items.filter((_, n) => !off.has(n));
-        on.forEach(({ bank, ...it }) => save({ day, meal: curMeal, ...it }));
-        URL.revokeObjectURL(shot.url);
-        sheet.close();
-        toast(`${fa(on.length)} مورد ثبت شد`);
-      });
     }
 
     function drawQty(food) {
@@ -291,7 +212,6 @@ export function openLogSheet({ day = today(), meal = null, onSaved = null, onPic
     if (via === 'custom') drawCustom();
     else {
       drawList();
-      if (via === 'photo') takePhoto(true);
       if (via === 'scan') scan(true);
     }
   }, { tall: true });

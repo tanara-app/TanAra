@@ -1,7 +1,9 @@
 /*
-  Foods Hooshvareh read off a photo → entries ready to be logged. Pure functions.
+  Foods an assistant names (the MCP's log_food, often off a photo of the plate) → entries ready to be
+  logged. Pure functions. Used by supabase/functions/mcp/tools.js only: the app's own photo logging
+  was removed on 2026-12-24.
 
-  Same rule as the diet plan: when a food is in the bank, the model only says which food and
+  When a food is in the bank, the model only says which food and
   how much; the calories and protein are computed here from the bank. Its own numbers are
   used only for foods the bank doesn't have.
 */

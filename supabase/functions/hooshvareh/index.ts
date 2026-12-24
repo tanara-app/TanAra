@@ -5,7 +5,6 @@
               shows each proposal as a card and only writes it after the user confirms. It can
               propose new records and also corrections (edit / delete) of existing ones.
     estimate  calories / protein / weight of one unit for a food the bank doesn't have
-    photo     the foods on a photographed plate, with amounts, ready to be logged
     label     a packaged food's nutrition label, read from a photo (when its barcode wasn't found)
     recipe    a home recipe as ingredients by weight (the app adds it up): theirs written
               down from text or a photo, a lighter version of one, or a new and simple
@@ -111,7 +110,7 @@ Where they are on the road
 - Reminders: the app can send push reminders to log food and to weigh in (profile.reminders; set in «نمایه» ← «تنظیمات» (the cog) ← «یادآورها»). If they keep forgetting to log or weigh, suggest turning them on.
 
 How the app works
-- «امروز»: five eating occasions (breakfast, morning snack, lunch, afternoon snack, dinner), each with its share of the day's calories. They log what they eat in each one (search, their saved packs «بسته», a barcode or a photo) and the app suggests amounts that fit what is left of that share. There is no diet plan to follow in the app any more (the «رژیم» mode was taken out on 2026-11-17): when they ask what to eat, suggest it yourself from their food bank and what is left of today's targets.
+- «امروز»: five eating occasions (breakfast, morning snack, lunch, afternoon snack, dinner), each with its share of the day's calories. They log what they eat in each one (search, their saved packs «بسته», or a barcode) and the app suggests amounts that fit what is left of that share. There is no diet plan to follow in the app any more (the «رژیم» mode was taken out on 2026-11-17): when they ask what to eat, suggest it yourself from their food bank and what is left of today's targets.
 - «مجله» (in the «بیشتر» tab) is a fixed set of short articles that come with the app, the same for everyone. You do not see their text: when they ask about one, answer from what you know and ask them to paste the part they mean.`;
 
 // Added to the profile when they are 16 or 17 (the app takes no one younger; targets.teen).
@@ -692,40 +691,6 @@ ${JSON.stringify((Array.isArray(i.foods) ? i.foods : []).slice(0, 40).map((f: an
       required: ["found", "name", "kcal_100", "protein_100", "pack_g", "category", "is_veg", "note"], additionalProperties: false,
     },
     prompt: (i) => `This is a photo of a packaged food's nutrition label (Iranian labels: «ارزش غذایی», «انرژی», «پروتئین»; often a traffic-light panel per serving).${i.name ? ` They call it «${String(i.name).slice(0, 80)}».` : ""} Read the energy and protein and give them per 100 g (or 100 ml): when the label gives them only per serving or per pack, convert using the weight printed for that serving or pack; when energy is only in kJ, divide by 4.184. Read the digits exactly; do not estimate from what the product usually is. If there is no readable energy value, set found to false, the numbers to 0 and say why in the note.`,
-  },
-  photo: {
-    effort: "medium",
-    image: true,
-    shared: (S) => [S.foods()],
-    schema: {
-      type: "object",
-      properties: {
-        items: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              name: str("Persian name of the food (the bank's name when food_id is set)"),
-              food_id: str("id from the food bank when it clearly matches, otherwise an empty string"),
-              qty: { type: "number", description: "amount in `unit`: a multiple of 0.5, or grams when unit is گرم" },
-              unit: str("the bank food's own unit, or «گرم»; for foods not in the bank, a natural Iranian household unit"),
-              kcal: { type: "number", description: "total for the whole amount" },
-              protein: { type: "number", description: "grams, total for the whole amount" },
-              is_veg: VEG,
-            },
-            required: ["name", "food_id", "qty", "unit", "kcal", "protein", "is_veg"], additionalProperties: false,
-          },
-        },
-        note: str("one or two short Persian sentences: what was assumed (portion sizes, oil), or why nothing could be listed"),
-      },
-      required: ["items", "note"], additionalProperties: false,
-    },
-    prompt: (i) => `This is a photo of what they are eating${MEALS[i.meal] ? ` for ${MEALS[i.meal]}` : ""}. List each distinct food on it with a realistic estimate of how much is there, so the app can log it.${i.hint ? ` They added: «${String(i.hint).slice(0, 300)}» — trust this over what you see.` : ""}
-
-- Judge portions from the plate, cutlery, hands and other objects of known size. When a food is in their food bank, use its food_id, its exact name and its own unit (qty in multiples of 0.5), or unit «گرم» with qty in grams if weight is the more natural estimate; the app then takes the calories from the bank. For anything not in the bank leave food_id empty, pick a natural Iranian household unit and estimate kcal and protein yourself for the whole amount, the way it is usually cooked in Iran.
-- A photo hides oil, butter, sugar and how deep a dish is: be realistic, slightly on the high side rather than low. Mixed dishes (e.g. rice with stew) are separate items when the bank has them separately.
-- Do not list things that are not being eaten (cutlery, garnish, an empty dish), and do not guess at foods you cannot make out.
-- If the photo does not show food or drink, return an empty list and say so in the note.`,
   },
   recipe: {
     effort: "medium",

@@ -1,8 +1,8 @@
 /*
   The meal sheet of «امروز» (REDESIGN.md, step 2). Opened from a meal card's «+»
-  or «ثبت غذا». Nothing here calls Hooshvareh or costs anything (a photo goes through the log sheet).
+  or «ثبت غذا». Nothing here calls Hooshvareh or costs anything (a barcode goes through the log sheet).
 
-  Home: a search (with the photo and barcode buttons inside it) and the packs of this meal as cards:
+  Home: a search (with the barcode button inside it) and the packs of this meal as cards:
   their own (packs.js), and, while they have fewer than two, a few suggestions that suit their
   illnesses (combos they keep eating, then the app's starters; domain/combos.js). Typing shows the
   foods instead; a tap ticks one, several can be ticked, and «چقدر بخورم؟» goes to the amounts.
@@ -34,8 +34,6 @@ import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './pac
 import { planAvoid, foodNutr, foodTags } from '../ai/foodTags.js';
 import { TAG_SAYS } from '../domain/health.js';
 import { openLogSheet } from './logFood.js';
-import { aiAvailable } from '../ai/hooshvareh.js';
-import { cameraIcon } from './photo.js';
 import { barcodeIcon } from './barcode.js';
 import { cheer } from './mascot.js';
 
@@ -111,8 +109,7 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           ${icon.search}
           <input type="search" placeholder="${making ? 'خوراکی‌های بسته' : 'جست‌وجو'}" value="${esc(query)}" autocomplete="off" aria-label="جست‌وجوی خوراکی">
           ${query ? `<button type="button" class="eat-sbtn" data-clear aria-label="پاک کردن">${icon.close}</button>` : `
-          <button type="button" class="eat-sbtn" data-via="scan" aria-label="بارکد">${barcodeIcon}</button>
-          ${aiAvailable() ? `<button type="button" class="eat-sbtn" data-via="photo" aria-label="عکس">${cameraIcon}</button>` : ''}`}
+          <button type="button" class="eat-sbtn" data-via="scan" aria-label="بارکد">${barcodeIcon}</button>`}
         </label>
         <div class="eat-main"></div>
         ${!picked.length ? '' : making ? `<button type="button" class="eat-bar making" data-make ${packable().length < 2 ? 'disabled' : ''}>
@@ -125,7 +122,7 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       input.addEventListener('input', () => {
         const had = !!query;
         query = input.value;
-        // the clear button and the scan / photo buttons swap only when the search empties or fills
+        // the clear button and the scan button swap only when the search empties or fills
         if (had !== !!query) { drawHome(); const i = body.querySelector('input'); i.focus(); i.setSelectionRange(query.length, query.length); return; }
         drawMain(main);
       });

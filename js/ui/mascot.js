@@ -214,7 +214,7 @@ function say(kind, n) {
 }
 
 /*
-  Called right after something is saved. A photo or a plan option logs several foods at once,
+  Called right after something is saved. A meal logs several foods at once,
   so entries are gathered for a moment and answered with one line. The sheet that saved them
   usually closes first, so the line comes a beat later.
 */
