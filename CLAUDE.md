@@ -18,9 +18,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
    notes (keep `fast`), and remove this line.
 6. From 2027-01-06: drop the empty table `public.reviews` («مرور هفته», removed 2026-12-23). It waits only because an app copy
    not yet updated still reads it when it syncs. Then remove this line.
-7. The chat (removed 2026-12-24): its rows are copied to `archive`, but still in `public.chat` and `ai_notes` (kind `thread`) until the
-   owner says yes to the two deletes at the end of `20261224_chat_off.sql`. From 2027-01-07 drop the empty table `public.chat`, for the
-   same reason as 6. Then remove this line.
+7. From 2027-01-07: drop the empty table `public.chat` (the chat, removed 2026-12-24), for the same reason as 6. Then remove this line.
 
 ## Working rules (the owner's)
 
