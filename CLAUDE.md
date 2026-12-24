@@ -97,8 +97,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
   `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote;
   `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins; `reviews_20261223` and `ai_notes_review_20261223` the weekly
-  reviews and the AI's analyses of the week, the trend and maintenance; `chat_20261224` and
-  `ai_notes_thread_20261224` the conversations with Hooshvareh and their titles.
+  reviews and the AI's analyses of the week, the trend and maintenance. The conversations
+  with Hooshvareh are not kept: the owner had their copy deleted too (2026-12-24).
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
   - `npx supabase functions deploy hooshvareh --project-ref whmzjvmeyxdoqjtkukix --yes` (JWT check on)
