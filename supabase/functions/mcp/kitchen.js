@@ -5,12 +5,12 @@
 
   The amounts are the app's own: the meal's calories from what is left of the day (mealBudget, with the member's
   own eating pattern once there is one), its limits for their conditions (mealLimits), their usual helpings
-  (usualAmounts) and version 4 of the amounts (fitUsual: their usual plate, cut as little as it can be). The same
+  as learned for this meal and the foods beside each other (learnedAmounts, «سنجه» version 6), cut as little as it can be (fitUsual). The same
   calls as the meal sheet makes (js/ui/today.js budgetFor and js/ui/eat.js drawPlate); change them together.
 */
 import { effectiveTargets } from '../../../js/domain/targets.js';
 import { MEALS5, baseMeal, mealNow } from '../../../js/domain/meals.js';
-import { mealBudget, mealStanding, openPart, mealShares5From, usualAmounts, isSweet } from '../../../js/domain/portion.js';
+import { mealBudget, mealStanding, openPart, mealShares5From, learnedAmounts, isSweet } from '../../../js/domain/portion.js';
 import { fitUsual } from '../../../js/domain/fit.js';
 import { mealLimits, nutrTotals } from '../../../js/domain/nutrients.js';
 import { eatingPattern } from '../../../js/domain/pattern.js';
@@ -114,7 +114,7 @@ export const KITCHEN = [
   {
     name: 'suggest_portions',
     title: 'How much of each food (سهم وعده)',
-    description: 'The app\'s answer to «چقدر بخورم؟»: given the foods of one meal (bank foods by food_id, or recipes by recipe_id), how much of each fits the meal\'s calories now. The app\'s version 4: each food starts at the member\'s own usual helping; if that plate fits the meal\'s share and limits nothing changes, else foods are cut as little as possible, sweets first, never drinks or vegetables. An amount the member already chose can be fixed with `qty` (and `unit`). Answers with each food\'s amount in its unit (and grams), what it usually is and whether it was cut, the totals, the meal\'s room, and when the plate cannot fit, how much it is over and which food to leave out. It logs nothing: log the amounts with log_food once the member agrees.',
+    description: 'The app\'s answer to «چقدر بخورم؟»: given the foods of one meal (bank foods by food_id, or recipes by recipe_id), how much of each fits the meal\'s calories now. The app\'s «سنجه», version 6: each food starts at the amount the member is most likely to have now, learned from their own logs (lately, in this meal, beside these foods), so give all the foods of the meal together; if that plate fits the meal\'s share and limits nothing changes, else foods are cut as little as possible, sweets first, never drinks or vegetables. An amount the member already chose can be fixed with `qty` (and `unit`). Answers with each food\'s amount in its unit (and grams), what it usually is and whether it was cut, the totals, the meal\'s room, and when the plate cannot fit, how much it is over and which food to leave out. It logs nothing: log the amounts with log_food once the member agrees.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -163,7 +163,7 @@ export const KITCHEN = [
       const budget = Math.max(0, Math.round(b.kcal));
       const res = fitUsual(picked, budget, locked, {
         proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null,
-        usual: usualAmounts(d.list, d.foods, day, { meal }),
+        usual: learnedAmounts(d.list, picked, day, { meal }),
         carbMax: b.carbMax ?? null, carbsOf: f => d.h.nutr(f)?.c ?? 0,
         sodiumMax: b.sodiumMax ?? null, sodiumOf: f => d.h.nutr(f)?.na ?? 0,
         sweetOf: f => isSweet(f, d.h.tags(f)),

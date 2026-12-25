@@ -9,7 +9,8 @@
   A food their illness keeps out (planAvoid, health.js) has a dot; a tap on the dot says why and
   offers two foods of the same kind instead. A pack goes straight to the amounts.
 
-  Amounts (fitUsual, version 4, from 2026-12-06): each food at their usual helping; only when the plate is
+  Amounts («سنجه», version 6, from 2026-12-25): each food at the amount they are most likely to have now, learned from
+  their logs (learnedAmounts); only when the plate is
   over what the meal has left does the app cut, as few foods as it can, and a food it cut shows its usual
   amount struck through beside the new one in red (the user's mockup «الف»). The
   pencil turns the amounts into boxes to type in; the others are fitted again around one typed. The bookmark keeps the foods as a pack (or updates the pack they came from).
@@ -26,8 +27,8 @@ import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { mealForNow, today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, icon } from './dom.js';
 import { amountLabel, hasGrams, hasUnit2 } from './units.js';
-import { fitMark, usualCombos, roleOf, packKey, usualAmounts, isSweet } from '../domain/portion.js';
-import { fitPlate, fitUsual, SANJEH_VERSION } from '../domain/fit.js';
+import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
+import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
 import { COMBOS } from '../data/combos.js';
 import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './packs.js';
@@ -304,8 +305,8 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       if (!picked.length) { from = null; editing = false; return drawHome(); }
       const b = budgetFor(cur);
       const budget = Math.max(0, Math.round(b.kcal));
-      const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: usualAmounts(store.get().entries, store.get().foods, day, { meal: cur }), carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0, sweetOf: f => isSweet(f, foodTags(f)) };
-      // the amounts: version 4, their usual plate cut as little as it can be (fit.js; SAHM.md, the user's choice of 2026-12-06)
+      const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: learnedAmounts(store.get().entries, picked, day, { meal: cur }), carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0, sweetOf: f => isSweet(f, foodTags(f)) };
+      // the amounts: what they are most likely to have now (learnedAmounts, version 6), the plate cut as little as it can be (fit.js; SAHM.md, the user's choice of 2026-12-06)
       const fitted = fitUsual(picked, budget, Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null)), opts);
       // «ثبت»: each food at its usual helping, or as they typed it; nothing fitted around it
       const r = plain ? { ...fitted, items: fitted.items.map((it, i) => ({ ...it, qty: locks.get(picked[i]) ?? it.usual, cut: false })), over: 0, drop: null, proteinShort: false, carbOver: false } : fitted;
@@ -406,9 +407,9 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
       });
       body.querySelector('[data-save]').onclick = () => {
         // the app's own answer for these foods, with nothing set by hand, in the unit each is logged in (SAHM.md, phase 1),
-        // the usual amount it started from, and version 2's answer (fitPlate) beside it, to compare the two on what is really eaten
+        // the usual amount it started from, and version 5's answer beside it, to compare the two on what is really eaten
         const app = locks.size || plain ? fitUsual(picked, budget, {}, opts) : r;
-        const old = plain ? null : fitPlate(picked, budget, {}, opts);
+        const old = plain ? null : fitUsual(picked, budget, {}, { ...opts, usual: usualAmounts(store.get().entries, store.get().foods, day, { meal: cur }) });
         picked.forEach((f, i) => {
           const v = views[i];
           const s = view(f, app.items[i], v.m, false);

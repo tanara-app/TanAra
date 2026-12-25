@@ -86,7 +86,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - **Local mode:** open with `?local`. To skip the questionnaire set `localStorage['tanara:local:state']` to
   `{"profile":{"user_id":"local","data":{"onboarded":true}}}` and reload.
 - **Tests:** `node tests/run.js` (also `tests/index.html`, live at https://tanara-app.github.io/TanAra/tests/index.html).
-  `node tools/sahm-eval.mjs` and `tests/golden.test.js` score «سهم وعده»; run them after any change to the amounts.
+  `node tools/sanjeh-backtest.mjs` scores it on real logs (private files, SAHM.md). `node tools/sahm-eval.mjs` and `tests/golden.test.js` score «سهم وعده»; run them after any change to the amounts.
   `node tools/energy-eval.mjs` scores the energy estimate. After editing TIPS.md run `node tools/tips.mjs`.
 - **When the Browser pane is hidden** it gets no animation frames. Check the DOM with headless Chrome instead:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --user-data-dir=<scratchpad>/chrome
@@ -124,7 +124,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `HOOSHVAREH.md`: everything the AI and the app do. Keep it current with every feature.
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
-- `SAHM.md`: «سنجه» (Sanjeh, version 5), the «سهم وعده» algorithm (`fitUsual`, `fitPlate`, `mealBudget`) and its decisions.
+- `SAHM.md`: «سنجه» (Sanjeh, version 6), the «سهم وعده» algorithm (`learnedAmounts`, `fitUsual`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
 - `LABS.md`: «آزمایش خون». `TIPS.md`: the daily tips (data of the app). `IDEAS.md`: ideas and which the owner picked.
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in

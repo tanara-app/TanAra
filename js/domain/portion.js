@@ -155,6 +155,21 @@ export function foodBounds(f, usual = null) {
   else all of its logs. No pull towards the app's own amounts: two logs of theirs already win.
 */
 export const HALF_LIFE = 45;
+// a logged amount in the food's own unit, or null
+function inUnits(e, f) {
+  const q = Number(e.qty) || 0, g = Number(f.grams);
+  if (e.unit === f.unit) return q;
+  if (e.unit === GRAM && g > 0) return q / g;
+  return f.unit2 && e.unit === f.unit2 && g > 0 ? q * Number(f.grams2) / g : null;
+}
+// the middle amount of [{ u, w }], by weight
+function middleOf(logs) {
+  const sorted = [...logs].sort((a, b) => a.u - b.u);
+  const half = sorted.reduce((t, x) => t + x.w, 0) / 2;
+  let acc = 0;
+  for (const x of sorted) { acc += x.w; if (acc >= half - 1e-9) return x.u; }
+  return sorted.at(-1).u;
+}
 export function usualAmounts(entries, foods, day, { days = 120, meal = null } = {}) {
   const from = addDays(day, -days);
   const byId = new Map(foods.map(f => [f.id, f]));
@@ -162,29 +177,66 @@ export function usualAmounts(entries, foods, day, { days = 120, meal = null } = 
   for (const e of entries) {
     const f = e.food_id && byId.get(e.food_id);
     if (!f || e.day < from || e.day > day) continue;
-    const q = Number(e.qty) || 0;
-    const g = Number(f.grams);
-    let u = null;
-    if (e.unit === f.unit) u = q;
-    else if (e.unit === GRAM && g > 0) u = q / g;
-    else if (f.unit2 && e.unit === f.unit2 && g > 0) u = q * Number(f.grams2) / g;
+    const u = inUnits(e, f);
     const age = Math.max(0, (Date.parse(day) - Date.parse(e.day)) / 864e5);
     if (u > 0) (seen.get(f.id) || seen.set(f.id, []).get(f.id)).push({ u, w: 0.5 ** (age / HALF_LIFE), meal: e.meal && baseMeal(e.meal) });
   }
-  const middle = logs => {
-    const sorted = [...logs].sort((a, b) => a.u - b.u);
-    const half = sorted.reduce((t, x) => t + x.w, 0) / 2;
-    let acc = 0;
-    for (const x of sorted) { acc += x.w; if (acc >= half - 1e-9) return x.u; }
-    return sorted.at(-1).u;
-  };
   const here = meal && baseMeal(meal);
   const out = new Map();
   for (const [id, logs] of seen) {
     const inMeal = here ? logs.filter(x => x.meal === here) : [];
     const use = inMeal.length >= 2 ? inMeal : logs;
     if (use.length < 2) continue;
-    out.set(id, middle(use));
+    out.set(id, middleOf(use));
+  }
+  return out;
+}
+
+/*
+  «سنجه», version 6 (the owner, 2026-12-25: «واقعا یاد بگیره از طرز غذا خوردن من»): how much of each picked food they are
+  most likely to have in THIS meal. usualAmounts gives one middle amount for all days; here every past log of the food
+  votes for its amount, and a log counts more the more its situation is like now (LEARN):
+    how lately it was, by how many times they have had the food since (`rank`) and by days (`age`)
+    the same meal; logged in the food's unit
+    the same foods beside it (`picked`: rice with a stew is not rice with a kebab)
+  The app's own helping votes too, weakly (`app`): it settles a food logged once, long ago or in another meal, and is
+  outvoted by one fresh log. The answer is the middle of the votes, so always an amount they had (or the app's).
+  The weights were chosen on the family's own logs, each log guessed from the ones before it (SAHM.md, version 6).
+  `meal`: the meal now; `picked`: the foods on the plate. food id → amount in the food's own unit, for the foods with a log.
+*/
+export const LEARN = { rank: 3, age: 45, meal: 0.5, beside: 1, unit: 0.6, app: 0.4 };
+export function learnedAmounts(entries, picked, day, { days = 120, meal = null, learn = LEARN } = {}) {
+  const from = addDays(day, -days);
+  const want = new Map(picked.filter(f => f?.id).map(f => [f.id, f]));
+  const here = meal && baseMeal(meal);
+  const seen = new Map();
+  const plates = new Map(); // `day|meal` → the foods logged in it
+  for (const e of entries) {
+    if (e.day < from || e.day > day || !e.food_id) continue;
+    const k = `${e.day}|${e.meal}`;
+    (plates.get(k) || plates.set(k, new Set()).get(k)).add(e.food_id);
+    const f = want.get(e.food_id);
+    const u = f ? inUnits(e, f) : null;
+    if (u > 0) (seen.get(f.id) || seen.set(f.id, []).get(f.id)).push({ e, u, k });
+  }
+  const out = new Map();
+  for (const [id, logs] of seen) {
+    const f = want.get(id);
+    // newest first; the same day in the order it was logged
+    logs.sort((a, b) => (a.e.day === b.e.day ? String(b.e.created_at || '').localeCompare(String(a.e.created_at || '')) : a.e.day < b.e.day ? 1 : -1));
+    const votes = logs.map(({ e, u, k }, i) => {
+      const age = (Date.parse(day) - Date.parse(e.day)) / 864e5;
+      const beside = [...plates.get(k)].filter(x => x !== id);
+      const now = [...want.keys()].filter(x => x !== id);
+      const both = beside.filter(x => want.has(x)).length, any = beside.length + now.length - both;
+      return {
+        u,
+        w: 0.5 ** (i / learn.rank + age / learn.age) * (!here || (e.meal && baseMeal(e.meal) === here) ? 1 : learn.meal)
+          * Math.exp(learn.beside * (any ? both / any : 1)) * (e.unit === f.unit ? 1 : learn.unit),
+      };
+    });
+    votes.push({ u: usualHelping(f, roleOf(f)), w: learn.app });
+    out.set(id, middleOf(votes));
   }
   return out;
 }
@@ -393,7 +445,7 @@ export const FIT_VERSION = 1;
   this food was set by hand; the meal's calories and limits at the time, so the plate can be fitted
   again later by another version; and `sug1`, what version 1 would have said, while another version is
   the one shown (versions 2 and 3). From version 4: `usual`, the usual amount the app started from, and
-  `sug2`, what fitPlate (version 3) would have said. Taken as it is: qty equal to sug and not by hand.
+  `sug2`, what the version before would have said (fitPlate beside version 4 and 5, version 5 beside version 6). Taken as it is: qty equal to sug and not by hand.
 */
 export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null, usual = null, sug2 = null, plain = false }) {
   const r2 = x => Math.round((Number(x) || 0) * 100) / 100;

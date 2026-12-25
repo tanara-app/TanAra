@@ -1,6 +1,6 @@
 import { suite, test, eq, ok } from './harness.js';
 import { mealNow } from '../js/domain/meals.js';
-import { roleOf, fitMeal, mealBudget, mealStanding, usualCombos, packKey, MEAL_SHARES, usualAmounts, usualHelping, fitMark, FIT_VERSION, openPart, MEAL_SHARES5 } from '../js/domain/portion.js';
+import { roleOf, fitMeal, mealBudget, mealStanding, usualCombos, packKey, MEAL_SHARES, usualAmounts, learnedAmounts, usualHelping, fitMark, FIT_VERSION, openPart, MEAL_SHARES5 } from '../js/domain/portion.js';
 import { fitPlate, fitUsual } from '../js/domain/fit.js';
 import { SEED_FOODS } from '../js/data/seedFoods.js';
 
@@ -313,6 +313,38 @@ suite('portion: the whole day and their habits', () => {
     const recent = ['2026-11-06', '2026-11-07'].map(d => log(d, 'breakfast', 3));
     // three old twos against two recent threes: the plain middle would say 2
     eq(usualAmounts([...old, ...recent], [bread], '2026-11-12').get(bread.id), 3);
+  });
+
+  test('learned amounts (version 6): the situation decides, not one middle amount', () => {
+    const rice = { id: 'r', name: 'برنج من', category: 'grain', unit: 'کفگیر', grams: 120, kcal: 180, protein: 3 };
+    const stew = { id: 's', name: 'خورش من', category: 'stew', unit: 'کفگیر', grams: 150, kcal: 180, protein: 10 };
+    const kebab = { id: 'k', name: 'کباب من', category: 'protein', unit: 'سیخ', grams: 90, kcal: 270, protein: 17 };
+    const at = (day, meal, f, qty, unit = f.unit) => ({ day, meal, food_id: f.id, unit, qty, created_at: `${day}T12:00:00Z` });
+    const day = '2026-12-20', get = (es, picked, f, meal = 'lunch') => learnedAmounts(es, picked, day, { meal }).get(f.id);
+    // rice is 3 beside a stew and 1 beside a kebab, turn about
+    const es = ['10', '12', '14', '16'].flatMap(d => [at(`2026-12-${d}`, 'lunch', rice, 3), at(`2026-12-${d}`, 'lunch', stew, 1)])
+      .concat(['11', '13', '15', '17'].flatMap(d => [at(`2026-12-${d}`, 'lunch', rice, 1), at(`2026-12-${d}`, 'lunch', kebab, 2)]));
+    eq(get(es, [rice, stew], rice), 3, 'beside the stew');
+    eq(get(es, [rice, kebab], rice), 1, 'beside the kebab');
+    // a changed habit is followed after a few logs, where the old middle would wait
+    const habit = [1, 2, 3, 4, 5, 6].map(d => at(`2026-12-0${d}`, 'lunch', rice, 1)).concat(['15', '16', '17', '18'].map(d => at(`2026-12-${d}`, 'lunch', rice, 2)));
+    eq(get(habit, [rice], rice), 2);
+    eq(usualAmounts(habit, [rice], day, { meal: 'lunch' }).get('r'), 1, 'version 5 was still at the old one');
+    // one fresh log is enough; one odd day among many is not
+    eq(get([at('2026-12-19', 'lunch', rice, 2.5)], [rice], rice), 2.5);
+    eq(get([12, 13, 14, 15, 16, 17].map(d => at(`2026-12-${d}`, 'lunch', rice, 1.5)).concat([at('2026-12-19', 'lunch', rice, 4)]), [rice], rice), 1.5);
+    // grams are turned into the food's unit; a food never logged is left to the app; a day after this one is not read
+    eq(get([at('2026-12-19', 'lunch', rice, 240, 'گرم')], [rice], rice), 2);
+    eq(learnedAmounts(es, [{ ...rice, id: 'new' }], day, { meal: 'lunch' }).size, 0);
+    eq(learnedAmounts([at('2026-12-21', 'lunch', rice, 2)], [rice], day, { meal: 'lunch' }).size, 0);
+  });
+
+  test('learned amounts are still cut to the meal\'s share', () => {
+    const rice = { id: 'r', name: 'برنج من', category: 'grain', unit: 'کفگیر', grams: 120, kcal: 180, protein: 3 };
+    const es = [{ day: '2026-12-19', meal: 'lunch', food_id: 'r', unit: 'کفگیر', qty: 5, created_at: '1' }];
+    const r = fitUsual([rice], 400, {}, { usual: learnedAmounts(es, [rice], '2026-12-20', { meal: 'lunch' }) });
+    eq(r.items[0].usual, 5);
+    ok(r.items[0].cut && r.total <= 415);
   });
 
   test('a meal\'s part of what is left of the day: its share among the meals not eaten yet', () => {
