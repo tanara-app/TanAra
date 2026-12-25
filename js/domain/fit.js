@@ -25,7 +25,7 @@ import { foodBounds, STRETCH, SHRINK, DROP_ORDER, isSweet } from './portion.js';
 
 // The version written beside each suggestion (entries.fit.v): 2 from the release on 2026-11-20, 3 from that evening
 // (the clinical review's weights and limits, the whole day of phase 4, habits per meal of phase 5). Raise it whenever
-// the answers change, so the weeks of each can be measured apart (SAHM.md). Since version 4 (FIT_V4, below) it is fitUsual's.
+// the answers change, so the weeks of each can be measured apart (SAHM.md). Since version 4 (SANJEH_VERSION, below) it is fitUsual's.
 const EPS = 1e-9;
 const OVER = 15;                                   // calories over the budget a plate may go (fitMeal's TOL)
 export const underBand = b => Math.max(20, 0.05 * b);
@@ -211,7 +211,9 @@ export function fitPlate(foods, kcal, locked = {}, { proteinMax = null, proteinM
   Drinks, vegetables, foods with no calories and amounts set by hand are never changed.
   Each item carries `usual`, the amount it started from, and `cut`, whether the app changed it.
 */
-export const FIT_V4 = 4;
+// «سنجه» (Sanjeh) is the name of the whole algorithm, the meal's share and the amounts (the owner, 2026-12-25; SAHM.md).
+// 5: the amounts of version 4, in a share where a skipped meal whose time has passed keeps nothing back (openMeals).
+export const SANJEH_VERSION = 5;
 export const HABIT = {
   over: 0.5,     // per calorie past OVER over the budget: a plate is left over its share only when no cut brings it in
   under: 0.01,   // per calorie cut beyond the band under it

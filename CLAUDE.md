@@ -124,7 +124,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `HOOSHVAREH.md`: everything the AI and the app do. Keep it current with every feature.
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
-- `SAHM.md`: the «سهم وعده» algorithm (`fitUsual`, `fitPlate`, `mealBudget`) and its decisions.
+- `SAHM.md`: «سنجه» (Sanjeh, version 5), the «سهم وعده» algorithm (`fitUsual`, `fitPlate`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
 - `LABS.md`: «آزمایش خون». `TIPS.md`: the daily tips (data of the app). `IDEAS.md`: ideas and which the owner picked.
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in

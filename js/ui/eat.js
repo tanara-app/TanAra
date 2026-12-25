@@ -27,7 +27,7 @@ import { mealForNow, today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, icon } from './dom.js';
 import { amountLabel, hasGrams, hasUnit2 } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, isSweet } from '../domain/portion.js';
-import { fitPlate, fitUsual, FIT_V4 } from '../domain/fit.js';
+import { fitPlate, fitUsual, SANJEH_VERSION } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
 import { COMBOS } from '../data/combos.js';
 import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './packs.js';
@@ -413,7 +413,7 @@ export function openEat({ day = today(), meal = null, budgetFor, start = null })
           const v = views[i];
           const s = view(f, app.items[i], v.m, false);
           // «ثبت»: no suggestion was shown; only what was logged beside their usual helping
-          const fit = plain ? fitMark({ v: FIT_V4, plain: true, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, usual: view(f, { qty: app.items[i].usual }, v.m, false).q }) : fitMark({ v: FIT_V4, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null,
+          const fit = plain ? fitMark({ v: SANJEH_VERSION, plain: true, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, usual: view(f, { qty: app.items[i].usual }, v.m, false).q }) : fitMark({ v: SANJEH_VERSION, sug: s.q, sugKcal: s.kcal, qty: v.q, hand: locks.has(f), budget, proteinMin: b.proteinMin ?? null, proteinMax: b.proteinMax ?? null, carbMax: b.carbMax ?? null, sodiumMax: b.sodiumMax ?? null,
             usual: view(f, { qty: app.items[i].usual }, v.m, false).q, sug2: view(f, old.items[i], v.m, false).q });
           store.saveEntry({ day, meal: cur, food_id: f.id || null, name: f.name, unit: v.unit, qty: v.q, kcal: v.kcal, protein: v.protein, is_veg: !!f.is_veg, fit });
         });
