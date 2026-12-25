@@ -106,6 +106,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
     without the flag it breaks)
   - `npx supabase functions deploy mcp --project-ref whmzjvmeyxdoqjtkukix --no-verify-jwt --yes`
 
+  Deploy one at a time: two at once lost the login («Access token not provided», 2026-12-25).
+
   If the CLI has no login: deploy with the Supabase MCP tool a one-line `index.ts` that imports
   `https://raw.githubusercontent.com/tanara-app/TanAra/<full commit hash>/supabase/functions/<name>/index.ts`, with the same
   JWT setting. Check it boots (OPTIONS or GET 200). The `remind` cron (pg_net) waits only 5 s, so `timed_out` in
