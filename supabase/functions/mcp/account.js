@@ -14,12 +14,21 @@ import { sortedWeights, rollingAvg, logMarks } from '../../../js/domain/stats.js
 import { pauseOn, startPause, endPause, pausedDays, PAUSE_MAX } from '../../../js/domain/pause.js';
 import { canWeighOnly, weighOnlyChosen, startWeighOnly, endWeighOnly } from '../../../js/domain/weighOnly.js';
 import { REWARDS, rewardOf, progress, pick, activeKey, goalText, goalRules } from '../../../js/domain/rewards.js';
-import { addDays, diffDays } from '../../../js/lib/dates.js';
-import { r1, fail, writeProfile, targetsOut, READ, SET } from './common.js';
+import { doseList, doseMarks, dayDoses, todayDoses, doseReport, putDose, stamp, KEY_RE, DOSES_MAX, TIMES_MAX } from '../../../js/domain/doses.js';
+import { addDays, diffDays, range, faFull } from '../../../js/lib/dates.js';
+import { r1, fail, uid, nowIso, clock, writeProfile, targetsOut, READ, WRITE, SET, DELETE, ID } from './common.js';
 
 const PHASE_FA = { loss: 'کاهش وزن', maintain: 'نگهداری وزن', break: 'استراحت از رژیم' };
 const fa = String;
 export const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']; // as Date.getDay
+
+// «دارو و مکمل» goes by the clock in the member's zone, not by the app's day that starts at 5
+const doseNow = async (r, ctx) => { const c = clock((await r.profile())?.doses?.tz || await r.tz(), ctx.now || new Date()); return { day: c.cal, min: c.hour * 60 + c.minute }; };
+const doseOut = d => ({ id: d.id, name: d.name, amount: d.amount, days: d.days.map(n => WEEK[n]), times: d.times.map(t => t.at), alarm: d.on });
+const DOSE_ERR = {
+  name: 'It needs a name.', days: 'It needs at least one weekday.', times: 'It needs at least one time, as HH:MM.',
+  many_times: `At most ${TIMES_MAX} times a day.`, many: `The list is full (${DOSES_MAX}).`,
+};
 
 // The weight the targets are worked out at: the latest weigh-in (profile.js recalcTargets), or the 7-day average
 // when going into maintenance (phase.js toMaintain).
@@ -284,6 +293,99 @@ export const ACCOUNT = [
         weigh_only: weighOnlyChosen(p) ? WEEK[p.weighOnly.dow] : 'off',
         tip_of_the_day: !p.tipOff,
       };
+    },
+  },
+  {
+    name: 'get_doses',
+    title: 'Medicines and supplements (دارو و مکمل)',
+    description: 'The member\'s «دارو و مکمل»: what they take again and again (medicines, whey, creatine), with its amount, weekdays, times and whether its alarm is on; and today\'s doses with their key and state (open, took, skip or snooze).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ,
+    async run(r, a, ctx) {
+      const [p, notes, now] = await Promise.all([r.profile(), r.notesOf('dose'), doseNow(r, ctx)]);
+      const list = doseList(p);
+      return {
+        now: stamp(now), items: list.map(doseOut),
+        today: todayDoses(list, doseMarks(notes), now).map(o => ({ key: o.key, day: o.day, at: o.at, name: o.name, amount: o.amount, state: o.state || 'open' })),
+      };
+    },
+  },
+  {
+    name: 'get_dose_report',
+    title: 'Report of medicines and supplements',
+    description: 'Which days the member took what is on their «دارو و مکمل» and which they did not, as the app\'s «گزارش» counts it: totals and missed doses for each item, and each day\'s doses, for the last `days_back` days (30 by default). A dose left unanswered, or answered «این بار نه» (left_out), counts as missed; it may only have been left unmarked, so never scold and never tell them to make up a missed dose: that is for their doctor or pharmacist.',
+    inputSchema: { type: 'object', properties: { days_back: { type: 'integer', minimum: 1, maximum: 120 }, id: { ...ID, description: 'Only this item (id from get_doses).' } }, additionalProperties: false },
+    annotations: READ,
+    async run(r, a, ctx) {
+      const [p, notes, now] = await Promise.all([r.profile(), r.notesOf('dose'), doseNow(r, ctx)]);
+      const list = doseList(p).filter(d => !a.id || d.id === a.id);
+      if (a.id && !list.length) fail(`Nothing with id ${a.id} in «دارو و مکمل».`);
+      const marks = doseMarks(notes), from = addDays(now.day, 1 - (a.days_back || 30)), days = range(from, now.day);
+      return {
+        from, to: now.day,
+        items: list.map(d => { const x = doseReport([d], marks, days, now); return { id: d.id, name: d.name, took: x.took, missed: x.missed }; }),
+        days: [...doseReport(list, marks, days, now).days].filter(([, l]) => l.length)
+          .map(([day, l]) => ({ day, day_fa: faFull(day), doses: l.map(o => ({ key: o.key, name: o.name, at: o.at, result: o.is, ...(o.state === 'skip' ? { left_out: true } : {}) })) })),
+      };
+    },
+  },
+  {
+    name: 'save_dose',
+    title: 'Add or change a medicine or supplement',
+    description: 'Adds something the member takes again and again to «دارو و مکمل», or changes it (with its id from get_doses), and the app rings at each time. Only what the member (or their doctor) decided: never suggest a medicine, a supplement, an amount or a time yourself. The alarm needs notifications allowed on the phone, which is done in the app: «بیشتر» ← «دارو و مکمل». It adds no calories to the day; food such as whey is logged with log_food as well.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { ...ID, description: 'To change one. Omit to add.' },
+        name: { type: 'string', minLength: 1, maxLength: 60 }, amount: { type: 'string', maxLength: 40, description: 'As they say it, e.g. «۱ قرص», «۵ گرم».' },
+        days: { type: 'array', minItems: 1, maxItems: 7, items: { type: 'string', enum: WEEK }, description: 'Omit for every day.' },
+        times: { type: 'array', minItems: 1, maxItems: TIMES_MAX, items: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }, description: 'HH:MM, in their own time. Needed for a new one.' },
+        alarm: { type: 'boolean', description: 'false turns it off: kept in the list, but with no doses and no alarm until turned on again.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    async run(r, a, ctx) {
+      const now = await doseNow(r, ctx), tz = await r.tz(), id = a.id || uid();
+      const p = await writeProfile(ctx, r, q => {
+        const list = doseList(q);
+        if (a.id && !list.some(d => d.id === a.id)) fail(`Nothing with id ${a.id} in «دارو و مکمل».`);
+        try {
+          return { ...q, doses: { tz: q.doses?.tz || tz, list: putDose(list, { id, name: a.name, amount: a.amount, days: a.days?.map(d => WEEK.indexOf(d)), times: a.times, on: a.alarm }, now) } };
+        } catch (e) { return fail(DOSE_ERR[e.code] || String(e.message)); }
+      });
+      return { [a.id ? 'changed' : 'added']: doseOut(doseList(p).find(d => d.id === id)) };
+    },
+  },
+  {
+    name: 'mark_dose',
+    title: 'Mark a dose taken',
+    description: 'Marks one dose as taken (took), left out this time (skip), or open again, by its key from get_doses. A dose marked took or skip stops ringing. Only when the member says so.',
+    inputSchema: { type: 'object', properties: { key: { type: 'string', maxLength: 120 }, state: { type: 'string', enum: ['took', 'skip', 'open'], description: 'Default took.' } }, required: ['key'], additionalProperties: false },
+    annotations: SET,
+    async run(r, a, ctx) {
+      const [p, now] = await Promise.all([r.profile(), doseNow(r, ctx)]);
+      const day = a.key.slice(5, 15), state = a.state || 'took';
+      if (!KEY_RE.test(a.key) || day > now.day || !dayDoses(doseList(p), doseMarks(await r.notesOf('dose')), day).some(o => o.key === a.key)) fail('No such dose: use a key from get_doses.');
+      if (state === 'open') await ctx.db.remove('ai_notes', { key: a.key });
+      else await ctx.db.upsert('ai_notes', [{ key: a.key, kind: 'dose', text: '', data: { state, at: nowIso(ctx) }, created_at: nowIso(ctx) }], 'user_id,key');
+      return { key: a.key, state };
+    },
+  },
+  {
+    name: 'delete_dose',
+    title: 'Delete a medicine or supplement',
+    description: 'Takes one item off «دارو و مکمل» with its alarm and its report (id from get_doses). To stop it and keep the report, use save_dose with alarm false. Ask the member first.',
+    inputSchema: { type: 'object', properties: { id: ID }, required: ['id'], additionalProperties: false },
+    annotations: DELETE,
+    async run(r, a, ctx) {
+      let gone;
+      await writeProfile(ctx, r, q => {
+        gone = doseList(q).find(d => d.id === a.id);
+        if (!gone) fail(`Nothing with id ${a.id} in «دارو و مکمل».`);
+        return { ...q, doses: { ...q.doses, list: doseList(q).filter(d => d.id !== a.id) } };
+      });
+      return { deleted: doseOut(gone) };
     },
   },
   {

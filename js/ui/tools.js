@@ -18,6 +18,7 @@ import { shareAdmin, checkShare, openFoodShare } from './foodShare.js';
 import { openRewards, hasReward, openGame, unseenRewards } from './rewards.js';
 import { openLabs } from './labs.js';
 import { openFeedback } from './feedback.js';
+import { openDoses, dosesDue } from './doses.js';
 
 const again = () => { const v = document.querySelector('#view .tools'); if (v) renderTools(v.parentElement); };
 const TOOLS = {
@@ -26,6 +27,8 @@ const TOOLS = {
   recipes: { label: 'رسپی‌ها', open: () => openRecipes() },
   mag: { label: 'مجله', open: () => { location.hash = '#/mag'; } },
   share: { label: 'غذاهای تازه‌ی خانواده', only: shareAdmin, open: () => openFoodShare(() => checkShare(again, true)) },
+  // medicines, whey, creatine: what is taken again and again, with an alarm (the owner's request, 2026-12-25)
+  doses: { label: 'دارو و مکمل', badge: () => dosesDue(), open: () => openDoses() },
   // what a member earns by keeping a habit (for everyone since 2026-11-15)
   rewards: { label: 'جوایز', badge: () => unseenRewards().length, open: () => openRewards() },
   // «آزمایش خون» (LABS.md): for everyone since 2026-11-17 (the `labs` beta flag is unused)

@@ -11,13 +11,13 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v148';
+const CACHE = 'tanara-shell-v149';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css',
   './js/app.js', './js/config.js',
   './js/lib/fa.js', './js/lib/dates.js',
   './js/domain/targets.js', './js/domain/stats.js', './js/domain/safety.js', './js/domain/plan.js', './js/domain/health.js',
-  './js/domain/energy.js', './js/domain/phase.js', './js/domain/recipe.js', './js/domain/shopping.js', './js/data/shop.js', './js/domain/barcode.js', './js/domain/occasions.js', './js/domain/lapse.js', './js/domain/pause.js', './js/domain/weighOnly.js', './js/ui/weighOnly.js', './js/ui/pause.js', './js/domain/timing.js', './js/ui/back.js', './js/domain/pattern.js', './js/domain/portion.js', './js/domain/fit.js', './js/data/usual.js', './js/domain/meals.js', './js/domain/quality.js', './js/domain/nutrients.js', './js/data/nutrients.js', './js/domain/combos.js', './js/data/combos.js',
+  './js/domain/energy.js', './js/domain/phase.js', './js/domain/recipe.js', './js/domain/shopping.js', './js/data/shop.js', './js/domain/barcode.js', './js/domain/occasions.js', './js/domain/lapse.js', './js/domain/pause.js', './js/domain/doses.js', './js/ui/doses.js', './js/domain/weighOnly.js', './js/ui/weighOnly.js', './js/ui/pause.js', './js/domain/timing.js', './js/ui/back.js', './js/domain/pattern.js', './js/domain/portion.js', './js/domain/fit.js', './js/data/usual.js', './js/domain/meals.js', './js/domain/quality.js', './js/domain/nutrients.js', './js/data/nutrients.js', './js/domain/combos.js', './js/data/combos.js',
   './js/data/store.js', './js/data/supabaseRemote.js', './js/data/seedFoods.js',
   './js/ui/dom.js', './js/ui/onboarding.js', './js/ui/today.js', './js/ui/eat.js', './js/ui/packs.js', './js/ui/logFood.js', './js/ui/foodBank.js',
   './js/ui/progress.js', './js/ui/profile.js', './js/ui/login.js', './js/ui/chart.js', './js/ui/notices.js', './js/ui/motivation.js',
@@ -131,6 +131,7 @@ self.addEventListener('message', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch { /* an empty push still has to show something */ }
+  if (d.ring) { e.waitUntil(ring(d)); return; }
   // badge is the small status-bar icon: Android keeps only its alpha channel, so it has to be
   // a transparent white silhouette (an opaque icon shows up as a plain white square)
   e.waitUntil(self.registration.showNotification(d.title || 'تن‌آرا', {
@@ -139,10 +140,37 @@ self.addEventListener('push', e => {
   }));
 });
 
+/*
+  The alarm of «دارو و مکمل»: one notification that sounds and shakes again every few seconds, for about half a
+  minute, until it is touched, swiped away or answered in the app (a web app cannot ring like a phone call; the
+  server sends it again later, see `remind`). With the app on screen it stays silent: the app rings itself.
+*/
+const RING_TIMES = 8, RING_GAP = 3500;
+async function ring(d) {
+  const opts = {
+    body: d.body || '', tag: 'dose', icon: './icon-192-v2.png', badge: './badge-96.png', dir: 'rtl', lang: 'fa',
+    requireInteraction: true, actions: [{ action: 'took', title: 'خوردم' }], data: { url: './#/doses', took: d.took || [] },
+  };
+  const title = d.title || 'تن‌آرا';
+  for (let i = 0; i < RING_TIMES; i++) {
+    const open = (await self.clients.matchAll({ type: 'window' })).filter(c => c.visibilityState === 'visible');
+    if (open.length) {
+      if (!i) await self.registration.showNotification(title, { ...opts, silent: true });
+      open.forEach(c => c.postMessage('dose'));
+      return;
+    }
+    if (i && !(await self.registration.getNotifications({ tag: 'dose' })).length) return;
+    await self.registration.showNotification(title, { ...opts, renotify: true, vibrate: [600, 200, 600, 200, 600] });
+    await new Promise(done => setTimeout(done, RING_GAP));
+  }
+}
+
 // Tapping a reminder opens the app on the screen it is about (or brings the open app there).
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  const { url: to = './', took } = e.notification.data || {};
+  // «خوردم» on the alarm: the app opens and marks it
+  const url = new URL(e.action === 'took' && took?.length ? `./#/doses/${encodeURIComponent(took.join(','))}` : to, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => c.url.startsWith(self.registration.scope));
     if (!open) return self.clients.openWindow(url);

@@ -215,6 +215,7 @@ export const toolIcon = {
   rewards: line('<rect x="3.5" y="8" width="17" height="4" rx="1.2"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7M12 8v12.5"/><path d="M12 8C8 8 6.5 3.5 9 3.5S12 8 12 8zm0 0c4 0 5.5-4.5 3-4.5S12 8 12 8z"/>'),
   labs: line('<path d="M7.5 3.5h7M8.5 3.5v13a2.5 2.5 0 0 0 5 0v-13M8.5 11h5"/><path d="M18.5 12.5s-2.5 2.8-2.5 4.6a2.5 2.5 0 0 0 5 0c0-1.8-2.5-4.6-2.5-4.6z"/>'),
   tangatang: line('<path d="M4 4h5v11h5v5H4z"/><rect x="14" y="8" width="6" height="6" rx=".8"/>'),
+  doses: line('<rect x="2.6" y="8.2" width="18.8" height="7.6" rx="3.8" transform="rotate(-45 12 12)"/><path d="M9.3 9.3l5.4 5.4"/>'),
   feedback: line('<path d="M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-7L7 21v-3.5H6A2.5 2.5 0 0 1 3.5 15V7A2.5 2.5 0 0 1 6 4.5z"/><path d="M12 8v3.5M12 14.5v.01"/>'),
 };
 

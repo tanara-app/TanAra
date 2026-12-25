@@ -34,8 +34,11 @@ async function subscription() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+// Whether this browser gets pushes («دارو و مکمل» asks too).
+export const pushHere = async () => !!(await subscription()) && Notification.permission === 'granted';
+
 // Turns reminders on for this browser. Throws with a message fit for the user.
-async function enable() {
+export async function enable() {
   if (!supported()) throw new Error('این مرورگر اعلان نمی‌فرستد. روی آیفون باید تن‌آرا را اول به صفحه‌ی اصلی اضافه کنی و از همان‌جا بازش کنی.');
   if (!store.canPush()) throw new Error('یادآورها فقط وقتی وارد حساب شده‌ای کار می‌کنند.');
   if (navigator.onLine === false) throw new Error('برای روشن کردن یادآور به اینترنت وصل شو.');
@@ -64,7 +67,7 @@ async function enable() {
 const OFF = () => store.localKey('push-off');
 export async function resyncPush() {
   try {
-    if (!supported() || !store.canPush() || !settings().on || Notification.permission !== 'granted') return;
+    if (!supported() || !store.canPush() || !(settings().on || store.profile()?.doses?.list?.length) || Notification.permission !== 'granted') return;
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -132,6 +135,8 @@ export function openReminders() {
     async function draw() {
       const s = settings();
       const sub = await subscription().catch(() => null);
+      // notifications allowed for «دارو و مکمل» only: these two were never turned on
+      if (sub && !s.on) { s.log.on = false; s.weigh.on = false; }
       if (!body.isConnected) return;
       const wo = weighOnlyChosen(store.profile());
       const denied = supported() && Notification.permission === 'denied';

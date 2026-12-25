@@ -13,6 +13,7 @@ import './shopping.test.js';
 import './barcode.test.js';
 import './lapse.test.js';
 import './pause.test.js';
+import './doses.test.js';
 import './weighOnly.test.js';
 import './timing.test.js';
 import './health.test.js';

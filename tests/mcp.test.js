@@ -735,3 +735,28 @@ suite('mcp food health', () => {
     ok(/together/.test((await call('save_food', { id: s.added.id, carbs_g: 1 }, ctx)).error), 'half a pair is refused');
   });
 });
+
+suite('mcp doses', () => {
+  test('«دارو و مکمل»: added, marked, changed, deleted, by the member\'s clock', async () => {
+    const { ctx, tables } = member(); // Tuesday 2026-12-01, 12:00 in Tehran
+    ok((await call('save_dose', { name: 'کراتین' }, ctx)).error, 'a new one needs a time');
+    const id = (await call('save_dose', { name: 'کراتین', amount: '۵ گرم', times: ['08:00', '21:30'], days: ['tuesday', 'saturday'] }, ctx)).result.added.id;
+    const g = (await call('get_doses', {}, ctx)).result;
+    eq(g.items[0].days.sort(), ['saturday', 'tuesday']);
+    eq(g.today.map(o => [o.at, o.state]), [['21:30', 'open']], '08:00 had passed when it was added');
+    const key = g.today[0].key;
+    eq((await call('mark_dose', { key }, ctx)).result.state, 'took');
+    eq((await call('get_doses', {}, ctx)).result.today[0].state, 'took');
+    const rep = (await call('get_dose_report', { days_back: 7 }, ctx)).result;
+    eq([rep.items[0].took, rep.items[0].missed, rep.days.map(d => d.day)], [1, 0, ['2026-12-01']]);
+    ok((await call('get_dose_report', { id: 'nope' }, ctx)).error);
+    await call('mark_dose', { key, state: 'open' }, ctx);
+    eq(tables.ai_notes.length, 0);
+    ok((await call('mark_dose', { key: key.replace('21:30', '22:30') }, ctx)).error, 'not one of theirs');
+    eq((await call('save_dose', { id, alarm: false }, ctx)).result.changed.alarm, false);
+    ok((await call('save_dose', { id: 'nope', name: 'x' }, ctx)).error);
+    eq((await call('delete_dose', { id }, ctx)).result.deleted.name, 'کراتین');
+    eq(tables.profile[0].data.doses.list, []);
+    eq(tables.profile[0].data.targets.kcal, 1800, 'the rest of the profile stays');
+  });
+});

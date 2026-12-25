@@ -4,6 +4,7 @@
     GET                    the public VAPID key browsers subscribe with
     POST + x-cron-key      the database calls this every 10 minutes (pg_cron, see the
                            migration); whoever is due gets a notification
+    POST + x-cron-key      { doses: true }: every minute, the alarms of «دارو و مکمل» only (runDoses)
     POST + user JWT        { test: true } sends a test notification to that person's devices
 
   What is due comes from the profile (profile.data.reminders, set in «نمایه» ← «تنظیمات» ← «یادآورها»):
@@ -21,6 +22,9 @@
     reward a reward in «جوایز» they have not seen yet (profile.data.rewardsSeen), once per newest
            such reward and device, between 9:00 and 22:00, to everyone with a subscription
            (the owner's request, 2026-11-20); it opens «جوایز» (./#/rewards)
+  «دارو و مکمل» (profile.data.doses): at the minute each one is due, and again 5, 10, 20 and 30 minutes later until
+  the member answers; also during a «مکث». When it rings is js/domain/doses.js itself, not a copy; the service
+  worker makes the noise (sw.js, `ring`).
   «فقط وزن» (profile.data.weighOnly, js/domain/weighOnly.js): only the weigh-in, on the weekday they picked; no
   evening reminder and no push of an absence. While food is logged for a few days (foodUntil), the evening one too.
   Times are in the person's own time zone (reminders.tz). The texts are fixed: no AI call.
@@ -31,6 +35,7 @@
   role only); the private key never leaves the server.
 */
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { doseList, doseMarks, ringing, ringNote } from "../../../js/domain/doses.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -120,12 +125,12 @@ async function vapidHeader(endpoint: string, k: Keys) {
   return `vapid t=${unsigned}.${b64u(sig)}, k=${k.publicKey}`;
 }
 
-type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; sent: Record<string, string> };
+type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; sent: Record<string, string>; dose_sent?: string | null };
 type Note = { title: string; body: string; tag: string; url: string };
 
 // Sends one notification. Returns the push service's status; a subscription the service no
 // longer knows (404/410: uninstalled, permission withdrawn) is deleted.
-async function push(sub: Sub, note: Note, k: Keys) {
+async function push(sub: Sub, note: Note, k: Keys, { ttl = 7200, urgency = "normal" } = {}) {
   let status = 0;
   try {
     // only a real push service is ever called: https, and never an address on this network
@@ -134,7 +139,7 @@ async function push(sub: Sub, note: Note, k: Keys) {
     const res = await fetch(sub.endpoint, {
       method: "POST",
       headers: {
-        "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "7200", Urgency: "normal",
+        "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: String(ttl), Urgency: urgency,
         Authorization: await vapidHeader(sub.endpoint, k),
       },
       body: await encrypt(sub, JSON.stringify(note)),
@@ -433,6 +438,41 @@ async function runDue(k: Keys) {
   return { users: byUser.size, sent };
 }
 
+/* ---------------- «دارو و مکمل» ---------------- */
+
+// The alarms due this minute. Each ring goes once to each device: the device's row is claimed before sending, so two
+// runs at once cannot both send it. A push that fails is not tried again before the next slot, minutes later.
+async function runDoses(k: Keys) {
+  const { data: subs, error } = await admin.from("push_subs").select("*");
+  if (error) throw error;
+  const users = [...new Set((subs || []).map((s: Sub) => s.user_id))];
+  const { data: profs, error: e2 } = await admin.from("profile").select("user_id,doses:data->doses").in("user_id", users);
+  if (e2) throw e2;
+  let sent = 0;
+  await Promise.all((profs || []).map(async (p: any) => {
+    const list = doseList(p);
+    if (!list.length) return;
+    const now = localNow(String(p.doses?.tz || "Asia/Tehran"));
+    const { data: notes, error: e3 } = await admin.from("ai_notes").select("key,kind,data").eq("user_id", p.user_id).eq("kind", "dose").gte("key", `dose:${addDays(now.day, -1)}`);
+    // without the marks a medicine already taken would ring again
+    if (e3) { console.error("doses: marks not read", e3.code); return; }
+    const due = ringing(list, doseMarks(notes as any), now);
+    if (!due.length) return;
+    const note = ringNote(due) as unknown as Note, mark = due.map((o: any) => o.ring).join(" ");
+    await Promise.all((subs as Sub[]).filter(s => s.user_id === p.user_id && s.dose_sent !== mark).map(async sub => {
+      // only when this ring is new: with two at once, one answered leaves a shorter mark but no new ring
+      const old = new Set(String(sub.dose_sent || "").split(" "));
+      if (due.every((o: any) => old.has(o.ring))) return;
+      const claim = admin.from("push_subs").update({ dose_sent: mark }).eq("endpoint", sub.endpoint);
+      const { data: mine } = await (sub.dose_sent ? claim.eq("dose_sent", sub.dose_sent) : claim.is("dose_sent", null)).select("endpoint");
+      if (!mine?.length) return;
+      const status = await push(sub, note, k, { ttl: 240, urgency: "high" });
+      if (status >= 200 && status < 300) sent++;
+    }));
+  }));
+  return { users: users.length, sent };
+}
+
 /* ---------------- handler ---------------- */
 
 Deno.serve(async (req) => {
@@ -445,7 +485,8 @@ Deno.serve(async (req) => {
     const cron = req.headers.get("x-cron-key");
     if (cron !== null) {
       if (!k.cronKey || cron !== k.cronKey) return json({ error: "forbidden" }, 403);
-      return json(await runDue(k));
+      const job = await req.json().catch(() => ({}));
+      return json(await (job?.doses ? runDoses(k) : runDue(k)));
     }
 
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");

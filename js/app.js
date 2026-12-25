@@ -17,6 +17,7 @@ import { disable as disableReminders, resyncPush } from './ui/reminders.js';
 import { applyTheme } from './ui/theme.js';
 import { guardFinish, unseenRewards, openRewards } from './ui/rewards.js';
 import { maybeCelebrate } from './ui/celebrate.js';
+import { startDoses, syncDoseZone, takeFromPush, openDoses } from './ui/doses.js';
 import { startFamily } from './ui/family.js';
 import * as shop from './data/shop.js';
 
@@ -41,6 +42,14 @@ if (location.hash === '#/review') history.replaceState(history.state, '', '#/pro
 // The new-reward notification links to «#/rewards»: «بیشتر», with «جوایز» open over it.
 const takeRewardsLink = () => location.hash === '#/rewards' && (history.replaceState(history.state, '', '#/tools'), true);
 let openRewardsNext = takeRewardsLink();
+// The alarm of «دارو و مکمل» links to «#/doses» («بیشتر», with its sheet open), and its «خوردم» to «#/doses/<keys>».
+const takeDosesLink = () => {
+  const m = /^#\/doses(?:\/(.+))?$/.exec(location.hash);
+  if (!m) return null;
+  history.replaceState(history.state, '', m[1] ? '#/today' : '#/tools');
+  try { return m[1] ? decodeURIComponent(m[1]).split(',') : []; } catch { return []; }
+};
+let dosesNext = takeDosesLink();
 
 // While history.back() is still on its way to امروز, the hash says the old tab.
 let going = null;
@@ -114,6 +123,7 @@ function render() {
   shown = r;
   ROUTES[r].render(view);
   if (openRewardsNext) { openRewardsNext = false; openRewards(); }
+  if (dosesNext) { const keys = dosesNext; dosesNext = null; if (keys.length) takeFromPush(keys); else openDoses(); }
   maybeCelebrate();
 }
 
@@ -133,6 +143,8 @@ function show() { sheet.closeAll({ history: false }); resetProgress(); render();
 window.addEventListener('hashchange', () => {
   going = null;
   if (takeRewardsLink()) { openRewardsNext = true; if (route() === shown) render(); }
+  const doses = takeDosesLink();
+  if (doses) { dosesNext = doses; if (route() === shown) render(); }
   if (route() !== shown) show();
 });
 store.subscribe(requestRender);
@@ -149,8 +161,9 @@ async function start(ns, remote) {
   }
   started = true;
   render();
+  startDoses();
   if (remote) {
-    store.pull().then(resyncPush, () => {});
+    store.pull().then(() => { syncDoseZone(); return resyncPush(); }).catch(() => {});
     startFamily();
     shop.refresh();
     window.addEventListener('online', () => { store.pull(); shop.refresh(); });
