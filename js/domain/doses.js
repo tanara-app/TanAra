@@ -36,7 +36,24 @@ export function later(now, minutes) {
 }
 
 export const doseKey = (day, id, at) => `dose:${day}:${id}@${at}`;
-export const doseList = data => (Array.isArray(data?.doses?.list) ? data.doses.list : []);
+// Read with care: the profile is written by the member's own devices, an imported backup and the MCP, and the server
+// rings from it for everyone, so a broken item is left out here and nothing odd reaches a screen.
+const isStamp = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(s) && !Number.isNaN(Date.parse(s.slice(0, 10)));
+const cleanDays = l => (Array.isArray(l) ? [...new Set(l)].filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : []);
+const cleanTimes = l => (Array.isArray(l) ? l.filter(t => typeof t?.at === 'string' && TIME_RE.test(t.at)) : []);
+export function doseList(data) {
+  const l = data?.doses?.list;
+  if (!Array.isArray(l)) return [];
+  return l.filter(d => typeof d?.id === 'string' && /^[\w-]{1,40}$/.test(d.id) && typeof d.name === 'string').slice(0, DOSES_MAX).map(d => {
+    const past = cleanTimes(d.past).filter(t => isStamp(t.from) && isStamp(t.to)).slice(-PAST_MAX)
+      .map(t => ({ at: t.at, days: cleanDays(t.days), from: t.from, to: t.to }));
+    return {
+      id: d.id, name: d.name.slice(0, 60), amount: typeof d.amount === 'string' ? d.amount.slice(0, 40) : '', days: cleanDays(d.days),
+      times: cleanTimes(d.times).slice(0, TIMES_MAX).map(t => ({ at: t.at, ...(isStamp(t.from) ? { from: t.from } : {}) })),
+      on: !!d.on, ...(past.length ? { past } : {}),
+    };
+  });
+}
 // Their marks from the notes: Map(key → { state, until })
 export const doseMarks = notes => new Map((notes || []).filter(n => n.kind === 'dose').map(n => [n.key, n.data || {}]));
 

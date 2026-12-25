@@ -1,6 +1,6 @@
 // «دارو و مکمل» (js/domain/doses.js): when each dose is due, when it rings, and what a mark changes.
 import { suite, test, eq, ok } from './harness.js';
-import { putDose, dayDoses, todayDoses, overdue, ringing, doseMarks, doseKey, later, stamp, daysText, ringNote, doseReport, firstDay, KEY_RE, RING_FOR, DOSES_MAX } from '../js/domain/doses.js';
+import { putDose, dayDoses, todayDoses, overdue, ringing, doseMarks, doseKey, later, stamp, daysText, ringNote, doseReport, firstDay, doseList, KEY_RE, RING_FOR, DOSES_MAX } from '../js/domain/doses.js';
 
 // 2026-12-25 is a Friday
 const FRI = '2026-12-25', at = (hhmm, day = FRI) => ({ day, min: Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)) });
@@ -78,6 +78,18 @@ suite('doses', () => {
     const back = putDose(off, { id: 'a', on: true }, at('07:00', '2026-12-24'));
     eq([is(back, '2026-12-19'), is(back, TUE), is(back, '2026-12-24')], [['08:00 missed'], [], ['08:00 missed']]);
     eq(putDose(one(), { id: 'a', name: 'نو' }, at('15:00'))[0].past, undefined, 'a new name changes nothing due');
+  });
+
+  test('stored data that is broken is left out, good data is untouched', () => {
+    const good = one({ times: ['08:00', '20:00'] }), moved = putDose(good, { id: 'a', times: ['09:00'] }, at('15:00'));
+    eq(doseList({ doses: { list: moved } }), moved);
+    const x = '"><img src=x onerror=alert(1)>';
+    const bad = [null, 7, { id: x, name: 'a' }, { id: 'n' }, { id: 'b', name: 'ب', days: 'x', times: { a: 1 }, on: true, past: 3 },
+      { id: 'c', name: 'ج', amount: { a: 1 }, days: [1, 9, '2'], times: [{ at: x }, null, { at: '08:00', from: x }], on: true, past: [{ at: '08:00', days: [1], from: 5, to: x }] }];
+    const l = doseList({ doses: { list: bad } });
+    eq(l, [{ id: 'b', name: 'ب', amount: '', days: [], times: [], on: true }, { id: 'c', name: 'ج', amount: '', days: [1], times: [{ at: '08:00' }], on: true }]);
+    ringing(l, marks({}), at('08:00'));
+    eq(doseList({ doses: { list: Array(50).fill(good[0]) } }).length, 20);
   });
 
   test('input that cannot be kept is refused', () => {

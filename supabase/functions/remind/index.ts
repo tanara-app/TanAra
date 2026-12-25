@@ -449,7 +449,11 @@ async function runDoses(k: Keys) {
   const { data: profs, error: e2 } = await admin.from("profile").select("user_id,doses:data->doses").in("user_id", users);
   if (e2) throw e2;
   let sent = 0;
-  await Promise.all((profs || []).map(async (p: any) => {
+  // each member on their own: one whose data is broken must not silence the others
+  await Promise.all((profs || []).map((p: any) => one(p).catch(e => console.error("doses: one member failed", e?.name))));
+  return { users: users.length, sent };
+
+  async function one(p: any) {
     const list = doseList(p);
     if (!list.length) return;
     const now = localNow(String(p.doses?.tz || "Asia/Tehran"));
@@ -469,8 +473,7 @@ async function runDoses(k: Keys) {
       const status = await push(sub, note, k, { ttl: 240, urgency: "high" });
       if (status >= 200 && status < 300) sent++;
     }));
-  }));
-  return { users: users.length, sent };
+  }
 }
 
 /* ---------------- handler ---------------- */
