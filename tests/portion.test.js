@@ -1,4 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
+import { mealNow } from '../js/domain/meals.js';
 import { roleOf, fitMeal, mealBudget, mealStanding, usualCombos, packKey, MEAL_SHARES, usualAmounts, usualHelping, fitMark, FIT_VERSION, openPart, MEAL_SHARES5 } from '../js/domain/portion.js';
 import { fitPlate, fitUsual } from '../js/domain/fit.js';
 import { SEED_FOODS } from '../js/data/seedFoods.js';
@@ -182,6 +183,41 @@ suite('portion', () => {
     // 600 left for dinner and snack: dinner 0.25 / 0.45 of it
     eq(mealBudget(lunch, day, 'dinner', 2000), Math.round(600 * MEAL_SHARES.dinner / 0.45));
     eq(mealBudget([{ day, meal: 'lunch', kcal: 2500 }], day, 'dinner', 2000), 0);
+  });
+
+  test('meal budget: a meal whose time has passed keeps nothing back (2026-12-25)', () => {
+    const day = '2026-12-25';
+    const S = { breakfast: 0.3, snack1: 0.07, lunch: 0.22, snack2: 0.07, dinner: 0.34 };
+    const lunch = [{ day, meal: 'lunch', kcal: 1450 }];
+    const b = (es, m, now) => mealBudget(es, day, m, 2350, S, now);
+    eq(b(lunch, 'dinner'), 392, 'without the clock, as before');
+    eq(b(lunch, 'dinner', 'dinner'), 900, 'all that is left goes to dinner');
+    eq(openPart(lunch, day, 'dinner', S, 'dinner'), 1);
+    // no breakfast: lunch shares the day with the afternoon and dinner only
+    eq(b([], 'lunch', 'lunch'), Math.round(2350 * 0.22 / 0.63));
+    // in the morning nothing has passed
+    eq(b([], 'dinner', 'breakfast'), 799);
+    // lunch logged early: breakfast has passed with it
+    eq(b(lunch, 'dinner', 'breakfast'), Math.round(900 * 0.34 / 0.41));
+    // a dinner planned in the morning does not use up the meals before it
+    const planned = [{ day, meal: 'dinner', kcal: 750 }];
+    eq(b(planned, 'lunch', 'breakfast'), Math.round(1600 * 0.22 / 0.66));
+    // a breakfast logged late still has room; its card says it has passed
+    ok(b(lunch, 'breakfast', 'dinner') > 0);
+    eq(mealStanding(lunch, day, 'breakfast', 2350, S, 'dinner').passed, true);
+    // a dinner of all that was left is not past its share, now or later; a big lunch still is, and a fixed share never shrinks
+    const all = [...lunch, { day, meal: 'dinner', kcal: 900 }];
+    eq(mealStanding(all, day, 'dinner', 2350, S, 'dinner'), { eaten: 900, share: 900, over: false });
+    eq(mealStanding(all, day, 'lunch', 2350, S, 'dinner'), { eaten: 1450, share: Math.round(2350 * 0.22 / 0.63), over: true });
+    eq(mealStanding([{ day, meal: 'breakfast', kcal: 1500 }, { day, meal: 'lunch', kcal: 300 }], day, 'lunch', 2350, S, 'dinner').share, 517);
+    ok(!mealStanding(lunch, day, 'dinner', 2350, S, 'dinner').passed && !mealStanding(lunch, day, 'lunch', 2350, S, 'dinner').passed);
+  });
+
+  test('where the day has got to, by the clock', () => {
+    const d = '2026-12-25';
+    eq([5, 10, 11, 15, 16, 18, 19, 23, 0, 4].map(h => mealNow(d, d, h)),
+      ['breakfast', 'breakfast', 'lunch', 'lunch', 'snack2', 'snack2', 'dinner', 'dinner', 'dinner', 'dinner']);
+    eq(mealNow('2026-12-24', d, 8), 'dinner', 'a day before is over');
   });
 
   test('their own usual amount comes first', () => {

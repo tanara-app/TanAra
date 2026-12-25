@@ -348,6 +348,12 @@ suite('mcp kitchen', () => {
     ok(b.meals.find(m => m.meal === 'lunch').room_kcal > 300, 'lunch has room');
     eq(b.shares_from, 'the app\'s usual shares');
     ok(b.member_safety && b.member_safety.floor_kcal === 1200, 'safety flags travel with the numbers');
+    // late in the evening the empty meals before dinner keep nothing back
+    const late = member();
+    late.ctx.now = new Date('2026-12-01T18:30:00Z');
+    const n = (await call('get_meal_budgets', { day: '2026-12-01' }, late.ctx)).result;
+    eq(n.meals.filter(m => m.passed).map(m => m.meal), ['snack1', 'lunch', 'snack2']);
+    eq(n.meals.find(m => m.meal === 'dinner').room_kcal, n.remaining_kcal);
   });
 
   test('suggest_portions: the usual plate, fitted to the meal, and amounts the member fixed', async () => {

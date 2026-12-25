@@ -46,3 +46,10 @@ export function meal5ForNow(meal4, hour = new Date().getHours()) {
   if (meal4 !== 'snack') return meal4;
   return evening(hour) ? 'snack2' : 'snack1';
 }
+
+// Where a day has got to, for sharing what is left of it (openMeals in portion.js): the meal of the clock today, the
+// dinner of a day before, and dinner too in the hours after midnight, which are still the night of the app's day.
+export function mealNow(day, todayDay, hour = new Date().getHours()) {
+  if (day < todayDay || hour < DAY_START_HOUR || hour >= 19) return 'dinner';
+  return hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'snack2';
+}

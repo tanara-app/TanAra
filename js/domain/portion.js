@@ -189,11 +189,26 @@ export function usualAmounts(entries, foods, day, { days = 120, meal = null } = 
   return out;
 }
 
-// This meal's part of what is left of the day: its share among the meals not eaten from yet (itself
-// counted), as mealBudget shares the calories (SAHM.md phase 4).
-export function openPart(entries, day, meal, shares) {
+// The order of the day, for the meals whose time has passed.
+const DAY_ORDER = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner'];
+
+/*
+  The meals of `shares` still to come (SAHM.md, 2026-12-25): not eaten from, and not passed. `now`: the meal of the
+  clock (mealNow in meals.js). A meal has passed when the clock is at a later one, or a later one is already logged;
+  a meal logged more than two places ahead of the clock is one planned in the morning, and passes nothing.
+  No `now` (a fasting day): only the meals eaten from are out.
+*/
+export function openMeals(entries, day, shares, now = null) {
   const had = new Set(entries.filter(e => e.day === day).map(e => e.meal));
-  const sum = Object.keys(shares).filter(m => m === meal || !had.has(m)).reduce((t, m) => t + shares[m], 0);
+  const at = DAY_ORDER.indexOf(now);
+  const reached = at < 0 ? -1 : Math.max(at, ...[...had].map(m => DAY_ORDER.indexOf(m)).filter(i => i <= at + 2));
+  return Object.keys(shares).filter(m => !had.has(m) && !(DAY_ORDER.includes(m) && DAY_ORDER.indexOf(m) < reached));
+}
+
+// This meal's part of what is left of the day: its share among the meals still to come (itself
+// counted), as mealBudget shares the calories (SAHM.md phase 4).
+export function openPart(entries, day, meal, shares, now = null) {
+  const sum = [...new Set([meal, ...openMeals(entries, day, shares, now)])].reduce((t, m) => t + (shares[m] || 0), 0);
   return sum ? (shares[meal] || 0) / sum : 0;
 }
 
@@ -399,29 +414,31 @@ export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budg
 export const MEAL_SHARES = { breakfast: 0.25, lunch: 0.3, dinner: 0.25, snack: 0.2 };
 
 /*
-  The calories a meal has today: what is left of the day's target, shared by the meals not
-  eaten yet (this one counted with them). So a big lunch leaves a smaller dinner, and nothing
+  The calories a meal has today: what is left of the day's target, shared by the meals
+  still to come (openMeals; this one counted with them). So a big lunch leaves a smaller dinner, and nothing
   is taken out of a meal already eaten. `shares`: per meal, e.g. from their own eating pattern.
 */
-export function mealBudget(entries, day, meal, target, shares = MEAL_SHARES) {
-  const list = entries.filter(e => e.day === day);
-  const eaten = list.reduce((t, e) => t + (Number(e.kcal) || 0), 0);
-  const had = new Set(list.map(e => e.meal));
-  const open = Object.keys(shares).filter(m => m === meal || !had.has(m));
-  const all = open.reduce((t, m) => t + shares[m], 0);
-  return Math.max(0, Math.round((target - eaten) * (all ? shares[meal] / all : 1)));
+export function mealBudget(entries, day, meal, target, shares = MEAL_SHARES, now = null) {
+  const eaten = entries.filter(e => e.day === day).reduce((t, e) => t + (Number(e.kcal) || 0), 0);
+  const all = [...new Set([meal, ...openMeals(entries, day, shares, now)])].reduce((t, m) => t + (shares[m] || 0), 0);
+  return Math.max(0, Math.round((target - eaten) * (all ? (shares[meal] || 0) / all : 1)));
 }
 
 /*
   How a meal stands, for its card on the today screen (the rebuild in REDESIGN.md): what was eaten,
-  and its share of the day. A meal eaten from keeps its own part of the target; a meal not eaten
+  and its share of the day. A meal eaten from keeps its own part of the target, or more when meals before it were skipped or small; a meal not eaten
   yet gets what is left of the day (mealBudget), so a big lunch shows a smaller dinner. `over`:
-  past the share by more than the rounding of half-unit steps.
+  past the share by more than the rounding of half-unit steps. `passed`: empty and its time gone; its
+  share is then what it would have if eaten now.
 */
-export function mealStanding(entries, day, meal, target, shares = MEAL_SHARES) {
+export function mealStanding(entries, day, meal, target, shares = MEAL_SHARES, now = null) {
   const eaten = Math.round(entries.filter(e => e.day === day && e.meal === meal).reduce((t, e) => t + (Number(e.kcal) || 0), 0));
-  const share = eaten > 0 ? Math.round(target * (shares[meal] || 0)) : mealBudget(entries, day, meal, target, shares);
-  return { eaten, share, over: eaten > share + TOL };
+  // what it had when it was eaten: after the meals before it, with the empty ones of them passed (so an amount the app gave is never «over»)
+  const before = () => mealBudget(entries.filter(e => DAY_ORDER.indexOf(e.meal) < DAY_ORDER.indexOf(meal)), day, meal, target, shares, meal);
+  const own = Math.round(target * (shares[meal] || 0));
+  const share = eaten > 0 ? (now == null ? own : Math.max(own, before())) : mealBudget(entries, day, meal, target, shares, now);
+  const passed = eaten <= 0 && now != null && !entries.some(e => e.day === day && e.meal === meal) && !openMeals(entries, day, shares, now).includes(meal);
+  return { eaten, share, over: eaten > share + TOL, ...(passed ? { passed } : {}) };
 }
 
 // The five meals of the rebuilt «امروز» (meals.js): each snack its own part.

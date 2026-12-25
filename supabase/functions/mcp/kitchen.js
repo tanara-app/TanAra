@@ -9,7 +9,7 @@
   calls as the meal sheet makes (js/ui/today.js budgetFor and js/ui/eat.js drawPlate); change them together.
 */
 import { effectiveTargets } from '../../../js/domain/targets.js';
-import { MEALS5, baseMeal } from '../../../js/domain/meals.js';
+import { MEALS5, baseMeal, mealNow } from '../../../js/domain/meals.js';
 import { mealBudget, mealStanding, openPart, mealShares5From, usualAmounts, isSweet } from '../../../js/domain/portion.js';
 import { fitUsual } from '../../../js/domain/fit.js';
 import { mealLimits, nutrTotals } from '../../../js/domain/nutrients.js';
@@ -52,12 +52,15 @@ async function mealDay(r, day) {
   const byId = new Map(foods.map(f => [f.id, f]));
   const byName = new Map(foods.map(f => [norm(f.name), f]));
   const n = nutrTotals(eaten, e => byId.get(e.food_id) || byName.get(norm(e.name)), h.nutr);
+  // a meal whose time has passed keeps no part of what is left (SAHM.md); not on a fasting day
+  const clock = await r.today();
+  const now = fast ? null : mealNow(day, clock.day, clock.hour);
   const budgetFor = m => {
-    const kcal = mealBudget(shown, day, m, t.kcal, shares);
-    const today = { part: openPart(shown, day, m, shares), protein: eaten.reduce((a, e) => a + num(e.protein), 0), carbs: n.carbs, sodium: n.sodium };
+    const kcal = mealBudget(shown, day, m, t.kcal, shares, now);
+    const today = { part: openPart(shown, day, m, shares, now), protein: eaten.reduce((a, e) => a + num(e.protein), 0), carbs: n.carbs, sodium: n.sodium };
     return { kcal, ...mealLimits({ meal: m, budget: kcal, shares, dayKcal: t.kcal, protein: t.protein, proteinIsLimit: !!t.proteinMax, conditions: p.conditions || [], main: main.has(m), today }) };
   };
-  return { p, t, foods, list, shown, eaten, meals, shares, fast, pattern: pat.ready, budgetFor, h, n };
+  return { p, t, foods, list, shown, eaten, meals, shares, fast, pattern: pat.ready, now, budgetFor, h, n };
 }
 
 const limitsOut = b => ({
@@ -82,7 +85,7 @@ export const KITCHEN = [
   {
     name: 'get_meal_budgets',
     title: 'Each meal\'s share of the day',
-    description: 'The app\'s «سهم وعده» for a day: for each meal (five, or سحری/افطار/شام on a fasting day of Ramadan) its part of the day, what was eaten in it, its share, and `room_kcal`: the calories it has now, from what is left of the day (a big lunch leaves a smaller dinner). With the meal\'s limits for the member\'s conditions (protein limit with kidney disease, carbohydrate with diabetes, sodium) and its protein goal. The shares come from the member\'s own eating pattern once there are 14 fully logged days. Use suggest_portions for the amounts of foods in a meal.',
+    description: 'The app\'s «سهم وعده» for a day: for each meal (five, or سحری/افطار/شام on a fasting day of Ramadan) its part of the day, what was eaten in it, its share, and `room_kcal`: the calories it has now, from what is left of the day (a big lunch leaves a smaller dinner). A meal left empty whose time has passed (`passed`) keeps nothing back: its part goes to the meals still to come, and its own share_kcal and room_kcal are what it would have if eaten now, so do not add the rooms up. With the meal\'s limits for the member\'s conditions (protein limit with kidney disease, carbohydrate with diabetes, sodium) and its protein goal. The shares come from the member\'s own eating pattern once there are 14 fully logged days. Use suggest_portions for the amounts of foods in a meal.',
     inputSchema: { type: 'object', properties: { day: DAY }, additionalProperties: false },
     annotations: READ,
     safety: true,
@@ -97,11 +100,11 @@ export const KITCHEN = [
         shares_from: d.fast ? 'a fasting day' : d.pattern ? 'the member\'s own eating pattern' : 'the app\'s usual shares',
         ...(d.n.carbs || d.n.sodium ? { eaten_today: { carbs_g: Math.round(d.n.carbs), sodium_mg: Math.round(d.n.sodium) } } : {}),
         meals: Object.entries(d.meals).map(([m, label]) => {
-          const st = mealStanding(d.shown, day, m, d.t.kcal, d.shares);
+          const st = mealStanding(d.shown, day, m, d.t.kcal, d.shares, d.now);
           const b = d.budgetFor(m);
           return {
             meal: m, label, part_of_day_pct: all ? Math.round((d.shares[m] || 0) / all * 100) : 0,
-            eaten_kcal: st.eaten, share_kcal: st.share, ...(st.over ? { over_share: true } : {}),
+            eaten_kcal: st.eaten, share_kcal: st.share, ...(st.over ? { over_share: true } : {}), ...(st.passed ? { passed: true } : {}),
             room_kcal: Math.max(0, Math.round(b.kcal)), limits: limitsOut(b),
           };
         }),

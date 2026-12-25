@@ -6,6 +6,7 @@ import { effectiveTargets, isTeen, proteinFor } from '../domain/targets.js';
 import { phaseNotes, bindPhase, phaseLabel } from './phase.js';
 import { lightOn } from '../domain/phase.js';
 import { MEALS5, mealLabel, baseMeal, meal5, entriesOn, totals, daysLoggedInWeek, sortedWeights, logMarks, fullDay, LOGDAY_KEY } from '../domain/stats.js';
+import { mealNow } from '../domain/meals.js';
 import { underEating, rapidLoss, rapidLimit, slowPace, fastRisks, fastAllowed } from '../domain/safety.js';
 import { bmiOf, UNDERWEIGHT_BMI } from '../domain/targets.js';
 import { recalcTargets } from './profile.js';
@@ -161,18 +162,20 @@ export function renderToday(root) {
     const pat = eatingPattern(st.entries, st.ai_notes, day);
     return mealShares5From(pat.ready ? pat.shares : null);
   };
+  // a meal whose time has passed keeps no part of what is left (SAHM.md); not on a fasting day, whose سحری may be its last
+  const nowMeal = () => (fast ? null : mealNow(day, today()));
   // the meal's calories, and its limits and goals for the amounts (mealLimits in nutrients.js: carbohydrate with
   // diabetes, the kidney protein limit, a main meal's protein, sodium), from what is left of the day (SAHM.md phase 4)
   const budgetFor = m => {
     const st = store.get();
     const sh = sharesNow();
     const es = asShown(st.entries);
-    const kcal = mealBudget(es, day, m, t.kcal, sh);
+    const kcal = mealBudget(es, day, m, t.kcal, sh, nowMeal());
     const eaten = es.filter(e => e.day === day);
     const byId = new Map(st.foods.map(f => [f.id, f]));
     const byName = new Map(st.foods.map(f => [norm(f.name), f]));
     const n = nutrTotals(eaten, e => byId.get(e.food_id) || byName.get(norm(e.name)), foodNutr);
-    const today = { part: openPart(es, day, m, sh), protein: eaten.reduce((a, e) => a + (Number(e.protein) || 0), 0), carbs: n.carbs, sodium: n.sodium };
+    const today = { part: openPart(es, day, m, sh, nowMeal()), protein: eaten.reduce((a, e) => a + (Number(e.protein) || 0), 0), carbs: n.carbs, sodium: n.sodium };
     return {
       kcal, label: meals[m] || mealLabel(m), meals,
       main: MAIN_MEALS.has(m),
@@ -194,7 +197,7 @@ export function renderToday(root) {
   }
   const qRow = (name, shown, val, max, unit, cls, over) => `<div class="kv"><span>${name}</span><b class="${over ? 'over' : ''}">${shown} <small>از ${fa(max)} ${unit}</small></b></div>
         <div class="bar${cls ? ` ${cls}` : ''}"><i class="${over ? 'over' : ''}" style="width:${pct(val, max)}%"></i></div>`;
-  const standing = m =>mealStanding(asShown(store.get().entries), day, m, t.kcal, sharesNow());
+  const standing = m =>mealStanding(asShown(store.get().entries), day, m, t.kcal, sharesNow(), nowMeal());
   const shownList = asShown(list);
   const avoid = planAvoid();
   // a meal whose share is used up: three foods free to eat anyway (a tap opens their amounts)
@@ -266,7 +269,7 @@ export function renderToday(root) {
             <h2>${label}${items.length && MAIN_MEALS.has(k) ? `<i class="meal-leaf${hasVeg(items) ? ' on' : ''}" aria-label="${hasVeg(items) ? 'سبزی دارد' : 'سبزی ندارد'}">${icon.leaf}</i>` : ''}</h2>
             ${st ? (items.length
               ? `<span class="meal-share"><b class="${st.over ? 'over' : ''}">${fa(st.eaten)}</b> از ${fa(st.share)}</span>`
-              : `<span class="meal-share">${fa(st.share)}</span>`)
+              : st.passed ? '' : `<span class="meal-share">${fa(st.share)}</span>`)
             : `<span class="muted">${items.length ? `${fa(Math.round(mt.kcal))} کالری` : ''}</span>`}
             <button class="icon-btn sm" data-add="${k}" aria-label="افزودن به ${label}">${icon.plus}</button>
           </div>
