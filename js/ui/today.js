@@ -127,19 +127,19 @@ export function renderToday(root) {
     if (t.hold === 'underweight' && !dismissed('hold', 'underweight')) notices.push({ key: 'hold', mark: 'underweight', cls: 'doctor', html: '<strong>وزنت کمتر از حد سالم است</strong><p>برای همین کالری کم نمی‌شود و هدف همان مصرف بدن است. لطفاً با پزشک مشورت کن.</p>' });
     // insulin or a sugar-lowering pill: a deficit can bring the sugar too low
     if (p.glucoseMeds && !dismissed('glucose', '1')) notices.push({ key: 'glucose', mark: '1', cls: 'doctor', html: '<strong>با انسولین یا قرص قند</strong><p>کم کردن کالری ممکن است قندت را پایین بیاورد. مقدار دارو را با پزشکت تنظیم کن و نشانه‌های افت قند را بشناس: لرزش، عرق سرد، گرسنگی ناگهانی، گیجی.</p>' });
-    // asked once of members who joined before these questions
+    // asked once of members who joined before these questions; no answer stands out, so a hurried tap is not led to «نه»
     if (p.sex === 'female' && !p.pregnancy) {
       notices.push({ key: 'askpreg', mark: '1', cls: 'doctor', keep: true, html: `<strong>باردار هستی یا شیر می‌دهی؟</strong><p>در این دو حالت هدف کالری فرق می‌کند.</p>
-        <div class="row gap">${[['no', 'هیچ‌کدام'], ['pregnant', 'باردارم'], ['breastfeeding', 'شیر می‌دهم']].map(([k, l], i) => `<button class="btn ${i ? '' : 'primary '}sm" data-preg="${k}">${l}</button>`).join('')}</div>` });
+        <div class="row gap">${[['no', 'هیچ‌کدام'], ['pregnant', 'باردارم'], ['breastfeeding', 'شیر می‌دهم']].map(([k, l]) => `<button class="btn sm" data-preg="${k}">${l}</button>`).join('')}</div>` });
     }
     if (!p.glucoseMedsAsked && (p.conditions || []).some(c => c === 'diabetes' || c === 'prediabetes')) {
       notices.push({ key: 'askglucose', mark: '1', cls: 'doctor', keep: true, html: `<strong>انسولین یا قرص پایین‌آورنده‌ی قند مصرف می‌کنی؟</strong><p>مثل گلی‌بنکلامید یا گلیکلازید.</p>
-        <div class="row gap"><button class="btn primary sm" data-glucose="no">نه</button><button class="btn sm" data-glucose="yes">بله</button></div>` });
+        <div class="row gap"><button class="btn sm" data-glucose="no">نه</button><button class="btn sm" data-glucose="yes">بله</button></div>` });
     }
     // «بیماری کلیه» used to be one choice; it became two that the diet treats very differently
     if ((p.conditions || []).includes('kidney') && !p.kidneyAsked) {
       notices.push({ key: 'kidney', mark: '1', cls: 'doctor', keep: true, html: `<strong>مشکل کلیه‌تان کدام است؟</strong><p>«بیماری کلیه» را تیک زده بودید. حالا دو گزینه است، چون رژیم هر کدام فرق دارد: با سنگ کلیه پروتئین کافی لازم است و آب زیاد، ولی با کم شدن کارکرد کلیه (به تشخیص پزشک) پروتئین باید محدود شود.</p>
-        <div class="row gap"><button class="btn primary sm" data-kidney="stones">فقط سنگ کلیه</button><button class="btn sm" data-kidney="kidney">کارکرد کلیه‌ام کم شده</button><button class="btn sm" data-kidney="both">هر دو</button></div>` });
+        <div class="row gap"><button class="btn sm" data-kidney="stones">فقط سنگ کلیه</button><button class="btn sm" data-kidney="kidney">کارکرد کلیه‌ام کم شده</button><button class="btn sm" data-kidney="both">هر دو</button></div>` });
     }
   }
 
