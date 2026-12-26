@@ -5,7 +5,7 @@
 
   The amounts are the app's own: the meal's calories from what is left of the day (mealBudget, with the member's
   own eating pattern once there is one), its limits for their conditions (mealLimits), their usual helpings
-  as learned for this meal and the foods beside each other (learnedAmounts, «سنجه» version 6), cut as little as it can be (fitUsual). The same
+  as learned for this meal and the foods beside each other (learnedAmounts, «سنجه» version 7), cut as little as it can be (fitUsual). The same
   calls as the meal sheet makes (js/ui/today.js budgetFor and js/ui/eat.js drawPlate); change them together.
 */
 import { effectiveTargets } from '../../../js/domain/targets.js';
@@ -85,7 +85,7 @@ export const KITCHEN = [
   {
     name: 'get_meal_budgets',
     title: 'Each meal\'s share of the day',
-    description: 'The app\'s «سهم وعده» for a day: for each meal (five, or سحری/افطار/شام on a fasting day of Ramadan) its part of the day, what was eaten in it, its share, and `room_kcal`: the calories it has now, from what is left of the day (a big lunch leaves a smaller dinner). A meal left empty whose time has passed (`passed`) keeps nothing back: its part goes to the meals still to come, and its own share_kcal and room_kcal are what it would have if eaten now, so do not add the rooms up. With the meal\'s limits for the member\'s conditions (protein limit with kidney disease, carbohydrate with diabetes, sodium) and its protein goal. The shares come from the member\'s own eating pattern once there are 14 fully logged days. Use suggest_portions for the amounts of foods in a meal.',
+    description: 'The app\'s «سهم وعده» for a day: for each meal (five, or سحری/افطار/شام on a fasting day of Ramadan) its part of the day, what was eaten in it, its share, and `room_kcal`: the calories it has now, from what is left of the day (a big lunch leaves a smaller dinner). A meal left empty whose time has passed (`passed`) keeps nothing back: its part goes to the meals still to come. In the afternoon, dinner already has an empty afternoon snack\'s part too. A passed meal\'s own share_kcal and room_kcal are what it would have if eaten now, so do not add the rooms up. With the meal\'s limits for the member\'s conditions (protein limit with kidney disease, carbohydrate with diabetes, sodium) and its protein goal. The shares come from the member\'s own eating pattern once there are 14 fully logged days. Use suggest_portions for the amounts of foods in a meal.',
     inputSchema: { type: 'object', properties: { day: DAY }, additionalProperties: false },
     annotations: READ,
     safety: true,
@@ -114,7 +114,7 @@ export const KITCHEN = [
   {
     name: 'suggest_portions',
     title: 'How much of each food (سهم وعده)',
-    description: 'The app\'s answer to «چقدر بخورم؟»: given the foods of one meal (bank foods by food_id, or recipes by recipe_id), how much of each fits the meal\'s calories now. The app\'s «سنجه», version 6: each food starts at the amount the member is most likely to have now, learned from their own logs (lately, in this meal, beside these foods), so give all the foods of the meal together; if that plate fits the meal\'s share and limits nothing changes, else foods are cut as little as possible, sweets first, never drinks or vegetables. An amount the member already chose can be fixed with `qty` (and `unit`). Answers with each food\'s amount in its unit (and grams), what it usually is and whether it was cut, the totals, the meal\'s room, and when the plate cannot fit, how much it is over and which food to leave out. It logs nothing: log the amounts with log_food once the member agrees.',
+    description: 'The app\'s answer to «چقدر بخورم؟»: given the foods of one meal (bank foods by food_id, or recipes by recipe_id), how much of each fits the meal\'s calories now. The app\'s «سنجه», version 7: each food starts at the amount the member is most likely to have now, learned from their own logs (lately, in this meal, beside these foods), so give all the foods of the meal together; if that plate fits the meal\'s share and limits nothing changes, else foods are cut as little as possible, sweets first, never drinks or vegetables. An amount the member already chose can be fixed with `qty` (and `unit`). Answers with each food\'s amount in its unit (and grams), what it usually is and whether it was cut, the totals, the meal\'s room, and when the plate cannot fit, how much it is over and which food to leave out. It logs nothing: log the amounts with log_food once the member agrees.',
     inputSchema: {
       type: 'object',
       properties: {

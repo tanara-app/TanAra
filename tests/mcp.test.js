@@ -354,6 +354,11 @@ suite('mcp kitchen', () => {
     const n = (await call('get_meal_budgets', { day: '2026-12-01' }, late.ctx)).result;
     eq(n.meals.filter(m => m.passed).map(m => m.meal), ['snack1', 'lunch', 'snack2']);
     eq(n.meals.find(m => m.meal === 'dinner').room_kcal, n.remaining_kcal);
+    // before dinner's hour too, with the afternoon snack still open (2026-12-26)
+    late.ctx.now = new Date('2026-12-01T14:30:00Z');
+    const a = (await call('get_meal_budgets', { day: '2026-12-01' }, late.ctx)).result;
+    eq(a.meals.filter(m => m.passed).map(m => m.meal), ['snack1', 'lunch']);
+    eq(a.meals.find(m => m.meal === 'dinner').room_kcal, a.remaining_kcal);
   });
 
   test('suggest_portions: the usual plate, fitted to the meal, and amounts the member fixed', async () => {

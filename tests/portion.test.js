@@ -193,6 +193,15 @@ suite('portion', () => {
     eq(b(lunch, 'dinner'), 392, 'without the clock, as before');
     eq(b(lunch, 'dinner', 'dinner'), 900, 'all that is left goes to dinner');
     eq(openPart(lunch, day, 'dinner', S, 'dinner'), 1);
+    // dinner opened at 18:43, still the afternoon's hours: the empty snack keeps nothing back (2026-12-26)
+    eq(b(lunch, 'dinner', 'snack2'), 900);
+    eq(openPart(lunch, day, 'dinner', S, 'snack2'), 1);
+    eq(mealStanding(lunch, day, 'dinner', 2350, S, 'snack2').share, 900, 'its card says the same');
+    // the snack itself still has its own part, and is not passed
+    eq(b(lunch, 'snack2', 'snack2'), Math.round(900 * 0.07 / 0.41));
+    ok(!mealStanding(lunch, day, 'snack2', 2350, S, 'snack2').passed);
+    // at lunch time the snack is still to come
+    eq(b(lunch, 'dinner', 'lunch'), Math.round(900 * 0.34 / 0.41));
     // no breakfast: lunch shares the day with the afternoon and dinner only
     eq(b([], 'lunch', 'lunch'), Math.round(2350 * 0.22 / 0.63));
     // in the morning nothing has passed

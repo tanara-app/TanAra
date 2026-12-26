@@ -257,10 +257,15 @@ export function openMeals(entries, day, shares, now = null) {
   return Object.keys(shares).filter(m => !had.has(m) && !(DAY_ORDER.includes(m) && DAY_ORDER.indexOf(m) < reached));
 }
 
+// The meals that share what is left of the day when `meal` is asked for: itself and those still to come. Asking for
+// dinner in the afternoon's hours means dinner is next: an empty afternoon snack keeps nothing back from it (2026-12-26).
+const sharing = (entries, day, meal, shares, now) =>
+  [...new Set([meal, ...openMeals(entries, day, shares, meal === 'dinner' && now === 'snack2' ? 'dinner' : now)])];
+
 // This meal's part of what is left of the day: its share among the meals still to come (itself
 // counted), as mealBudget shares the calories (SAHM.md phase 4).
 export function openPart(entries, day, meal, shares, now = null) {
-  const sum = [...new Set([meal, ...openMeals(entries, day, shares, now)])].reduce((t, m) => t + (shares[m] || 0), 0);
+  const sum = sharing(entries, day, meal, shares, now).reduce((t, m) => t + (shares[m] || 0), 0);
   return sum ? (shares[meal] || 0) / sum : 0;
 }
 
@@ -445,7 +450,7 @@ export const FIT_VERSION = 1;
   this food was set by hand; the meal's calories and limits at the time, so the plate can be fitted
   again later by another version; and `sug1`, what version 1 would have said, while another version is
   the one shown (versions 2 and 3). From version 4: `usual`, the usual amount the app started from, and
-  `sug2`, what the version before would have said (fitPlate beside version 4 and 5, version 5 beside version 6). Taken as it is: qty equal to sug and not by hand.
+  `sug2`, what the version before would have said (fitPlate beside version 4 and 5, version 5 beside versions 6 and 7). Taken as it is: qty equal to sug and not by hand.
 */
 export function fitMark({ v = FIT_VERSION, sug, sugKcal, qty, hand = false, budget, proteinMin = null, proteinMax = null, carbMax = null, sodiumMax = null, sug1 = null, usual = null, sug2 = null, plain = false }) {
   const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
@@ -472,7 +477,7 @@ export const MEAL_SHARES = { breakfast: 0.25, lunch: 0.3, dinner: 0.25, snack: 0
 */
 export function mealBudget(entries, day, meal, target, shares = MEAL_SHARES, now = null) {
   const eaten = entries.filter(e => e.day === day).reduce((t, e) => t + (Number(e.kcal) || 0), 0);
-  const all = [...new Set([meal, ...openMeals(entries, day, shares, now)])].reduce((t, m) => t + (shares[m] || 0), 0);
+  const all = sharing(entries, day, meal, shares, now).reduce((t, m) => t + (shares[m] || 0), 0);
   return Math.max(0, Math.round((target - eaten) * (all ? (shares[meal] || 0) / all : 1)));
 }
 
