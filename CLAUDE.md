@@ -125,6 +125,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   `mcp`. `games/tangatang/`. `tools/`: scripts.
 - `HOOSHVAREH.md`: everything the AI and the app do. Keep it current with every feature.
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
+- `REDESIGN-2.md`: the redesign of the whole app, in six stages on the branch `redesign` (since 2026-12-26). The owner approves each stage;
+  no push, merge or deploy of it until they say so. Read it before any work on layout or look.
 - `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: «سنجه» (Sanjeh, version 8), the «سهم وعده» algorithm (`learnedAmounts`, `fitUsual`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
