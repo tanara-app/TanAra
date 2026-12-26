@@ -6,7 +6,7 @@
   own modules, always with the day passed in: their default is the device's clock, which here is the server's.
 */
 import { effectiveTargets, kidney } from '../../../js/domain/targets.js';
-import { MEALS5, baseMeal, SNACK2_HOUR, meal5ForNow } from '../../../js/domain/meals.js';
+import { MEALS5, baseMeal, SNACK2_HOUR, mealToLog, mealHoursOf } from '../../../js/domain/meals.js';
 import { totals, sortedWeights, rollingAvg, rate4w, logMarks, fullDay } from '../../../js/domain/stats.js';
 import { dayQuality } from '../../../js/domain/quality.js';
 import { dayFromMidnight } from '../../../js/domain/plan.js';
@@ -50,8 +50,8 @@ export function meal5(e, tz) {
   const h = hourIn(e.created_at, tz);
   return h !== null && (h >= SNACK2_HOUR || h < DAY_START_HOUR) ? 'snack2' : 'snack1';
 }
-// The meal for an hour, as the app picks it (mealForNow in dates.js, then the five meals).
-export const mealAt = h => meal5ForNow(h >= 5 && h < 11 ? 'breakfast' : h >= 11 && h < 16 ? 'lunch' : h >= 19 || h < 2 ? 'dinner' : 'snack', h);
+// The meal of the clock (r.today()), as the app picks it, by the member's own meal hours.
+export const mealAt = (now, p) => mealToLog(mealHoursOf(p), now.min);
 
 /* ---------------- what one call reads once ---------------- */
 
@@ -82,7 +82,7 @@ export function reader(ctx) {
       // before 5 am it is still the day before, unless it is a fasting day (Ramadan: سحری stays with its own day)
       let day = c.cal;
       if (c.hour < DAY_START_HOUR && !(isRamadan(c.cal) && dayFromMidnight(await r.notesOf('pick'), c.cal))) day = addDays(c.cal, -1);
-      return { day, hour: c.hour, time: `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}` };
+      return { day, min: c.hour * 60 + c.minute, time: `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}` };
     }),
   };
   return r;

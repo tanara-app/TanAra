@@ -21,10 +21,10 @@
 */
 import * as store from '../data/store.js';
 import { MEALS5, mealLabel, baseMeal, frequentFoods, lastAmountFor } from '../domain/stats.js';
-import { meal5ForNow } from '../domain/meals.js';
+import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
-import { mealForNow, today } from '../lib/dates.js';
+import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, icon } from './dom.js';
 import { amountLabel, hasGrams, hasUnit2 } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
@@ -64,7 +64,7 @@ function packsFor(day, meal) {
 
 // `start`: foods to begin with (a free food tapped on a meal card); the sheet opens on their amounts
 export function openEat({ day = today(), meal = null, budgetFor, start = null }) {
-  let cur = meal || (day === today() ? meal5ForNow(mealForNow()) : 'lunch');
+  let cur = meal || (day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
   // a fasting day has only سحری, افطار and شام: the one for this hour
   const dayMeals = budgetFor(cur).meals;
   if (dayMeals && !dayMeals[cur]) { const h = new Date().getHours(); cur = h < 12 ? 'breakfast' : h < 20 ? 'snack2' : 'dinner'; }

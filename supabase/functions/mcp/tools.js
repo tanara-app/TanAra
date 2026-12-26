@@ -14,7 +14,7 @@
   When a feature of the app is added, changed or removed, this file and MCP.md change with it (CLAUDE.md).
 */
 import { effectiveTargets, ageOn, CONDITIONS, ACTIVITY } from '../../../js/domain/targets.js';
-import { baseMeal } from '../../../js/domain/meals.js';
+import { baseMeal, mealHoursOf } from '../../../js/domain/meals.js';
 import { totals, logMarks, fullDay, LOGDAY_KEY, ACTIVITY_GOAL, activityWeek, waistToHeight, WHTR_GOAL } from '../../../js/domain/stats.js';
 import { dayQuality } from '../../../js/domain/quality.js';
 import { photoItems } from '../../../js/domain/photo.js';
@@ -61,7 +61,7 @@ const CORE = [
       const reward = rewardOf(activeKey(p.rewardPlan));
       const rem = p.reminders;
       return {
-        now: { day, day_fa: view.day_fa, local_time: now.time, time_zone: await r.tz(), meal_now: mealAt(now.hour) },
+        now: { day, day_fa: view.day_fa, local_time: now.time, time_zone: await r.tz(), meal_now: mealAt(now, p) },
         profile: {
           sex: p.sex, age: ageOn(p, day), height_cm: Number(p.heightCm) || null,
           activity_level: ACTIVITY[p.activity]?.label || p.activity || null,
@@ -89,6 +89,7 @@ const CORE = [
         settings: {
           reminders: rem ? { log: rem.log || null, weigh: rem.weigh || null } : 'off (they are turned on in the app, which needs the phone\'s permission)',
           tip_of_the_day: !p.tipOff,
+          meal_hours: mealHoursOf(p) || 'not set (the app\'s usual hours)',
           ...(weighOnlyChosen(p) ? { weigh_only: { day: WEEK[p.weighOnly.dow], due: weighDue(p, weights, day), next: nextWeigh(p, weights, day), ...(weighOnlyOn(p, day) ? { note: 'The member chose «فقط وزن»: only a weekly weigh-in. Do not press them to log food.' } : { logging_food_until: p.weighOnly.foodUntil }) } } : {}),
         },
         ...(tip ? { tip_of_the_day: { title: tip.title, body: tip.body } } : {}),
@@ -292,7 +293,7 @@ const CORE = [
     async run(r, a, ctx) {
       const day = await dayArg(r, a.day);
       const now = await r.today();
-      const meal = a.meal || mealAt(now.hour);
+      const meal = a.meal || mealAt(now, await r.profile());
       const foods = [...await r.foods()];
       const byId = new Map(foods.map(f => [f.id, f]));
       const recipes = a.items.some(i => i.recipe_id) ? await r.notesOf('recipe') : [];

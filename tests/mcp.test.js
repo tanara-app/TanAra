@@ -595,6 +595,24 @@ suite('mcp account', () => {
     ok(/turned on in the app/.test((await call('update_settings', { log_reminder: true }, ctx)).error));
   });
 
+  test('meal hours: set, checked, and used for the shares', async () => {
+    const { ctx, tables } = member();
+    const set = h => call('update_settings', { meal_hours: h }, ctx);
+    eq((await set({ breakfast: '09:00', lunch: '13:00', dinner: '18:00' })).result.meal_hours, { breakfast: '09:00', lunch: '13:00', dinner: '18:00' });
+    eq((await set({ dinner: '18:30' })).result.meal_hours.dinner, '18:30', 'one alone, the others stay');
+    eq(tables.profile[0].data.mealHours.lunch, '13:00');
+    ok(/in order/.test((await set({ lunch: '19:00' })).error));
+    ok((await set({ lunch: '1pm' })).error && (await set({})).error && (await set({ snack2: '16:00' })).error);
+    eq(tables.profile[0].data.mealHours.lunch, '13:00', 'nothing written');
+    // 17:45 in Tehran: an hour before dinner at 18:30 has come
+    ctx.now = new Date('2026-12-01T14:15:00Z');
+    const o = (await call('get_overview', {}, ctx)).result;
+    eq([o.now.meal_now, o.settings.meal_hours.dinner], ['dinner', '18:30']);
+    const b = (await call('get_meal_budgets', {}, ctx)).result;
+    eq(b.meals.find(m => m.meal === 'snack2').passed, true);
+    eq(b.meals.find(m => m.meal === 'dinner').room_kcal, b.remaining_kcal);
+  });
+
   test('«فقط وزن»: on with a weekday, in the overview, off again', async () => {
     const { ctx, tables } = member();
     const s = (await call('update_settings', { weigh_only: 'saturday' }, ctx)).result;

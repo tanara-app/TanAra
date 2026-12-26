@@ -1,5 +1,5 @@
-import { suite, test, eq } from './harness.js';
-import { baseMeal, mealLabel, meal5, meal5ForNow, MEALS5 } from '../js/domain/meals.js';
+import { suite, test, eq, ok } from './harness.js';
+import { baseMeal, mealLabel, meal5, MEALS5, mealToLog, mealNow, mealHoursOf, mealHoursOk, misplaced } from '../js/domain/meals.js';
 import { mealStanding, MEAL_SHARES5, mealShares5From } from '../js/domain/portion.js';
 import { frequentFoods } from '../js/domain/stats.js';
 import { dayFromMidnight } from '../js/domain/plan.js';
@@ -25,9 +25,7 @@ suite('meals', () => {
   });
 
   test('the snack for now splits at three in the afternoon', () => {
-    eq(meal5ForNow('snack', 10), 'snack1');
-    eq(meal5ForNow('snack', 17), 'snack2');
-    eq(meal5ForNow('dinner', 20), 'dinner');
+    eq([5, 11, 17, 20, 1].map(h => mealToLog(null, h * 60)), ['breakfast', 'lunch', 'snack2', 'dinner', 'dinner']);
   });
 
   test('after midnight it is still the night before: the day starts at 5 am', () => {
@@ -38,8 +36,28 @@ suite('meals', () => {
     eq(dayAt(t(19, 23, 59)), '2026-11-19');
     eq(dayAt(t(1, 2)), '2026-10-31', 'across a month');
     // a snack logged then is the evening one, now and when it is placed later
-    eq(meal5ForNow('snack', 3), 'snack2');
+    eq(mealToLog(null, 3 * 60), 'snack2');
     eq(meal5({ day: '2026-11-09', meal: 'snack', created_at: at('2026-11-10', 3) }), 'snack2');
+  });
+
+  test('the member\'s own meal hours (2026-12-26)', () => {
+    const H = { breakfast: '09:00', lunch: '14:30', dinner: '19:30' };
+    const at = (h, m, hours = H) => mealNow('2026-12-26', '2026-12-26', h * 60 + m, hours);
+    eq([at(5, 0), at(11, 44), at(11, 45), at(13, 29), at(13, 30), at(16, 59), at(17, 0), at(18, 29), at(18, 30), at(23, 0), at(2, 0)],
+      ['breakfast', 'breakfast', 'snack1', 'snack1', 'lunch', 'lunch', 'snack2', 'snack2', 'dinner', 'dinner', 'dinner']);
+    eq(mealToLog(H, 18 * 60 + 30), 'dinner');
+    eq(mealNow('2026-12-25', '2026-12-26', 600, H), 'dinner', 'a day before is over');
+    // a day turned round: breakfast in the afternoon, dinner after midnight
+    const late = { breakfast: '14:00', lunch: '20:00', dinner: '01:30' };
+    ok(mealHoursOk(late));
+    eq([at(12, 0, late), at(19, 0, late), at(23, 0, late), at(0, 30, late)], ['breakfast', 'lunch', 'snack2', 'dinner']);
+    // meals close together leave the snack no turn
+    eq(at(18, 0, { ...H, dinner: '15:30' }), 'dinner');
+    // out of order, half set or not a time: the app's hours stand
+    eq(misplaced({ ...H, lunch: '20:00' }), ['lunch', 'dinner']);
+    eq(misplaced({ ...H, breakfast: '15:00' }), ['breakfast', 'lunch']);
+    for (const bad of [{ ...H, lunch: '20:00' }, { ...H, dinner: undefined }, { ...H, lunch: '25:00' }, { ...H, dinner: '14:30' }, null]) eq(mealHoursOf({ mealHours: bad }), null);
+    eq(mealHoursOf({ mealHours: H }), H);
   });
 
   test('on a fasting day the day starts at midnight, so سحری stays with its own day', () => {

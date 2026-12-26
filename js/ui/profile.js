@@ -2,6 +2,7 @@
 // phase, then two square tiles for the person's own details and their motivations. App settings (reminders, appearance, today's tip, the companion, support,
 // data, account) live apart in «تنظیمات», a tall sheet opened by the gear in the header.
 import { openPause, pauseLine } from './pause.js';
+import { openMealHours, mealHoursLine } from './mealHours.js';
 import { openWeighOnly, weighOnlyLine, weighOnlyOpen } from './weighOnly.js';
 import * as store from '../data/store.js';
 import { effectiveTargets, clampKcal, floorFor, hasMedicalFlag, ACTIVITY, CONDITIONS, correcting, rampKcal } from '../domain/targets.js';
@@ -48,6 +49,7 @@ const ICON = {
   voice: svg('<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6"/>'),
   usage: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
   tip: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>'),
   palette: svg('<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.3 0 1.8-.9 1.4-1.9-.5-1.2.3-2.3 1.6-2.3h1.8a3.7 3.7 0 0 0 3.7-3.7c0-5-3.8-9.1-8.5-9.1z"/><circle cx="8" cy="11" r="1.1" fill="currentColor"/><circle cx="11" cy="7.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor"/>'),
   data: svg('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
@@ -104,6 +106,7 @@ function openSettings() {
         <div class="sheet-head"><h2>تنظیمات</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
         ${group('عمومی', `
           ${row('data-reminders', 'bell', 'یادآورها', remindersLine())}
+          ${row('data-meal-hours', 'clock', 'ساعت وعده‌ها', mealHoursLine())}
           ${row('data-pause', 'pause', 'مکث', pauseLine())}
           ${weighOnlyOpen() ? row('data-weigh-only', 'scale', 'فقط وزن', weighOnlyLine()) : ''}
           ${row('data-look', 'palette', 'ظاهر', appearanceLine())}
@@ -118,6 +121,7 @@ function openSettings() {
         <p class="muted small center">تن‌آرا · نسخه‌ی ۱</p>`;
       body.querySelector('[data-close]').onclick = () => sheet.close();
       bindReminders(body);
+      body.querySelector('[data-meal-hours]').onclick = openMealHours;
       body.querySelector('[data-pause]').onclick = () => openPause();
       body.querySelector('[data-weigh-only]')?.addEventListener('click', openWeighOnly);
       body.querySelector('[data-look]').onclick = openAppearance;

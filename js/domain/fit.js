@@ -214,7 +214,7 @@ export function fitPlate(foods, kcal, locked = {}, { proteinMax = null, proteinM
 // «سنجه» (Sanjeh) is the name of the whole algorithm, the meal's share and the amounts (the owner, 2026-12-25; SAHM.md).
 // 5: the amounts of version 4, in a share where a skipped meal whose time has passed keeps nothing back (openMeals).
 // 6: the plate starts from the amounts learned for this meal and these foods (learnedAmounts), not one middle amount.
-export const SANJEH_VERSION = 7;
+export const SANJEH_VERSION = 8;
 export const HABIT = {
   over: 0.5,     // per calorie past OVER over the budget: a plate is left over its share only when no cut brings it in
   under: 0.01,   // per calorie cut beyond the band under it

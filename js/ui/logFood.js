@@ -2,10 +2,10 @@
 // Or a packaged food's barcode: from the bank if scanned before, else looked up (barcode.js).
 import * as store from '../data/store.js';
 import { MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
-import { meal5ForNow } from '../domain/meals.js';
+import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { CATEGORIES, GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa } from '../lib/fa.js';
-import { mealForNow, today } from '../lib/dates.js';
+import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, icon } from './dom.js';
 import { openFoodBank, openFoodForm } from './foodBank.js';
 import { foodMeta, amountLabel, unitFields, bindUnitFields, mountAmount } from './units.js';
@@ -40,7 +40,7 @@ const aiEstBtn = () => (aiAvailable() ? `<button type="button" class="btn ai-btn
 // is handed back instead of asking an amount, and the sheet closes. `via`: 'scan' or
 // 'custom' starts there; a scan given up closes the sheet.
 export function openLogSheet({ day = today(), meal = null, onSaved = null, onPick = null, via = null, query: q0 = '' } = {}) {
-  let curMeal = meal || (day === today() ? meal5ForNow(mealForNow()) : 'lunch');
+  let curMeal = meal || (day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
   let query = q0; // a name typed in the meal screen's search, for «غذای دلخواه»
   const save = e => { const row = store.saveEntry(e); onSaved?.(row); cheer('entry'); return row; };
   const seg = () => mealSeg(curMeal);

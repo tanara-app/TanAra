@@ -66,14 +66,6 @@ export function relLabel(day) {
   return faFull(day);
 }
 
-export function mealForNow() {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 11) return 'breakfast';
-  if (h >= 11 && h < 16) return 'lunch';
-  if (h >= 19 || h < 2) return 'dinner';
-  return 'snack';
-}
-
 // Jalali ↔ stored day. Built on Intl so there's no calendar table to maintain.
 export const J_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 const JP = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' });

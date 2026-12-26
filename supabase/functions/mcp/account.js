@@ -13,6 +13,7 @@ import { nextTargets } from '../../../js/domain/energy.js';
 import { sortedWeights, rollingAvg, logMarks } from '../../../js/domain/stats.js';
 import { pauseOn, startPause, endPause, pausedDays, PAUSE_MAX } from '../../../js/domain/pause.js';
 import { canWeighOnly, weighOnlyChosen, startWeighOnly, endWeighOnly } from '../../../js/domain/weighOnly.js';
+import { MAIN3, DEFAULT_MEAL_HOURS, mealHoursOf, mealHoursOk } from '../../../js/domain/meals.js';
 import { REWARDS, rewardOf, progress, pick, activeKey, goalText, goalRules } from '../../../js/domain/rewards.js';
 import { doseList, doseMarks, dayDoses, todayDoses, doseReport, putDose, stamp, KEY_RE, DOSES_MAX, TIMES_MAX } from '../../../js/domain/doses.js';
 import { addDays, diffDays, range, faFull } from '../../../js/lib/dates.js';
@@ -249,8 +250,8 @@ export const ACCOUNT = [
   },
   {
     name: 'update_settings',
-    title: 'Change reminders and the tip of the day',
-    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», and «فقط وزن» (weigh_only: instead of logging food, one weigh-in a week on a weekday they pick: «امروز» shows only the weight and the only reminder is on that day; `off` goes back to logging food). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
+    title: 'Change reminders, meal hours and the tip of the day',
+    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», the hours of their meals («ساعت وعده‌ها»: when they usually eat breakfast, lunch and dinner; from an hour before a meal the empty ones before it keep nothing back, so its calories grow; change them when the member says their meals have moved), and «فقط وزن» (weigh_only: instead of logging food, one weigh-in a week on a weekday they pick: «امروز» shows only the weight and the only reminder is on that day; `off` goes back to logging food). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -258,6 +259,11 @@ export const ACCOUNT = [
         weigh_reminder: { type: 'boolean' }, weigh_reminder_at: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
         weigh_every_days: { type: 'integer', enum: [1, 3, 7, 14] },
         tip_of_the_day: { type: 'boolean' },
+        meal_hours: {
+          type: 'object', additionalProperties: false,
+          properties: Object.fromEntries(MAIN3.map(m => [m, { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }])),
+          description: 'HH:MM for the meals that change; the others stay. In the order of the app\'s day, which starts at 05:00 (a dinner at 01:00 is after a lunch at 19:00).',
+        },
         weigh_only: { type: 'string', enum: [...WEEK, 'off'], description: 'The weekday of the weekly weigh-in, or off.' },
       },
       additionalProperties: false,
@@ -281,6 +287,11 @@ export const ACCOUNT = [
           next.reminders = { ...q.reminders, log, weigh };
         }
         if (a.tip_of_the_day !== undefined) next.tipOff = !a.tip_of_the_day;
+        if (a.meal_hours) {
+          if (!Object.keys(a.meal_hours).length) fail('meal_hours is empty: give breakfast, lunch or dinner.');
+          next.mealHours = { ...(mealHoursOf(q) || DEFAULT_MEAL_HOURS), ...a.meal_hours };
+          if (!mealHoursOk(next.mealHours)) fail(`The meals must be in order, breakfast, lunch, dinner; this would make them ${MAIN3.map(m => next.mealHours[m]).join(', ')}.`);
+        }
         if (a.weigh_only === 'off') return endWeighOnly(next);
         if (a.weigh_only) {
           if (!canWeighOnly(next, day)) fail('«فقط وزن» is not for this member: not with a possible eating-disorder history, in pregnancy or for a teen.');
@@ -292,6 +303,7 @@ export const ACCOUNT = [
         reminders: p.reminders ? { log: p.reminders.log || null, weigh: p.reminders.weigh || null } : 'off',
         weigh_only: weighOnlyChosen(p) ? WEEK[p.weighOnly.dow] : 'off',
         tip_of_the_day: !p.tipOff,
+        meal_hours: mealHoursOf(p) || 'not set (the app\'s usual hours)',
       };
     },
   },

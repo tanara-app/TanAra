@@ -1556,6 +1556,10 @@ button.lb-unit { color: var(--accent); cursor: pointer; }
 .sheet .dose-time input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .dose-time button { display: grid; place-items: center; width: 40px; height: 48px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .dose-time button svg { width: 16px; height: 16px; }
+.dose-time.bad { box-shadow: inset 0 0 0 2px var(--protein); }
+.meal-hours { padding-block: 0; }
+.mh-row { display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
+.mh-row + .mh-row { border-top: 1px solid var(--line); }
 .dose-more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px dashed var(--line); border-radius: 12px; background: none; color: var(--accent); cursor: pointer; }
 .dose-ring { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 24px; overflow-y: auto;
   padding: calc(48px + env(safe-area-inset-top, 0px)) 20px calc(24px + var(--safe-b)); background: var(--bg); text-align: center; }

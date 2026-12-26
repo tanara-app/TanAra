@@ -200,6 +200,8 @@ suite('portion', () => {
     // the snack itself still has its own part, and is not passed
     eq(b(lunch, 'snack2', 'snack2'), Math.round(900 * 0.07 / 0.41));
     ok(!mealStanding(lunch, day, 'snack2', 2350, S, 'snack2').passed);
+    // the same before lunch, for one whose hours have a morning snack's turn (meal hours)
+    eq(b([], 'lunch', 'snack1'), Math.round(2350 * 0.22 / 0.63));
     // at lunch time the snack is still to come
     eq(b(lunch, 'dinner', 'lunch'), Math.round(900 * 0.34 / 0.41));
     // no breakfast: lunch shares the day with the afternoon and dinner only
@@ -224,9 +226,9 @@ suite('portion', () => {
 
   test('where the day has got to, by the clock', () => {
     const d = '2026-12-25';
-    eq([5, 10, 11, 15, 16, 18, 19, 23, 0, 4].map(h => mealNow(d, d, h)),
+    eq([5, 10, 11, 15, 16, 18, 19, 23, 0, 4].map(h => mealNow(d, d, h * 60)),
       ['breakfast', 'breakfast', 'lunch', 'lunch', 'snack2', 'snack2', 'dinner', 'dinner', 'dinner', 'dinner']);
-    eq(mealNow('2026-12-24', d, 8), 'dinner', 'a day before is over');
+    eq(mealNow('2026-12-24', d, 480), 'dinner', 'a day before is over');
   });
 
   test('their own usual amount comes first', () => {

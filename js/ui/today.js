@@ -6,7 +6,7 @@ import { effectiveTargets, isTeen, proteinFor } from '../domain/targets.js';
 import { phaseNotes, bindPhase, phaseLabel } from './phase.js';
 import { lightOn } from '../domain/phase.js';
 import { MEALS5, mealLabel, baseMeal, meal5, entriesOn, totals, daysLoggedInWeek, sortedWeights, logMarks, fullDay, LOGDAY_KEY } from '../domain/stats.js';
-import { mealNow } from '../domain/meals.js';
+import { mealNow, mealHoursOf } from '../domain/meals.js';
 import { underEating, rapidLoss, rapidLimit, slowPace, fastRisks, fastAllowed } from '../domain/safety.js';
 import { bmiOf, UNDERWEIGHT_BMI } from '../domain/targets.js';
 import { recalcTargets } from './profile.js';
@@ -163,7 +163,7 @@ export function renderToday(root) {
     return mealShares5From(pat.ready ? pat.shares : null);
   };
   // a meal whose time has passed keeps no part of what is left (SAHM.md); not on a fasting day, whose سحری may be its last
-  const nowMeal = () => (fast ? null : mealNow(day, today()));
+  const nowMeal = () => (fast ? null : mealNow(day, today(), undefined, mealHoursOf(store.profile())));
   // the meal's calories, and its limits and goals for the amounts (mealLimits in nutrients.js: carbohydrate with
   // diabetes, the kidney protein limit, a main meal's protein, sodium), from what is left of the day (SAHM.md phase 4)
   const budgetFor = m => {

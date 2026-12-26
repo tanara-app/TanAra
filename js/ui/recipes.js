@@ -11,7 +11,8 @@ import * as store from '../data/store.js';
 import { CATEGORIES, UNITS, GRAM } from '../data/seedFoods.js';
 import { recipeFrom, recipeItems, recipeTotals, perUnit, recipeFood } from '../domain/recipe.js';
 import { fa, esc, parseNum } from '../lib/fa.js';
-import { today, mealForNow } from '../lib/dates.js';
+import { today } from '../lib/dates.js';
+import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { sheet, toast, confirmBox, icon } from './dom.js';
 import { cheer } from './mascot.js';
 import { foodMeta, mountAmount } from './units.js';
@@ -107,7 +108,7 @@ export function openRecipe(recipe, { onChange } = {}) {
 /* ---------------- «پختم»: log a serving, optionally with the weighed pot ---------------- */
 
 function openCooked(r, onChange) {
-  let meal = mealForNow();
+  let meal = mealToLog(mealHoursOf(store.profile()));
   sheet.open(body => {
     body.innerHTML = `
       <div class="sheet-head"><h2>${esc(r.name)}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
