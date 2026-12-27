@@ -10,7 +10,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 2. Read the doc of the area you are about to touch (list below) before changing anything there. Every decision the
    owner made is in those docs; never leave two decisions on the same thing side by side (change or strike the old one).
 3. Show new member reports first (the «گزارش و انتقاد» row in «من»), as `FEEDBACK.md` says, and mark them `seen`.
-4. Open questions for the owner: once the redesign (REDESIGN-2.md) is finished, ask again whether to write new texts for the
+4. Open questions for the owner: the redesign (REDESIGN-2.md) went live on 2026-12-27: ask again whether to write new texts for the
    `last` and `fresh` pushes, which brought nobody back in the first review (BAZGASHT.md, phase 10; on 2026-12-26 the owner said
    not now). Record the answer there and remove this line. Add any reminder the owner asks for here, with its date.
 5. From 2027-01-17: the old diet plan's ticks (`slots` in `pick:<day>` notes, all before 2026-11-17) fall outside the 60 days
@@ -82,7 +82,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - **Dev server:** `tanara-static` in `.claude/launch.json` (`python3 -m http.server`). If its port is taken, the preview
   moves to another one; use the address it reports. On `127.0.0.1` the service worker runs and the app reloads itself a moment
   after an edit; `localhost` has no worker and always shows the files as they are. A new app file goes in `SHELL` in `sw.js`
-  with a new `CACHE` name.
+  with a new `CACHE` name. After a push, GitHub's network may give old files for a few minutes; `sw.js` guards against it (`oneDeploy`).
 - **Local mode:** open with `?local`. To skip the questionnaire set `localStorage['tanara:local:state']` to
   `{"profile":{"user_id":"local","data":{"onboarded":true}}}` and reload.
 - **Tests:** `node tests/run.js` (also `tests/index.html`, live at https://tanara-app.github.io/TanAra/tests/index.html).
@@ -125,8 +125,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   `mcp`. `games/tangatang/`. `tools/`: scripts.
 - `HOOSHVAREH.md`: everything the AI and the app do. Keep it current with every feature.
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
-- `REDESIGN-2.md`: the redesign of the whole app, in six stages on the branch `redesign` (since 2026-12-26). The owner approves each stage;
-  no push, merge or deploy of it until they say so. Read it before any work on layout or look.
+- `REDESIGN-2.md`: the redesign of the whole app (six stages, live since 2026-12-27) and how to go back to the design before it (tag
+  `old-design`, commit `91a363b`). Read it before any work on layout or look.
 - `REDESIGN.md`: the rules behind «امروز» and the meal sheet (its look is REDESIGN-2.md's). Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: «سنجه» (Sanjeh, version 8), the «سهم وعده» algorithm (`learnedAmounts`, `fitUsual`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
