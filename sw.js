@@ -11,22 +11,35 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v152';
+const CACHE = 'tanara-shell-v153';
 const SHELL = [
-  './', './index.html', './manifest.json', './css/app.css',
+  './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
   './js/app.js', './js/config.js',
-  './js/lib/fa.js', './js/lib/dates.js',
-  './js/domain/targets.js', './js/domain/stats.js', './js/domain/safety.js', './js/domain/plan.js', './js/domain/health.js',
-  './js/domain/energy.js', './js/domain/phase.js', './js/domain/recipe.js', './js/domain/shopping.js', './js/data/shop.js', './js/domain/barcode.js', './js/domain/occasions.js', './js/domain/lapse.js', './js/domain/pause.js', './js/domain/doses.js', './js/ui/doses.js', './js/domain/weighOnly.js', './js/ui/weighOnly.js', './js/ui/pause.js', './js/ui/mealHours.js', './js/domain/timing.js', './js/ui/back.js', './js/domain/pattern.js', './js/domain/portion.js', './js/domain/fit.js', './js/data/usual.js', './js/domain/meals.js', './js/domain/quality.js', './js/domain/nutrients.js', './js/data/nutrients.js', './js/domain/combos.js', './js/data/combos.js',
-  './js/data/store.js', './js/data/supabaseRemote.js', './js/data/seedFoods.js',
-  './js/ui/dom.js', './js/ui/onboarding.js', './js/ui/today.js', './js/ui/eat.js', './js/ui/packs.js', './js/ui/logFood.js', './js/ui/foodBank.js',
-  './js/ui/progress.js', './js/ui/profile.js', './js/ui/login.js', './js/ui/chart.js', './js/ui/notices.js', './js/ui/motivation.js',
-  './js/ai/hooshvareh.js', './js/ai/foodTags.js', './js/ui/tip.js', './js/domain/tips.js', './js/data/tips.js', './js/ui/units.js', './js/ui/magazine.js', './js/data/articles.js',
-  './js/ui/phase.js', './js/ui/reminders.js', './js/ui/usage.js', './js/ui/recipes.js', './js/ui/measure.js', './js/ui/shopping.js', './js/ui/tools.js', './js/ui/barcode.js', './js/ui/theme.js', './js/ui/activity.js', './js/ui/mascot.js', './js/ui/buddies.js', './js/ui/celebrate.js', './js/ui/feedback.js', './js/ui/foodShare.js', './js/domain/foodMatch.js', './js/ui/family.js', './js/domain/family.js', './js/ui/landArt.js', './img/land/base-land.webp', './js/ui/rewards.js', './js/ui/ttArt.js', './js/domain/rewards.js', './js/ui/labs.js', './js/domain/labs.js', './games/tangatang/index.html', './games/tangatang/game.js',
-  './favicon-32-v2.png', './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-192-v2.png', './icon-maskable-512-v2.png', './apple-touch-icon-v2.png', './badge-96.png',
-  './img/mascot/happy.webp', './img/mascot/surprised.webp', './img/mascot/proud.webp', './img/mascot/wink.webp', './img/mascot/calm.webp', './img/mascot/thinking.webp',
-  './img/mascot/caring.webp', './img/mascot/excited.webp', './img/mascot/wave.webp', './img/mascot/hello.webp', './img/mascot/sleepy.webp',
-  './img/mascot/party.webp', './img/mascot/wave-blink.webp', './img/mascot/happy-blink.webp', './img/mascot/calm-blink.webp', './img/mascot/hello-blink.webp',
+  './js/lib/dates.js', './js/lib/fa.js',
+  './js/domain/barcode.js', './js/domain/combos.js', './js/domain/doses.js', './js/domain/energy.js', './js/domain/family.js', './js/domain/fit.js',
+  './js/domain/foodMatch.js', './js/domain/health.js', './js/domain/labs.js', './js/domain/lapse.js', './js/domain/meals.js',
+  './js/domain/nutrients.js', './js/domain/occasions.js', './js/domain/pattern.js', './js/domain/pause.js', './js/domain/phase.js',
+  './js/domain/plan.js', './js/domain/portion.js', './js/domain/quality.js', './js/domain/recipe.js', './js/domain/rewards.js',
+  './js/domain/safety.js', './js/domain/shopping.js', './js/domain/stats.js', './js/domain/targets.js', './js/domain/timing.js',
+  './js/domain/tips.js', './js/domain/weighOnly.js',
+  './js/data/articles.js', './js/data/combos.js', './js/data/nutrients.js', './js/data/seedFoods.js', './js/data/shop.js', './js/data/store.js',
+  './js/data/supabaseRemote.js', './js/data/tips.js', './js/data/usual.js',
+  './js/ai/foodTags.js', './js/ai/hooshvareh.js',
+  './js/ui/account.js', './js/ui/activity.js', './js/ui/barcode.js', './js/ui/body.js', './js/ui/buddies.js', './js/ui/celebrate.js',
+  './js/ui/day.js', './js/ui/dom.js', './js/ui/doses.js', './js/ui/eat.js', './js/ui/family.js', './js/ui/feedback.js', './js/ui/foodBank.js',
+  './js/ui/foodShare.js', './js/ui/foryou.js', './js/ui/goal.js', './js/ui/kit.js', './js/ui/kitchen.js', './js/ui/labs.js', './js/ui/landArt.js',
+  './js/ui/logFood.js', './js/ui/login.js', './js/ui/magazine.js', './js/ui/mascot.js', './js/ui/me.js', './js/ui/meal.js', './js/ui/mealHours.js',
+  './js/ui/measure.js', './js/ui/motivation.js', './js/ui/nav.js', './js/ui/notices.js', './js/ui/onboarding.js', './js/ui/packs.js',
+  './js/ui/phase.js', './js/ui/pickTime.js', './js/ui/recipes.js', './js/ui/reminders.js', './js/ui/rest.js', './js/ui/rewards.js',
+  './js/ui/settings.js', './js/ui/shopping.js', './js/ui/targets.js', './js/ui/theme.js', './js/ui/tip.js', './js/ui/today.js', './js/ui/ttArt.js',
+  './js/ui/units.js', './js/ui/usage.js',
+  './img/land/base-land.webp', './games/tangatang/index.html', './games/tangatang/game.js',
+  './favicon-32-v3.png', './icon-192-v3.png', './icon-512-v3.png', './icon-maskable-192-v3.png', './icon-maskable-512-v3.png',
+  './apple-touch-icon-v3.png', './badge-96-v3.png',
+  './img/mascot/happy.webp', './img/mascot/surprised.webp', './img/mascot/proud.webp', './img/mascot/wink.webp', './img/mascot/calm.webp',
+  './img/mascot/thinking.webp', './img/mascot/caring.webp', './img/mascot/excited.webp', './img/mascot/wave.webp', './img/mascot/hello.webp',
+  './img/mascot/sleepy.webp', './img/mascot/party.webp', './img/mascot/wave-blink.webp', './img/mascot/happy-blink.webp',
+  './img/mascot/calm-blink.webp', './img/mascot/hello-blink.webp',
 ];
 // fastly.jsdelivr.net: the barcode reader's WebAssembly (pinned version), for phones without a built-in one
 const VENDOR_HOSTS = ['cdn.jsdelivr.net', 'fastly.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -135,7 +148,7 @@ self.addEventListener('push', e => {
   // badge is the small status-bar icon: Android keeps only its alpha channel, so it has to be
   // a transparent white silhouette (an opaque icon shows up as a plain white square)
   e.waitUntil(self.registration.showNotification(d.title || 'تن‌آرا', {
-    body: d.body || '', tag: d.tag || 'tanara', icon: './icon-192-v2.png', badge: './badge-96.png',
+    body: d.body || '', tag: d.tag || 'tanara', icon: './icon-192-v3.png', badge: './badge-96-v3.png',
     dir: 'rtl', lang: 'fa', data: { url: d.url || './' },
   }));
 });
@@ -148,7 +161,7 @@ self.addEventListener('push', e => {
 const RING_TIMES = 8, RING_GAP = 3500;
 async function ring(d) {
   const opts = {
-    body: d.body || '', tag: 'dose', icon: './icon-192-v2.png', badge: './badge-96.png', dir: 'rtl', lang: 'fa',
+    body: d.body || '', tag: 'dose', icon: './icon-192-v3.png', badge: './badge-96-v3.png', dir: 'rtl', lang: 'fa',
     requireInteraction: true, actions: [{ action: 'took', title: 'خوردم' }], data: { url: './#/doses', took: d.took || [] },
   };
   const title = d.title || 'تن‌آرا';

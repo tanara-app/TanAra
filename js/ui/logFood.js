@@ -7,7 +7,7 @@ import { GRAM } from '../data/seedFoods.js';
 import { esc, fa } from '../lib/fa.js';
 import { sheet, toast, frame } from './dom.js';
 import { act, acts, cta, check, err, dots, fld } from './kit.js';
-import { unitFields, bindUnitFields, mountAmount, amountLabel } from './units.js';
+import { unitFields, bindUnitFields, mountAmount, amountText } from './units.js';
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { cheer } from './mascot.js';
 import { scanBarcode, barcodeBox, fillFromBarcode } from './barcode.js';
@@ -46,7 +46,7 @@ export function openCustom({ day, meal, meals, query = '', code = null, done = n
       cheer('entry');
       sheet.closeAll();
       onSaved?.();
-      toast(`${name}، ${amountLabel(a.qty, a.unit)} ثبت شد`, () => store.deleteEntry(row.id));
+      toast(`${name}، ${amountText(a.qty, a.unit)} ثبت شد`, () => store.deleteEntry(row.id));
     };
     form.onsubmit = e => { e.preventDefault(); save(); };
     acts(el, {

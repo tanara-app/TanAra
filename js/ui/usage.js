@@ -7,7 +7,7 @@
 */
 import * as store from '../data/store.js';
 import { fa, esc } from '../lib/fa.js';
-import { sheet, icon } from './dom.js';
+import { act, acts, dots, empty, head, ic, paint, seg, track } from './kit.js';
 import { iso, jParts, fromJalali, J_MONTHS } from '../lib/dates.js';
 
 // Claude Sonnet 5.5, US dollars per million tokens (cache write: the 5-minute rate), and per web search.
@@ -20,133 +20,88 @@ const MODES = {
   review: 'تحلیل هفته', progress: 'تحلیل روند', maintain: 'مرور ماهانه‌ی نگهداری', checkin: 'برگشت به مسیر', occasion: 'برنامه‌ی مناسبت', estimate: 'تخمین غذا', photo: 'عکس غذا', label: 'برچسب بسته', recipe: 'رسپی', shop: 'لیست خرید', quote: 'جمله‌ی انگیزشی', title: 'اسم گفت‌وگو', lab: 'خواندن آزمایش',
 };
 const cost = r => { const P = MODE_PRICE[r.mode] || PRICE; return (r.input * P.input + r.cache_read * P.cache_read + r.cache_write * P.cache_write + r.output * P.output) / 1e6 + r.searches * P.search; };
-const usd = x => `${fa(x < 0.995 ? Math.round(x * 100) / 100 : Math.round(x * 10) / 10, 2)} دلار`;
+const usdNum = x => fa(x < 0.995 ? Math.round(x * 100) / 100 : Math.round(x * 10) / 10, 2);
+const usd = x => `<b>${usdNum(x)}</b> دلار`;
 
 /*
-  Month by month (owner's idea, 2026-11-24; design 2 of three, 2026-11-27): this Jalali month on
-  top (so far, and where it is heading), then every month, newest first, each opening to its kinds
-  of work (or, in «همه‌ی اعضا», its members; this month's open again to their kinds of work).
-  Every row is kept on the server, so old months stay here.
+  Month by month (owner's idea, 2026-11-24): this Jalali month on top (so far, and where it is heading), then every month, newest
+  first, each opening to its kinds of work (or, in «همه‌ی اعضا», its members, each opening to theirs). Every row is kept on the
+  server, so old months stay here.
 */
-const monthOf = at => { const j = jParts(iso(new Date(at))); return { key: j.y * 100 + j.m, y: j.y, m: j.m, d: j.d }; };
+const monthOf = at => { const j = jParts(iso(new Date(at))); return { key: j.y * 100 + j.m, y: j.y, m: j.m }; };
 const monthName = (y, m) => `${J_MONTHS[m - 1]} ${fa(y, 0).replace(/٬/g, '')}`;
 const monthDays = (y, m) => (m <= 6 ? 31 : m <= 11 ? 30 : fromJalali(y, 12, 30) ? 30 : 29);
 function byMonth(rows) {
   const map = new Map();
   for (const r of rows) {
-    const { key, y, m, d } = monthOf(r.at);
-    const g = map.get(key) || { key, y, m, first: d, rows: [] };
+    const { key, y, m } = monthOf(r.at);
+    const g = map.get(key) || { key, y, m, rows: [] };
     g.rows.push(r);
     map.set(key, g);
   }
   return [...map.values()].sort((a, b) => b.key - a.key);
 }
 
-export function openUsage() {
-  sheet.open(async body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>مصرف هوشواره</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      <div data-who></div>
-      <div data-usage>${WAIT}</div>`;
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    const since = new Date(0).toISOString();
-    const [mine, admin] = await Promise.all([store.aiUsage(since), store.isUsageAdmin()]);
-    const box = body.querySelector('[data-usage]');
-    if (!box) return;
-    let all; // everyone's rows, read the first time the owner opens «همه‌ی اعضا»
-    const show = async who => {
-      if (who === 'all') {
-        if (!all) { box.innerHTML = WAIT; all = await store.aiUsageAll(since); }
-        if (!box.isConnected) return;
-        box.innerHTML = months(all, true);
-      } else box.innerHTML = months(mine, false);
-    };
-    if (admin) {
-      const seg = body.querySelector('[data-who]');
-      seg.innerHTML = '<div class="seg small usage-who"><button type="button" data-v="me" class="on">خودم</button><button type="button" data-v="all">همه‌ی اعضا</button></div>';
-      seg.onclick = e => {
-        const b = e.target.closest('button');
-        if (!b || b.classList.contains('on')) return;
-        seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-        show(b.dataset.v);
-      };
-    }
-    show('me');
-  }, { tall: true });
+const sum = list => list.reduce((s, r) => s + cost(r), 0);
+const again = () => dispatchEvent(new Event('tanara:redraw'));
+
+let mine;         // this member's rows; undefined until read, null when they could not be
+let admin = false;
+let all;          // everyone's rows, read the first time the owner opens «همه‌ی اعضا»
+let who = 'me';
+let open = null;  // the open rows; null until the newest month is opened for them
+
+export function usagePage(root, arg, fresh) {
+  const since = new Date(0).toISOString();
+  if (fresh) {
+    mine = all = undefined; who = 'me'; open = null;
+    Promise.all([store.aiUsage(since), store.isUsageAdmin()]).catch(() => [null, false]).then(([rows, boss]) => { mine = rows || null; admin = !!boss; again(); });
+  }
+  const rows = who === 'all' ? all : mine;
+  paint(root, `${head('مصرف هوشواره')}<div class="one-col stack">${admin ? seg('who', [['me', 'خودم'], ['all', 'همه‌ی اعضا']], who, 'مصرف') : ''}${rows === undefined ? dots : rows === null ? empty(ic.wifi, 'مصرف خوانده نشد. اینترنت را بررسی کن.') : !rows.length ? empty(ic.spark, 'هنوز مصرفی ثبت نشده. از این به بعد هر بار که هوشواره کاری بکند، این‌جا حساب می‌شود.') : months(rows, who === 'all')}</div>`);
+  acts(root, {
+    who: d => {
+      who = d.v; open = null;
+      if (who === 'all' && !all) { all = undefined; store.aiUsageAll(since).catch(() => null).then(x => { all = x || null; again(); }); }
+      usagePage(root);
+    },
+    fold: d => { if (open.has(d.k)) open.delete(d.k); else open.add(d.k); usagePage(root); },
+  });
 }
 
-const WAIT = '<p class="muted small ai-wait"><span class="typing"><i></i><i></i><i></i></span> در حال خواندن…</p>';
-const sum = list => list.reduce((s, r) => s + cost(r), 0);
-const NOTE = 'عددها تخمینی‌اند (از روی تعداد توکن و قیمت رسمی مدل)؛ صورت‌حساب واقعی در کنسول Anthropic است. یادآورها هزینه‌ای ندارند.';
+// a line with what it cost and a bar of its part of the whole; k: it opens
+const line = (name, n, x, part, k = '') => {
+  const body = `<span class="kv"><span>${name}${n ? ` <small>${n}</small>` : ''}</span><span>${usd(x)}</span></span>${track(Math.max(2, part * 100), 100)}`;
+  return k ? `<button class="meter" ${act('fold', { k })} aria-expanded="${open.has(k)}">${body}</button>` : `<div class="meter">${body}</div>`;
+};
 
 // This month so far, and where it is heading (in its first two days, last month instead).
-function tiles(cur, prev) {
-  const now = jParts(iso(new Date()));
-  const rows = cur?.rows || [];
-  const total = sum(rows);
-  const name = J_MONTHS[now.m - 1];
-  const second = now.d < 3 && prev
-    ? `<div class="tile"><span>${J_MONTHS[prev.m - 1]}</span><b>${usd(sum(prev.rows))}</b><small>${fa(prev.rows.length)} درخواست</small></div>`
-    : `<div class="tile"><span>آخر ${name} حدود</span><b>${usd(total / now.d * monthDays(now.y, now.m))}</b><small>با همین روند</small></div>`;
-  return `
-      <section class="tiles">
-        <div class="tile"><span>${name} تا امروز</span><b>${usd(total)}</b><small>${fa(rows.length)} درخواست</small></div>
-        ${second}
-      </section>`;
+function facts(cur, prev) {
+  const now = jParts(iso(new Date())), total = sum(cur?.rows || []), name = J_MONTHS[now.m - 1];
+  const one = (label, x) => `<div><small>${label}</small><b>${usdNum(x)}</b><small>دلار</small></div>`;
+  return `<div class="facts box">${one(`${name} تا امروز`, total)}${now.d < 3 && prev ? one(J_MONTHS[prev.m - 1], sum(prev.rows)) : one(`آخر ${name} حدود`, total / now.d * monthDays(now.y, now.m))}</div>`;
 }
 
-// Cost per kind of work, biggest first, as rows with bars.
-function modes(rows) {
+const groups = (rows, by) => {
+  const map = new Map();
+  for (const r of rows) map.set(r[by], [...(map.get(r[by]) || []), r]);
+  return [...map].map(([key, list]) => ({ key, list, cost: sum(list) })).sort((a, b) => b.cost - a.cost);
+};
+// the kinds of work, or the members (each opens to their kinds of work), biggest first
+const modes = rows => { const total = sum(rows) || 1; return groups(rows, 'mode').map(g => line(esc(MODES[g.key] || g.key), `${fa(g.list.length)} بار`, g.cost, g.cost / total)).join(''); };
+const members = (rows, month) => {
   const total = sum(rows) || 1;
-  const byMode = new Map();
-  for (const r of rows) {
-    const m = byMode.get(r.mode) || { n: 0, cost: 0 };
-    m.n++; m.cost += cost(r);
-    byMode.set(r.mode, m);
-  }
-  return `<div class="wlist usage-list">${[...byMode].sort((a, b) => b[1].cost - a[1].cost).map(([mode, m]) => `
-        <div class="wrow"><span>${esc(MODES[mode] || mode)} <small class="muted">${fa(m.n)} بار · هر بار ${usd(m.cost / m.n)}</small></span><b>${usd(m.cost)}</b></div>
-        <div class="bar usage-bar"><i style="width:${Math.max(2, Math.round(m.cost / total * 100))}%"></i></div>`).join('')}</div>`;
-}
-
-// Each member's cost in these rows, biggest first; open: each one opens to their kinds of work.
-function members(rows, open) {
-  const total = sum(rows) || 1;
-  const byUser = new Map();
-  for (const r of rows) {
-    const u = byUser.get(r.user_id) || { name: r.name, rows: [] };
-    u.rows.push(r);
-    byUser.set(r.user_id, u);
-  }
-  const list = [...byUser.values()].map(u => ({ ...u, cost: sum(u.rows) })).sort((a, b) => b.cost - a.cost);
-  const head = u => `
-            <div class="wrow"><span>${esc(u.name)} <small class="muted">${fa(u.rows.length)} درخواست</small></span><b>${usd(u.cost)} <small class="muted">${fa(Math.round(u.cost / total * 100))}٪</small></b></div>
-            <div class="bar usage-bar"><i style="width:${Math.max(2, Math.round(u.cost / total * 100))}%"></i></div>`;
-  if (!open) return `<div class="wlist usage-list">${list.map(head).join('')}</div>`;
-  return `<div class="usage-members">${list.map(u => `
-        <details class="usage-member"><summary>${head(u)}</summary>${modes(u.rows)}</details>`).join('')}</div>`;
-}
+  return groups(rows, 'user_id').map(g => {
+    const k = `${month}:${g.key}`;
+    return line(esc(g.list[0].name), `${fa(g.list.length)} بار`, g.cost, g.cost / total, k) + (open.has(k) ? `<div class="under">${modes(g.list)}</div>` : '');
+  }).join('');
+};
 
 function months(rows, everyone) {
-  if (!rows) return `<div class="empty">${everyone ? 'مصرف اعضا' : 'مصرف'} خوانده نشد. اینترنت را بررسی کن.</div>`;
-  if (!rows.length) return '<div class="empty">هنوز مصرفی ثبت نشده. از این به بعد هر بار که هوشواره کاری بکند، این‌جا حساب می‌شود.</div>';
-  const now = jParts(iso(new Date()));
-  const list = byMonth(rows);
-  const cur = list[0].key === now.y * 100 + now.m ? list[0] : null;
-  const first = list[list.length - 1];
-  const top = Math.max(...list.map(g => sum(g.rows))) || 1;
-  const input = rows.reduce((s, r) => s + r.input + r.cache_read + r.cache_write, 0);
-  const cached = rows.reduce((s, r) => s + r.cache_read, 0);
-  const when = g => (g === cur ? 'تا امروز · ' : g === first && g.first > 1 ? `از ${fa(g.first)} ${J_MONTHS[g.m - 1]} · ` : '');
-  return `${tiles(cur, cur ? list[1] : list[0])}
-      <h3 class="list-h">ماه به ماه</h3>
-      <div class="usage-members">${list.map(g => `
-        <details class="usage-member">
-          <summary>
-            <div class="wrow"><span>${monthName(g.y, g.m)} <small class="muted">${when(g)}${fa(g.rows.length)} درخواست</small></span><b>${usd(sum(g.rows))}</b></div>
-            <div class="bar usage-bar"><i style="width:${Math.max(2, Math.round(sum(g.rows) / top * 100))}%"></i></div>
-          </summary>
-          ${everyone ? members(g.rows, g === cur) : modes(g.rows)}
-        </details>`).join('')}</div>
-      <p class="muted small">${everyone ? 'همه‌ی این مصرف از حساب API خودت پرداخت می‌شود. فقط تو این بخش را می‌بینی؛ هر عضو فقط مصرف خودش را می‌بیند. ' : input ? `${fa(Math.round(cached / input * 100))}٪ از ورودی‌ها از کش خوانده شده (ده برابر ارزان‌تر). ` : ''}${NOTE}</p>`;
+  const now = jParts(iso(new Date())), list = byMonth(rows), cur = list[0].key === now.y * 100 + now.m ? list[0] : null;
+  open ||= new Set([String(list[0].key)]);
+  return `${facts(cur, cur ? list[1] : list[0])}<div class="list">${list.map(g => {
+    const k = String(g.key), on = open.has(k);
+    return `<div><button class="lrow" ${act('fold', { k })} aria-expanded="${on}"><span class="grow kv"><span>${g.y === now.y ? J_MONTHS[g.m - 1] : monthName(g.y, g.m)}</span><span>${usd(sum(g.rows))}</span></span><span class="go cv">${ic.d}</span></button>${on ? `<div class="sublist">${everyone ? members(g.rows, k) : modes(g.rows)}</div>` : ''}</div>`;
+  }).join('')}</div><p class="sub2">عددها تخمینی‌اند (از روی تعداد توکن و قیمت رسمی مدل)؛ صورت‌حساب واقعی در کنسول Anthropic است.</p>`;
 }

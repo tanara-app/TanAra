@@ -10,7 +10,7 @@
   nothing about the scale.
 
   Quiet most of the time: a line at most every 90 seconds (the big moments excepted), six a day;
-  tapping the companion gets an answer on top of those (poke). One setting in «نمایه» picks, on this
+  tapping the companion gets an answer on top of those (poke). One setting in «من» picks, on this
   device, whether it is off, only writes, or also speaks (recorded with ElevenLabs, see VOICE.md and
   PFEFFERDINGER.md); it starts on «فقط نوشته».
 */
@@ -60,7 +60,7 @@ const STREAKS = [3, 7, 14, 21, 30, 60, 100, 200, 365];
 /*
   The voice: one recording per line in the companion's audio folder, named <moment>-<n> after the
   line's place in its list (care-<moment>-<n> for the caring lines, streak-<days>, greet-<part of day>-<n>),
-  and a short sound effect under it. Off unless switched on in «نمایه». Recordings are fetched
+  and a short sound effect under it. Off unless switched on in «من». Recordings are fetched
   whole (not streamed), so the service worker keeps a copy and they play offline too.
 */
 const SOUND = 'tanara:mascot:sound';
@@ -71,7 +71,7 @@ export function setSound(on) {
   try { on ? localStorage.setItem(SOUND, 'on') : localStorage.removeItem(SOUND); } catch { /* private mode */ }
   if (on) speak('greet-back-1'); // a sample, right on the tap that turned it on
 }
-// The one setting in «نمایه» ← «تنظیمات»: 'off', 'text' or 'voice'.
+// The one setting in «من» ← «تنظیمات»: 'off', 'text' or 'voice'.
 export const MODES = [
   { value: 'off', label: 'خاموش' },
   { value: 'text', label: 'فقط نوشته' },
@@ -352,7 +352,7 @@ function keep() {
 }
 
 function blinkOnce() {
-  for (const img of document.querySelectorAll('.greet img, .buddy.show .buddy-img')) {
+  for (const img of document.querySelectorAll('[data-greet] img, .buddy.show .buddy-img')) {
     const src = img.getAttribute('src') || '';
     const mood = src.match(/\/([a-z]+)\.webp$/)?.[1];
     if (!BLINKS.has(mood)) continue;

@@ -32,7 +32,9 @@ function unit2Label(f) {
 }
 
 // «۲ کفگیر» / «۲۵۰ گرم» for an amount as stored on an entry.
-export const amountLabel = (qty, unit) => `${unit === GRAM ? fa(Math.round(qty)) : qtyLabel(qty)} ${esc(unit)}`;
+// amountText is plain (a toast escapes what it is given); amountLabel is for the page: the unit's name is typed by a member
+export const amountText = (qty, unit) => `${unit === GRAM ? fa(Math.round(qty)) : qtyLabel(qty)} ${unit}`;
+export const amountLabel = (qty, unit) => esc(amountText(qty, unit));
 
 /* ---------------- unit / weight / calorie fields ---------------- */
 

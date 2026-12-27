@@ -1,23 +1,19 @@
 /*
-  The phase of the road, on screen: losing, a two-week diet break, or maintenance — plus the
-  goal weight. The card lives in «نمایه»; the notes (goal reached, a break is due, where the
-  weight sits in its band, light logging, a gap in weighing, months held) show on «امروز» and
-  «پیشرفت». The rules are in domain/phase.js.
+  The phase of the road: what changes it (go: losing, maintenance, the two-week diet break, a short correction, light logging) and what
+  it has to say (goal reached, a break is due, where the weight sits in its band, light logging, a gap in weighing, months held), on
+  «امروز» and in «هدف» (goal.js). The rules are in domain/phase.js.
 */
 import * as store from '../data/store.js';
-import { effectiveTargets, isTeen, phaseOn, maintenanceKcal, rampKcal, correcting, RAMP_STEP, CORRECT_KCAL } from '../domain/targets.js';
-import { goalReached, goalProgress, breakDue, zone, correctionDue, lightDue, lightOn, lapse, milestone, maintainWeeks, withPhase, BREAK_DAYS, REGAIN_KG, BAND_KG, CORRECT_DAYS } from '../domain/phase.js';
+import { effectiveTargets, phaseOn, maintenanceKcal, rampKcal, correcting, RAMP_STEP, CORRECT_KCAL } from '../domain/targets.js';
+import { goalReached, breakDue, zone, correctionDue, lightDue, lightOn, lapse, milestone, maintainWeeks, withPhase, BREAK_DAYS, REGAIN_KG, CORRECT_DAYS } from '../domain/phase.js';
 import { nextTargets } from '../domain/energy.js';
 import { sortedWeights, rollingAvg, logMarks } from '../domain/stats.js';
-import { fa, kcal50, parseNum } from '../lib/fa.js';
-import { today, diffDays, faDM } from '../lib/dates.js';
-import { sheet, toast, confirmBox, icon, frame } from './dom.js';
+import { fa, kcal50 } from '../lib/fa.js';
+import { today } from '../lib/dates.js';
+import { sheet, toast, confirmBox, frame } from './dom.js';
 import { act, acts, btn, cta } from './kit.js';
 import { dismissed, dismiss } from './notices.js';
 import { goMeasure } from './measure.js';
-
-const LABEL = { loss: 'کاهش وزن', maintain: 'نگهداری', break: 'استراحت از رژیم' };
-export const phaseLabel = (p, day = today()) => LABEL[phaseOn(p, day)];
 
 const weights = () => sortedWeights(store.get().weights);
 // the weight to hold: the 7-day average, or the last weigh-in
@@ -93,96 +89,11 @@ export async function go(action) {
 
 export const toMaintenance = () => go('maintain');
 
-function openGoal() {
-  const p = store.profile();
-  const now = currentKg();
-  const bmi25 = Math.round(25 * (p.heightCm / 100) ** 2);
-  // A teen gets step-by-step goals from their own weight: adult BMI cut-offs don't fit their age.
-  const kgNow = now ?? Number(p.targets?.baseWeight);
-  const steps = isTeen(p) && kgNow > 0 ? [0.95, 0.9].map(f => Math.round(kgNow * f)) : null;
-  const hint = steps
-    ? `چون زیر ۱۸ سالی، هدف را مرحله‌به‌مرحله بگذار: قدم اول حدود ۵٪ وزن الانت (${fa(steps[0])} کیلو) و بعد ۱۰٪ (${fa(steps[1])} کیلو). وقتی به هر قدم رسیدی، قدم بعدی را می‌گذاری. عددهای نمایه‌ی توده‌ی بدنی بزرگسال برای سن تو معیار مناسبی نیستند.`
-    : `وقتی میانگین ۷ روزه‌ی وزنت به این عدد برسد، تن‌آرا پیشنهاد می‌دهد به مرحله‌ی نگهداری بروی. برای قد تو، وزن با نمایه‌ی توده‌ی بدنی ۲۵ حدود ${fa(bmi25)} کیلو است؛ هدف می‌تواند بالاتر از آن و مرحله‌به‌مرحله باشد.`;
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>وزن هدف</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      <form class="stack" novalidate>
-        <label class="field"><span>می‌خواهی به چه وزنی برسی؟ (کیلوگرم)</span><input name="kg" inputmode="decimal" value="${p.goalKg ? fa(p.goalKg, 1) : ''}" placeholder="مثلاً ${fa(steps ? steps[0] : bmi25)}"></label>
-        <p class="muted small">${hint}</p>
-        <p class="err" hidden></p>
-        <button class="btn primary block big">ذخیره</button>
-        ${p.goalKg ? '<button type="button" class="btn danger-ghost block" data-clear>برداشتن وزن هدف</button>' : ''}
-      </form>`;
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    body.querySelector('[data-clear]')?.addEventListener('click', () => { store.saveProfile({ ...store.profile(), goalKg: null }); sheet.close(); });
-    body.querySelector('form').onsubmit = e => {
-      e.preventDefault();
-      const kg = parseNum(e.target.elements.kg.value);
-      const err = body.querySelector('.err');
-      const floor = 18.5 * (p.heightCm / 100) ** 2; // under this BMI is underweight
-      const msg = !(kg >= 35 && kg <= 350) ? 'وزن هدف را به کیلوگرم وارد کن.'
-        : kg < floor ? `برای قد تو، کمتر از ${fa(Math.ceil(floor))} کیلو کم‌وزنی حساب می‌شود؛ هدف پایین‌تر از آن تنظیم نمی‌شود.`
-        : now !== null && kg > now + 0.05 && phaseOn(p) === 'loss' ? 'وزن هدف باید کمتر از وزن الانت باشد.' : null;
-      if (msg) { err.textContent = msg; err.hidden = false; return; }
-      store.saveProfile({ ...store.profile(), goalKg: Math.round(kg * 10) / 10 });
-      sheet.close();
-      toast('وزن هدف ذخیره شد');
-    };
-  });
-}
+/* ---------------- what the phase asks for ---------------- */
 
-/* ---------------- «نمایه»: the phase card ---------------- */
-
-// In maintenance: the band, where the average is, the climb or the correction, light logging.
-function maintainBlock(p, t) {
-  const z = zone(p, weights(), t);
-  const kg = Number(p.maintainFrom?.kg);
-  const weeks = maintainWeeks(p, t);
-  const climb = rampKcal(p, t);
-  const tag = { green: 'در بازه', yellow: 'کمی بالاتر از بازه', red: 'بالاتر از بازه', low: 'پایین‌تر از بازه' };
-  return `${kg > 0 ? `<div class="kv"><span>بازه‌ی وزن</span><b>${fa(kg - BAND_KG, 1)} تا ${fa(kg + BAND_KG, 1)} <small>کیلو</small></b></div>
-    ${z ? `<div class="kv"><span>میانگین ۷ روزه</span><b class="zone-${z.zone}">${fa(z.avg, 1)} <small>· ${tag[z.zone]}</small></b></div>` : ''}` : ''}
-    <p class="muted small">${weeks >= 4 ? `${fa(Math.floor(weeks / 4.35))} ماه` : `${fa(weeks)} هفته`} در نگهداری.${climb ? ` هدف هر هفته ${fa(RAMP_STEP)} کالری بالا می‌رود تا به ${kcal50(maintenanceKcal(p))} برسد.` : ''}${correcting(p, t) ? ` اصلاح کوتاه تا ${faDM(p.correctUntil)}.` : ''}</p>
-    <label class="check mt"><input type="checkbox" data-light ${p.lightLog ? 'checked' : ''}><span>ثبت سبک<small class="muted">${p.lightLog ? (lightOn(p, weights(), t) ? 'ثبت غذا اختیاری است؛ وزن‌کشی نه' : 'تا وزنت به بازه برگردد، ثبت کامل لازم است') : 'وقتی وزن در بازه است، لازم نیست هر روز غذا ثبت کنی'}</small></span></label>`;
-}
-
-export function phaseCard() {
-  const p = store.profile();
-  const t = today();
-  const phase = phaseOn(p, t);
-  const g = goalProgress(p, weights(), t);
-  const kcal = kcal50(maintenanceKcal(p));
-  const now = kcal50(effectiveTargets(p, t).kcal);
-  const text = phase === 'loss' ? 'هدف کالری: مصرف روزانه‌ات منهای ۵۰۰.'
-    : phase === 'break' ? `در استراحت از رژیم هستی (روز ${fa(diffDays(t, p.breakFrom) + 1)} از ${fa(diffDays(p.breakUntil, p.breakFrom) + 1)}، تا ${faDM(p.breakUntil)}): هدف کالری روی سطح نگهداری (${kcal}) است.`
-    : correcting(p, t) ? `هدف کالری فعلاً ${now} است (${fa(CORRECT_KCAL)} کمتر از نگهداری) تا وزن به بازه‌اش برگردد.`
-    : rampKcal(p, t) ? `هدف کالری این هفته ${now} است و آرام‌آرام تا سطح نگهداری (${kcal}) بالا می‌رود.`
-    : `هدف کالری روی سطح نگهداری (${kcal}) است تا وزنت ثابت بماند.`;
-  return `<section class="card">
-    <h2 class="card-h">مرحله</h2>
-    <div class="seg" data-phase-seg role="tablist" aria-label="مرحله">
-      <button type="button" role="tab" data-phase-act="${phase === 'maintain' ? 'loss' : ''}" aria-selected="${phase !== 'maintain'}" class="${phase !== 'maintain' ? 'on' : ''}">کاهش وزن</button>
-      <button type="button" role="tab" data-phase-act="${phase === 'maintain' ? '' : 'maintain'}" aria-selected="${phase === 'maintain'}" class="${phase === 'maintain' ? 'on' : ''}">نگهداری</button>
-    </div>
-    <p class="muted small">${text}</p>
-    ${phase === 'maintain' ? maintainBlock(p, t) : ''}
-    ${g && phase !== 'maintain' ? `<div class="kv"><span>وزن هدف</span><b>${fa(p.goalKg, 1)} <small>کیلو${g.left > 0 ? ` · ${fa(g.left, 1)} کیلو مانده` : ' · رسیده‌ای'}</small></b></div>
-      <div class="bar goal-bar"><i style="width:${Math.round(g.done * 100)}%"></i></div>` : ''}
-    <div class="row gap mt phase-acts">
-      ${phase !== 'maintain' ? `<button class="btn grow" data-phase-act="goal">${p.goalKg ? 'تغییر وزن هدف' : 'تعیین وزن هدف'}</button>` : ''}
-      ${phase === 'loss' ? '<button class="btn grow" data-phase-act="break">استراحت دوهفته‌ای</button>' : ''}
-      ${phase === 'break' ? '<button class="btn grow" data-phase-act="endBreak">پایان استراحت</button>' : ''}
-      ${correcting(p, t) ? '<button class="btn grow" data-phase-act="endCorrect">پایان اصلاح</button>' : ''}
-    </div>
-  </section>`;
-}
-
-/* ---------------- «امروز» and «پیشرفت»: what the phase asks for ---------------- */
-
-// weighOnly: «فقط وزن» (ui/weighOnly.js) shows only what is about the weight, nothing that asks for logging.
 /*
   What the phase has to say now, the most important first: [{ kind, mark, title, text, yes: [label, action], no }]. «امروز» shows the first as one
-  line, «هدف» all of them; a tap opens it (openPhaseNote). kind + mark: how it is put away (notices.js); without a mark it stays until it is dealt with.
+  line, «هدف» those that are about the goal itself; a tap opens it (openPhaseNote). weighOnly: in «فقط وزن» only what is about the weight, nothing that asks for logging. kind + mark: how it is put away (notices.js); without a mark it stays until it is dealt with.
 */
 export function phaseNotes({ weighOnly = false } = {}) {
   const p = store.profile(), t = today(), w = weights(), out = [];
@@ -222,25 +133,4 @@ export function openPhaseNote(n) {
       yes: () => { sheet.close(); if (n.yes[1] === 'weigh') goMeasure(); else go(n.yes[1]); },
     });
   });
-}
-
-// Wires the card and the notes, wherever they were drawn.
-export function bindPhase(root) {
-  root.querySelectorAll('[data-phase-act]').forEach(b => b.onclick = () => {
-    const act = b.dataset.phaseAct;
-    if (act === 'goal') openGoal();
-    else if (act) go(act);
-  });
-  root.querySelectorAll('[data-phase-dismiss]').forEach(b => b.onclick = () => {
-    // "kind:mark", or a bare mark for the diet-break note
-    const v = b.dataset.phaseDismiss;
-    const i = v.indexOf(':');
-    const kind = b.closest('[data-phase-note]')?.dataset.phaseNote;
-    if (kind && i > 0) dismiss(kind, v.slice(i + 1)); else dismiss('break', v);
-    b.closest('.note').remove();
-  });
-  root.querySelectorAll('[data-phase-weigh]').forEach(b => b.onclick = () => { goMeasure(); });
-  root.querySelector('[data-light]')?.addEventListener('change', e => go(e.target.checked ? 'light' : 'full').then(() => {
-    e.target.checked = !!store.profile()?.lightLog;
-  }));
 }

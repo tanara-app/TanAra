@@ -196,7 +196,7 @@ export function dial(eaten, target, inner) {
 // a dial for any share of a whole: marks around the knob, lit up to now. n = how many marks (a day each, half a kilo each)
 export function ringDial(f, inner, cls = '', n = 0) {
   f = Math.max(0, Math.min(1, f || 0));
-  const id = `rd${++ids}`, m = Math.min(Math.max(4, Math.round(n)) || 50, 60), dash = `${(2.4 * m / 439.8).toFixed(4)} ${(1 - 2.4 * m / 439.8).toFixed(4)}`, lit = Math.round(f * m) / m, [x, y] = at(f, 70);
+  const id = `rd${++ids}`, m = n >= 1 ? Math.min(Math.max(4, Math.round(n)), 60) : 50, dash = `${(2.4 * m / 439.8).toFixed(4)} ${(1 - 2.4 * m / 439.8).toFixed(4)}`, lit = Math.round(f * m) / m, [x, y] = at(f, 70);
   return `<div class="dial ${cls}"><svg viewBox="0 0 160 160" aria-hidden="true">${glow(id, x.toFixed(1), f > 0.98 ? 150 : y.toFixed(1))}${cls === 'tiny'
     ? (f > 0 ? `<path class="lit-arc" style="stroke:url(#${id})" pathLength="100" d="${arc(f, 70)}"/>` : '')
     : `<path class="tk" pathLength="${m}" stroke-dasharray="${dash}" d="${arc(1, 70)}"/>${lit > 0 ? `<path class="tk on" style="stroke:url(#${id})" pathLength="${(lit * m).toFixed(3)}" stroke-dasharray="${dash}" d="${arc(lit, 70)}"/>` : ''}`}</svg><div class="knob">${inner}</div></div>`;

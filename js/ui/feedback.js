@@ -1,10 +1,10 @@
-// «گزارش خرابی و انتقاد» (a tile in «بیشتر» since 2026-11-27; was in «نمایه» ← «تنظیمات»): a bug, a complaint or an idea, with up to 4 photos, straight to
-// the server (table `feedback`). The Claudes working on the app read them and show the new ones to
+// «گزارش و انتقاد» (in «من»): a bug, a complaint or an idea, with up to 4 photos, straight to the server (table `feedback`). The Claudes working on the app read them and show the new ones to
 // the person who decides what changes (FEEDBACK.md); the status and any answer come back here.
 import * as store from '../data/store.js';
 import { fa, esc } from '../lib/fa.js';
-import { today, iso, faDMY } from '../lib/dates.js';
-import { sheet, toast, icon } from './dom.js';
+import { today, iso, faDM, faDMY, jParts } from '../lib/dates.js';
+import { toast } from './dom.js';
+import { act, acts, cta, dots, empty, fld, go, head, ic, paint, rk, seg } from './kit.js';
 import { shrink } from './motivation.js';
 import { getTheme, getPalette } from './theme.js';
 
@@ -16,100 +16,69 @@ const KINDS = {
 };
 const STATUS = { new: 'رسید', seen: 'دیده شد', planned: 'در برنامه', done: 'انجام شد', declined: 'فعلاً نه' };
 
-export function openFeedback() {
-  const d = { kind: 'bug', body: '' };
-  let shots = []; // [{ blob, url }]
-  let sending = false;
-  let preparing = 0; // photos still being shrunk
-  const local = !store.canPush();
-
-  sheet.open(body => {
-    const draw = () => {
-      const k = KINDS[d.kind];
-      body.innerHTML = `
-        <div class="sheet-head"><span></span><h2>گزارش خرابی و انتقاد</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <form class="stack" novalidate>
-          <div class="seg small" data-kind>${Object.entries(KINDS).map(([v, x]) => `<button type="button" data-v="${v}" class="${v === d.kind ? 'on' : ''}">${x.label}</button>`).join('')}</div>
-          <label class="field"><span>${k.field}</span><textarea name="body" rows="5" maxlength="4000" placeholder="${k.ph}">${esc(d.body)}</textarea></label>
-          <div class="field"><span>عکس یا اسکرین‌شات <em>اختیاری، تا ۴ تا</em></span>
-            <div class="shot-thumbs fb-shots">
-              ${shots.map((s, i) => `<div class="shot-thumb"><img src="${s.url}" alt=""><button type="button" class="shot-x" data-x="${i}" aria-label="برداشتن عکس">${icon.close}</button></div>`).join('')}
-              ${shots.length < MAX ? `<label class="shot-more file-btn" aria-label="افزودن عکس">+<input type="file" accept="image/*" multiple hidden data-file></label>` : ''}
-            </div>
-          </div>
-          <p class="muted small">${local ? 'در حالت آزمایشی محلی گزارش فرستاده نمی‌شود؛ اول وارد حساب شو.' : 'مدل مرورگر و اندازه‌ی صفحه‌ی گوشی هم همراه گزارش می‌رود تا خرابی راحت‌تر پیدا شود.'}</p>
-          <p class="err" hidden></p>
-          <button class="btn primary block big" data-send${local ? ' disabled' : ''}>${sending ? 'در حال فرستادن…' : 'فرستادن'}</button>
-        </form>
-        <h3 class="list-h">گزارش‌های قبلی من</h3>
-        <div class="fb-list" data-list><p class="muted small">${local ? 'هنوز گزارشی نفرستاده‌ای.' : 'در حال بارگذاری…'}</p></div>`;
-      const form = body.querySelector('form');
-      const read = () => { d.body = form.elements.body.value; };
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-kind]').onclick = e => {
-        const b = e.target.closest('[data-v]');
-        if (!b || b.dataset.v === d.kind) return;
-        read(); d.kind = b.dataset.v; draw();
-      };
-      body.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => {
-        read();
-        URL.revokeObjectURL(shots[+b.dataset.x].url);
-        shots = shots.filter((_, i) => i !== +b.dataset.x);
-        draw();
-      }));
-      body.querySelector('[data-file]')?.addEventListener('change', async e => {
-        const files = [...(e.target.files || [])].slice(0, MAX - shots.length);
-        preparing++;
-        for (const f of files) {
-          // 1600 px keeps the small text of a screenshot readable
-          try { const blob = await shrink(f, 1600); if (shots.length < MAX) shots.push({ blob, url: URL.createObjectURL(blob) }); }
-          catch { toast('یکی از عکس‌ها باز نشد'); }
-        }
-        preparing--;
-        if (!body.isConnected || sending) return;
-        read(); // after the wait, so whatever was typed meanwhile stays
-        draw();
-      });
-      form.onsubmit = async e => {
-        e.preventDefault();
-        if (sending || local) return;
-        read();
-        const err = form.querySelector('.err');
-        const text = d.body.trim();
-        if (text.length < 3) { err.textContent = 'چند کلمه بنویس که چه شده.'; err.hidden = false; return; }
-        if (preparing) { err.textContent = 'یک لحظه صبر کن تا عکس آماده شود.'; err.hidden = false; return; }
-        sending = true; draw();
-        const { error } = await store.sendFeedback({ kind: d.kind, body: text, context: context() }, shots.map(s => s.blob)).catch(x => ({ error: x }));
-        sending = false;
-        if (error) {
-          draw();
-          const el = body.querySelector('.err');
-          el.textContent = navigator.onLine ? 'فرستاده نشد؛ دوباره امتحان کن.' : 'اینترنت وصل نیست؛ وقتی وصل شد دوباره بفرست.';
-          el.hidden = false;
-          return;
-        }
-        shots.forEach(s => URL.revokeObjectURL(s.url));
-        shots = []; d.body = '';
-        draw();
-        toast('گزارش رسید؛ ممنون!');
-      };
-      if (!local) loadList(body);
-    };
-    draw();
-  }, { tall: true, onClose: () => shots.forEach(s => URL.revokeObjectURL(s.url)) });
+// A file picker with nothing on the page: a redraw while it is open would take a field in the page away, and its files with it.
+let picker = null;
+export function pickFiles(accept, multiple, then) {
+  picker = Object.assign(document.createElement('input'), { type: 'file', accept, multiple });
+  picker.onchange = () => { const files = [...picker.files]; if (files.length) then(files); };
+  picker.click();
 }
 
-async function loadList(body) {
-  const box = body.querySelector('[data-list]');
-  const { data, error } = await store.myFeedback().catch(x => ({ error: x }));
-  if (!box.isConnected) return;
-  if (error) { box.innerHTML = '<p class="muted small">فهرست گزارش‌ها باز نشد.</p>'; return; }
-  box.innerHTML = data.length ? data.map(r => `
-    <div class="fb-item">
-      <div class="row"><b class="grow">${KINDS[r.kind]?.label || ''} · ${faDMY(iso(new Date(r.created_at)))}${r.images.length ? ` · ${fa(r.images.length)} عکس` : ''}</b><span class="fb-st st-${r.status}">${STATUS[r.status] || ''}</span></div>
-      <p>${esc(r.body)}</p>
-      ${r.answer ? `<p class="fb-ans">${esc(r.answer)}</p>` : ''}
-    </div>`).join('') : '<p class="muted small">هنوز گزارشی نفرستاده‌ای.</p>';
+// the report being written stays while they look at the old ones
+let draft = { kind: 'bug', body: '', shots: [] }; // shots: [{ blob, url }]
+let sending = false, sent = false, preparing = 0, problem = ''; // preparing: photos still being shrunk
+
+export function feedbackPage(root, arg, fresh) {
+  if (fresh) { sent = false; problem = ''; }
+  const again = () => dispatchEvent(new Event('tanara:redraw')), draw = () => feedbackPage(root);
+  const local = !store.canPush(), k = KINDS[draft.kind], top = head('گزارش و انتقاد', { end: rk(ic.hist, 'گزارش‌های قبلی من', go('reports')) });
+  paint(root, `${top}<div class="one-col stack">${sent ? empty(ic.check, 'گزارش رسید؛ ممنون!') : `${seg('kind', Object.entries(KINDS).map(([v, x]) => [v, x.label]), draft.kind, 'نوع')}${fld(k.field, 'body', draft.body, { area: true, ph: k.ph, max: 4000, bad: problem })}
+    <div class="shots">${draft.shots.map((s, i) => `<div class="shotp"><img src="${s.url}" alt=""><button class="mini" ${act('drop', { i })} aria-label="برداشتن عکس">${ic.x}</button></div>`).join('')}${draft.shots.length < MAX ? `<button class="plate shotp" ${act('add')} aria-label="افزودن عکس یا اسکرین‌شات، تا ${fa(MAX)} تا">${ic.camera}</button>` : ''}</div>
+    <p class="sub2">${local ? 'در حالت آزمایشی محلی گزارش فرستاده نمی‌شود؛ اول وارد حساب شو.' : 'مدل مرورگر و اندازه‌ی صفحه‌ی گوشی هم همراه گزارش می‌رود.'}</p>${cta(sending ? 'در حال فرستادن…' : 'فرستادن', act('send'), local || sending)}`}</div>`);
+  const say = t => { problem = t; draw(); };
+  acts(root, {
+    kind: d => { draft.kind = d.v; draw(); },
+    drop: d => { const [s] = draft.shots.splice(Number(d.i), 1); URL.revokeObjectURL(s.url); draw(); },
+    add: () => pickFiles('image/*', true, async files => {
+      preparing++;
+      for (const f of files.slice(0, MAX - draft.shots.length)) {
+        // 1600 px keeps the small text of a screenshot readable
+        try { const blob = await shrink(f, 1600); if (draft.shots.length < MAX) draft.shots.push({ blob, url: URL.createObjectURL(blob) }); }
+        catch { toast('یکی از عکس‌ها باز نشد'); }
+      }
+      preparing--;
+      if (!preparing) problem = '';
+      again();
+    }),
+    send: async () => {
+      if (sending || local) return;
+      const text = draft.body.trim();
+      if (text.length < 3) { say('چند کلمه بنویس که چه شده.'); return; }
+      if (preparing) { say('یک لحظه صبر کن تا عکس آماده شود.'); return; }
+      sending = true; say('');
+      const { error } = await store.sendFeedback({ kind: draft.kind, body: text, context: context() }, draft.shots.map(s => s.blob)).catch(x => ({ error: x }));
+      sending = false;
+      if (error) problem = navigator.onLine ? 'فرستاده نشد؛ دوباره امتحان کن.' : 'اینترنت وصل نیست؛ وقتی وصل شد دوباره بفرست.';
+      else {
+        draft.shots.forEach(s => URL.revokeObjectURL(s.url));
+        draft = { kind: 'bug', body: '', shots: [] };
+        sent = true;
+      }
+      again();
+    },
+  }, { body: v => { draft.body = v; if (problem) say(''); } });
+}
+
+let list; // the old reports: undefined until read, null when they could not be
+export function reportsPage(root, arg, fresh) {
+  if (fresh) {
+    list = store.canPush() ? undefined : [];
+    if (!list) store.myFeedback().catch(x => ({ error: x })).then(({ data, error }) => { list = error ? null : data; dispatchEvent(new Event('tanara:redraw')); });
+  }
+  const year = d => jParts(d).y, when = at => { const d = iso(new Date(at)); return year(d) === year(today()) ? faDM(d) : faDMY(d); };
+  paint(root, `${head('گزارش‌های قبلی')}<div class="one-col stack">${list === undefined ? dots : list === null ? empty(ic.wifi, 'فهرست گزارش‌ها باز نشد.') : !list.length ? empty(ic.say, 'هنوز گزارشی نفرستاده‌ای.')
+    : list.map(r => `<section class="plate wait"><div class="kv"><span>${KINDS[r.kind]?.label || ''} · ${when(r.created_at)}${r.images.length ? ` · ${fa(r.images.length)} عکس` : ''}</span><b>${STATUS[r.status] || ''}</b></div><p class="txt said">${esc(r.body)}</p>${r.answer ? `<p class="txt said"><b>جواب:</b> ${esc(r.answer)}</p>` : ''}</section>`).join('')}</div>`);
+  acts(root);
 }
 
 function context() {

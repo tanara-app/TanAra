@@ -1,0 +1,25 @@
+/*
+  «من»: the goal, the settings and the reports, and the companion's pop-up (js/ui/mascot.js): only what app.css does not have.
+*/
+
+/* ---------- the goal ---------- */
+.ringbox { padding: 6px 0 10px; }
+.sublist.tight { gap: 8px; } .sublist.tight .kv { margin: 0; }
+.facts .unit { display: inline; } .now-n .amb { white-space: nowrap; }
+/* the two targets are too long to stand beside the name on a small phone */
+@media (max-width: 400px) { .lrow.two { flex-wrap: wrap; row-gap: 0; } .lrow.two > .val { order: 3; flex: 0 0 100%; padding-inline-start: 34px; text-align: start; } .lrow.two > .grow { flex: 1; } }
+.info .grow small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.two2.top { align-items: start; } .seg.three button { font-size: 15px; }
+
+/* ---------- the account and the reports ---------- */
+.mail { display: block; text-align: right; overflow-wrap: anywhere; line-height: 1.35; }
+button.meter { display: block; width: 100%; text-align: start; min-height: 44px; } .meter .kv { white-space: normal; align-items: baseline; } .meter .kv > span:last-child, .meter .kv small { white-space: nowrap; } .meter + .under { padding: 0 14px 6px; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- the companion: a face with a short line, over the bar ---------- */
+body > .buddy { position: fixed; z-index: 55; inset-inline: max(10px, calc(50% - 250px)); bottom: calc(80px + var(--sb)); display: flex; align-items: flex-end; gap: 6px; pointer-events: none; opacity: 0; transform: translateY(30px) scale(.9); transform-origin: bottom right; transition: opacity .2s, transform .25s; }
+body > .buddy.show { opacity: 1; transform: none; animation: buddy-hop .5s .1s; } .buddy.show > * { pointer-events: auto; }
+.buddy-img { width: 96px; height: 96px; flex: none; filter: drop-shadow(0 6px 10px var(--drop)); }
+.buddy-say { max-width: 260px; margin-bottom: 50px; padding: 10px 15px; border-radius: 20px; border-end-start-radius: 6px; font-size: 16px; font-weight: 700; line-height: 1.55; color: var(--tx); background: var(--p1); box-shadow: inset 1px 1px 0 var(--edge), 5px 8px 20px var(--drop); cursor: pointer; }
+@keyframes buddy-hop { 30% { transform: translateY(-10px); } 60% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { body > .buddy, body > .buddy.show { transition: opacity .2s; transform: none; animation: none; } }

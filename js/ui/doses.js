@@ -1,5 +1,5 @@
 /*
-  «دارو و مکمل» (a tile of «بیشتر»): what a member takes again and again, and the alarm that rings for it.
+  «دارو و مکمل» (from «بدن»): what a member takes again and again, and the alarm that rings for it.
 
   - App open: a full-screen alarm with a sound, until answered (startDoses checks every few seconds).
   - App closed: a push from `remind` at the minute, which the service worker sounds again and again for about

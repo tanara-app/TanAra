@@ -184,7 +184,7 @@ if (params.has('local')) {
   setSession({ local: true });
   start('local', null);
 } else if (!window.supabase) {
-  view.innerHTML = full(`<div class="fill"><div class="mark plate">${ic.wifi.replaceAll('"22"', '"44"')}</div><h1>اتصال برقرار نشد</h1><p class="mutd">اینترنت را بررسی کنید و صفحه را دوباره باز کنید.</p><div class="stack">${cta('دوباره', act('again'))}</div></div>`);
+  view.innerHTML = full(`<div class="fill"><div class="mark plate">${ic.wifi.replaceAll('"22"', '"44"')}</div><h1>اتصال برقرار نشد</h1><p class="mutd">اینترنت را بررسی کن و دوباره امتحان کن.</p><div class="stack">${cta('دوباره', act('again'))}</div></div>`);
   view.querySelector('[data-act=again]').onclick = () => location.reload();
 } else {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });

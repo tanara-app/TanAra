@@ -23,12 +23,13 @@ export function signed(n, maxFrac = 1) {
   return `<bdi dir="ltr">${r > 0 ? '+' : '−'}${fa(Math.abs(r), maxFrac)}</bdi>`;
 }
 
-// Accepts Persian/Arabic digits and either decimal separator. Returns NaN when empty.
+// Accepts Persian/Arabic digits, either decimal separator and the thousands mark fa() writes («۱٬۲۵۰»). Returns NaN when empty.
 export function parseNum(s) {
   if (s === null || s === undefined) return NaN;
   const t = String(s).trim()
     .replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
     .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/٬/g, '')
     .replace(/[٫/،,]/g, '.');
   if (t === '') return NaN;
   return Number(t);

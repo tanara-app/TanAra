@@ -14,7 +14,7 @@ const UP = {
   goal: 'me', energy: 'goal',
   meds: 'body', medreport: 'meds', labs: 'body', lab: 'labs', labfiles: 'labs', history: 'body',
   recipe: 'recipes', packs: 'bank', newfoods: 'bank',
-  info: 'me', settings: 'me', remind: 'settings', hours: 'settings', look: 'settings', buddy: 'settings', account: 'settings', usage: 'settings',
+  info: 'me', settings: 'me', remind: 'settings', hours: 'settings', look: 'settings', buddy: 'settings', account: 'settings', usage: 'account',
   feedback: 'me', reports: 'feedback', rewards: 'me', reward: 'rewards', land: 'me', motives: 'me', mag: 'me', article: 'mag',
 };
 const TAB = { today: 'today', body: 'body', shop: 'kitchen', recipes: 'kitchen', bank: 'kitchen', me: 'me' };

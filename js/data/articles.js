@@ -48,7 +48,7 @@ export const ARTICLES = [
       'افت سریع هفته‌های اول تا حدی آب است؛ کند شدن بعدش طبیعی است.',
       'روند سه چهار هفته را ببین، نه عدد یک صبح را.',
     ],
-    try_this: 'این هفته فقط در شرایط ثابت وزن کن: صبح، ناشتا، با همان ترازو. بعد به‌جای عدد امروز، خط نمودار «پیشرفت» را نگاه کن.',
+    try_this: 'این هفته فقط در شرایط ثابت وزن کن: صبح، ناشتا، با همان ترازو. بعد به‌جای عدد امروز، خط نمودار «بدن» را نگاه کن.',
     sources: [
       { title: 'Glycogen storage: illusions of easy weight loss, excessive weight regain, and distortions in estimates of body composition', publisher: 'American Journal of Clinical Nutrition, 1992', url: 'https://pubmed.ncbi.nlm.nih.gov/1615908/' },
       { title: 'Energy content of weight loss: kinetic features during voluntary caloric restriction', publisher: 'Metabolism, 2012', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3810417/' },

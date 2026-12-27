@@ -8,15 +8,16 @@ import * as store from '../data/store.js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { authToken } from '../ai/hooshvareh.js';
 import { fa, faDigits } from '../lib/fa.js';
-import { sheet, toast, icon } from './dom.js';
-import { weighOnlyChosen, weighOnlyOn, dayName } from '../domain/weighOnly.js';
-import { today, iso } from '../lib/dates.js';
+import { toast, choose } from './dom.js';
+import { act, acts, btn, cta, err, head, paint, row, tog } from './kit.js';
+import { pickTime } from './pickTime.js';
+import { weighOnlyChosen, dayName } from '../domain/weighOnly.js';
+import { iso } from '../lib/dates.js';
 import { dayEnds, logTimeFor, autoTime } from '../domain/timing.js';
 
 const URL_ = `${SUPABASE_URL}/functions/v1/remind`;
 const DEFAULTS = { log: { on: true, at: '21:00' }, weigh: { on: true, at: '08:00', every: 7 } };
 const LOG_TIMES = ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'];
-const WEIGH_TIMES = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00'];
 const EVERY = [[1, 'هر روز'], [3, 'هر ۳ روز'], [7, 'هر هفته'], [14, 'هر دو هفته']];
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -77,7 +78,7 @@ export async function resyncPush() {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(res.key) });
     }
     await store.savePush({ endpoint: sub.endpoint, p256dh: b64u(sub.getKey('p256dh')), auth: b64u(sub.getKey('auth')) });
-  } catch { /* offline, or the browser said no: the reminders sheet still shows the way */ }
+  } catch { /* offline, or the browser said no: «یادآورها» still shows the way */ }
 }
 
 // Also run on sign-out, so this device stops getting the reminders of whoever signed out.
@@ -111,82 +112,70 @@ const localAt = s => { const d = new Date(s); return { day: iso(d), min: d.getHo
 // the time the evening reminder goes: their habit's (if they never set one) or their own
 const logTime = log => logTimeFor(log, dayEnds(store.get().entries, localAt));
 
-/* ---------------- «نمایه»: the row and its sheet ---------------- */
+/* ---------------- «یادآورها» (in «تنظیمات») ---------------- */
 
-// One line for the settings list: what is on, and when.
-export function remindersLine() {
+// the switches and times as they stand: with notifications allowed for «دارو و مکمل» only, these two were never turned on
+function shown(sub) {
   const s = settings();
-  if (!s.on) return 'خاموش';
-  if (supported() && Notification.permission !== 'granted') return 'روی این دستگاه بسته است';
-  // «فقط وزن»: one reminder, on the day they picked (and the evening one only while food is logged)
-  const p = store.profile(), wo = weighOnlyChosen(p);
-  return [s.log.on && !weighOnlyOn(p, today()) ? `ثبت غذا ${autoTime(s.log) ? 'خودکار، ' : ''}${faDigits(logTime(s.log))}` : null, s.weigh.on ? `اندازه‌گیری ${wo ? `هر ${dayName(p.weighOnly.dow)}` : EVERY.find(e => e[0] === Number(s.weigh.every))?.[1] || 'هر هفته'}، ${faDigits(s.weigh.at)}` : null].filter(Boolean).join(' · ') || 'هر دو خاموش';
+  if (sub && !s.on) { s.log.on = false; s.weigh.on = false; }
+  return s;
 }
 
-export function bindReminders(root) {
-  root.querySelector('[data-reminders]')?.addEventListener('click', openReminders);
+// for the row in «تنظیمات»: whether this device gets any of the two
+export function remindersOn() {
+  const s = settings();
+  return s.on && (s.log.on || s.weigh.on) && supported() && Notification.permission === 'granted';
 }
 
-const times = (list, cur) => (list.includes(cur) ? list : [...list, cur].sort()).map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>${faDigits(t)}</option>`).join('');
+let sub; // this browser's subscription: undefined until asked, null when there is none
+let busy = false;
+let problem = '';
 
-export function openReminders() {
-  sheet.open(body => {
-    let busy = false;
-    async function draw() {
-      const s = settings();
-      const sub = await subscription().catch(() => null);
-      // notifications allowed for «دارو و مکمل» only: these two were never turned on
-      if (sub && !s.on) { s.log.on = false; s.weigh.on = false; }
-      if (!body.isConnected) return;
-      const wo = weighOnlyChosen(store.profile());
-      const denied = supported() && Notification.permission === 'denied';
-      body.innerHTML = `
-        <div class="sheet-head"><h2>یادآورها</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <div class="stack">
-          <div class="note ${sub ? 'soft' : ''}">
-            <strong>${sub ? 'این دستگاه اعلان می‌گیرد' : 'این دستگاه هنوز اعلان نمی‌گیرد'}</strong>
-            <p>${sub ? 'یادآورها حتی وقتی تن‌آرا بسته است می‌رسند.' : denied ? 'اعلان‌های تن‌آرا در این مرورگر بسته شده. از تنظیمات مرورگر یا گوشی بازش کن و دوباره همین‌جا بیا.' : !supported() ? 'این مرورگر اعلان نمی‌فرستد. روی آیفون باید تن‌آرا را اول به صفحه‌ی اصلی اضافه کنی و از همان‌جا بازش کنی.' : 'هر گوشی یا مرورگر باید یک بار اجازه بدهد.'}</p>
-            <div class="row gap">
-              ${sub ? '<button class="btn sm" data-test>یک اعلان آزمایشی بفرست</button><button class="btn ghost sm" data-off>خاموش روی این دستگاه</button>'
-                : `<button class="btn primary sm" data-on ${denied || !supported() ? 'disabled' : ''}>روشن کن</button>`}
-            </div>
-          </div>
+function deviceCard() {
+  const denied = supported() && Notification.permission === 'denied';
+  if (sub) return `<div class="list">${tog(true, 'این دستگاه اعلان می‌گیرد', act('off'))}</div>`;
+  return `<section class="plate wait"><b>این دستگاه هنوز اعلان نمی‌گیرد</b><p class="sub2">${denied ? 'اعلان‌های تن‌آرا در این مرورگر بسته شده. از تنظیمات مرورگر یا گوشی بازش کن و دوباره همین‌جا بیا.' : !supported() ? 'این مرورگر اعلان نمی‌فرستد. روی آیفون باید تن‌آرا را اول به صفحه‌ی اصلی اضافه کنی و از همان‌جا بازش کنی.' : 'هر گوشی یا مرورگر باید یک بار اجازه بدهد.'}</p>${err(problem)}${cta('روشن کن', act('on'), busy || denied || !supported())}</section>`;
+}
 
-          <div${wo ? ' hidden' : ''}>
-          <label class="check"><input type="checkbox" name="log" ${s.log.on ? 'checked' : ''}><span>یادآور ثبت غذا <small class="muted">فقط اگر تا آن ساعت کمتر از دو وعده ثبت شده باشد</small></span></label>
-          <label class="field"><span>ساعت</span><select name="logAt" aria-label="ساعت یادآور ثبت غذا"><option value="auto" ${autoTime(s.log) ? 'selected' : ''}>خودکار (${faDigits(logTime({ auto: true }))})</option>${autoTime(s.log) ? LOG_TIMES.map(t => `<option value="${t}">${faDigits(t)}</option>`).join('') : times(LOG_TIMES, s.log.at)}</select></label>
-          </div>
-
-          <label class="check"><input type="checkbox" name="weigh" ${s.weigh.on ? 'checked' : ''}><span>یادآور اندازه‌گیری (وزن و دور کمر) <small class="muted">${wo ? `هر ${dayName(store.profile().weighOnly.dow)}` : 'فقط اگر در این فاصله وزنی ثبت نشده باشد'}</small></span></label>
-          <div class="row gap">
-            <label class="field grow"${wo ? ' hidden' : ''}><span>وزن‌کشی</span><select name="every" aria-label="فاصله‌ی وزن‌کشی">${EVERY.map(([v, l]) => `<option value="${v}" ${Number(s.weigh.every) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-            <label class="field grow"><span>ساعت</span><select name="weighAt" aria-label="ساعت یادآور وزن‌کشی">${times(WEIGH_TIMES, s.weigh.at)}</select></label>
-          </div>
-          <p class="muted small"${wo ? ' hidden' : ''}>این فاصله برای وزن است؛ دور کمر هر دو هفته یک بار، در همان اعلان و همان فرم ثبت خواسته می‌شود. اعلان تا ${fa(10)} دقیقه بعد از ساعتی که انتخاب کرده‌ای می‌رسد.</p>
-        </div>`;
-      const q = sel => body.querySelector(sel);
-      q('[data-close]').onclick = () => sheet.close();
-      const run = async (fn, ok) => {
-        if (busy) return;
-        busy = true;
-        body.querySelectorAll('button[data-on], button[data-off], button[data-test]').forEach(b => { b.disabled = true; });
-        try { const r = await fn(); toast(typeof ok === 'function' ? ok(r) : ok); } catch (e) { toast(e.message); }
-        busy = false;
-        draw();
-      };
-      q('[data-on]')?.addEventListener('click', () => run(async () => { await enable(); if (!settings().on) save({}); }, 'یادآورها روی این دستگاه روشن شد'));
-      q('[data-off]')?.addEventListener('click', () => run(async () => {
-        await disable();
-        try { localStorage.setItem(OFF(), '1'); } catch { /* private mode */ }
-      }, 'روی این دستگاه خاموش شد'));
-      q('[data-test]')?.addEventListener('click', () => run(test, r => (r.ok ? 'فرستاده شد؛ باید تا چند لحظه‌ی دیگر برسد' : 'سرویس اعلان این دستگاه آن را قبول نکرد')));
-      const change = () => save({
-        // «خودکار»: the time follows their habit (domain/timing.js); a time picked here is theirs from then on
-        log: { on: q('[name=log]').checked, at: q('[name=logAt]').value === 'auto' ? s.log.at : q('[name=logAt]').value, auto: q('[name=logAt]').value === 'auto' },
-        weigh: { on: q('[name=weigh]').checked, at: q('[name=weighAt]').value, every: Number(q('[name=every]').value) },
-      });
-      body.querySelectorAll('input[type=checkbox], select').forEach(el => el.addEventListener('change', change));
-    }
-    draw();
-  }, { tall: true });
+export function remindPage(root, arg, fresh) {
+  const again = () => dispatchEvent(new Event('tanara:redraw'));
+  if (fresh) {
+    problem = '';
+    subscription().catch(() => null).then(x => { if (sub !== x) { sub = x; again(); } });
+  }
+  if (sub === undefined) { paint(root, head('یادآورها')); return; }
+  const s = shown(sub), p = store.profile(), wo = weighOnlyChosen(p), dim = sub ? '' : 'dim';
+  const every = EVERY.find(e => e[0] === Number(s.weigh.every))?.[1] || `هر ${fa(s.weigh.every)} روز`;
+  const auto = `خودکار (${faDigits(logTime({ auto: true }))})`;
+  paint(root, `${head('یادآورها')}<div class="one-col stack">${deviceCard()}
+    ${wo ? '' : `<div class="list ${dim}">${tog(s.log.on, 'ثبت غذا', act('log'), { s: 'فقط اگر تا آن ساعت کمتر از دو وعده ثبت شده باشد' })}${s.log.on ? row('', 'ساعت', { v: `<b>${autoTime(s.log) ? auto : faDigits(s.log.at)}</b>`, a: act('logAt') }) : ''}</div>`}
+    <div class="list ${dim}">${tog(s.weigh.on, 'وزن و دور کمر', act('weigh'), { s: wo ? `هر ${dayName(p.weighOnly.dow)}` : 'فقط اگر در این فاصله وزنی ثبت نشده باشد' })}${s.weigh.on ? `${wo ? '' : row('', 'وزن‌کشی', { v: `<b>${every}</b>`, a: act('every') })}${row('', 'ساعت', { v: `<b>${faDigits(s.weigh.at)}</b>`, a: act('weighAt') })}` : ''}</div>
+    ${sub ? btn('یک اعلان آزمایشی بفرست', `${act('test')}${busy ? ' disabled' : ''}`, 'full') : ''}</div>`);
+  // both go together, so what was only shown as off is saved as off
+  const put = patch => save({ log: s.log, weigh: s.weigh, ...patch });
+  const run = async (fn, ok) => {
+    if (busy) return;
+    busy = true; problem = ''; again();
+    try { const r = await fn(); toast(ok(r)); } catch (e) { if (sub) toast(e.message); else problem = e.message; }
+    sub = await subscription().catch(() => null);
+    busy = false; again();
+  };
+  acts(root, {
+    on: () => run(async () => { await enable(); if (!settings().on) save({}); }, () => 'یادآورها روی این دستگاه روشن شد'),
+    off: () => run(async () => {
+      await disable();
+      try { localStorage.setItem(OFF(), '1'); } catch { /* private mode */ }
+    }, () => 'روی این دستگاه خاموش شد'),
+    test: () => run(test, r => (r.ok ? 'فرستاده شد؛ باید تا چند لحظه‌ی دیگر برسد' : 'سرویس اعلان این دستگاه آن را قبول نکرد')),
+    log: () => put({ log: { ...s.log, on: !s.log.on, auto: autoTime(s.log) } }),
+    weigh: () => put({ weigh: { ...s.weigh, on: !s.weigh.on } }),
+    // «خودکار»: the time follows their habit (domain/timing.js); a time picked here is theirs from then on
+    logAt: async () => {
+      const own = autoTime(s.log) ? null : s.log.at, list = own && !LOG_TIMES.includes(own) ? [...LOG_TIMES, own].sort() : LOG_TIMES;
+      const v = await choose('ساعت', [{ value: 'auto', label: auto }, ...list.map(t => ({ value: t, label: faDigits(t) }))], own || 'auto');
+      if (v) put({ log: { ...s.log, at: v === 'auto' ? s.log.at : v, auto: v === 'auto' } });
+    },
+    every: async () => { const v = await choose('وزن‌کشی', EVERY.map(([value, label]) => ({ value, label })), Number(s.weigh.every)); if (v) put({ weigh: { ...s.weigh, every: v } }); },
+    weighAt: async () => { const at = await pickTime(s.weigh.at); if (at) put({ weigh: { ...s.weigh, at } }); },
+  });
 }

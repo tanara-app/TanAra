@@ -1,5 +1,5 @@
 /*
-  «خانواده» on «پیشرفت»: a weekly score for each member, made only of habits that are in their
+  «سرزمین خانواده» in «من»: a weekly score for each member, made only of habits that are in their
   own hands, each measured against that member's own goal — never weight, calories or the
   scale, so a body that loses more slowly (a condition, age, a teenager) is never behind.
 

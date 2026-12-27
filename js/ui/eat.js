@@ -20,7 +20,7 @@ import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, frame } from './dom.js';
 import { ic, act, acts, cta, btn, paint, sick, up, kv, chip } from './kit.js';
-import { amountLabel, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
+import { amountLabel, amountText, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
 import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
@@ -225,7 +225,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
         ? `<i class="lit" style="width:${share / (kcal + hadK) * 100}%"></i><i class="over" style="width:${100 - share / (kcal + hadK) * 100}%"></i>` : `<i class="lit" style="width:${share ? Math.min(100, (kcal + hadK) / share * 100) : 0}%"></i>`}</div>
         ${kv(`<span class="${pOver ? 'amb' : ''}">پروتئین <b>${fa(Math.round(p))}</b>${pGoal != null ? ` از ${fa(Math.round(pGoal + hadP))}` : ''} گرم${pOver ? ' ▲' : ''}</span>`, cTop != null ? `<span class="${cOver ? 'amb' : ''}">کربوهیدرات <b>${fa(Math.round(c))}</b> از ${fa(Math.round(cTop))}${cOver ? ' ▲' : ''}</span>` : '')}</div>` : ''}
       ${drop != null ? `<button class="chip" ${act('rm', { i: drop })}>بدون «${esc(shortName(picked[drop].name))}» جا می‌شود</button>` : ''}
-      <div class="row">${differs ? btn(fit ? 'برگردان' : 'به اندازه‌ی سهم', `${act('fit')} aria-pressed="${fit}"`) : ''}${ask >= 0 ? btn(`${esc(shortName(picked[ask].name).split(' ').slice(0, 2).join(' '))} چقدر؟`, act('ask', { i: ask }), 'grow') : `<button class="cta grow" ${act('save')}>ثبت</button>`}</div>`,
+      <div class="row">${differs ? btn(fit ? 'برگردان' : 'به اندازه‌ی سهم', `${act('fit')} aria-pressed="${fit}"`) : ''}${ask >= 0 ? btn(shortName(picked[ask].name).length > 14 ? 'چقدر؟' : `${esc(shortName(picked[ask].name))} چقدر؟`, act('ask', { i: ask }), 'grow') : `<button class="cta grow" ${act('save')}>ثبت</button>`}</div>`,
     { sub: `<small>${state.meals[cur] || ''}</small>`, end: canKeep || (same && kept) ? `<button class="key round ${same ? 'lit' : ''}" ${same ? '' : act('keep')} aria-pressed="${!!same}" aria-label="${own ? `ذخیره در بسته‌ی ${esc(from.name)}` : 'نگه داشتن به اسم یک بسته'}">${ic.carton}</button>` : '' }));
   }
 
@@ -292,7 +292,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       return store.saveEntry({ day, meal: cur, food_id: f.id || null, name: f.name, unit: v.unit, qty: v.q, kcal: v.kcal, protein: v.protein, is_veg: !!f.is_veg, fit: mark });
     });
     cheer('entry');
-    const n = rows.length, text = from && !edited ? `${from.name} ثبت شد` : n > 1 ? `${fa(n)} غذا در ${D().meals[cur]} ثبت شد` : `${shortName(picked[0].name)}، ${say(views[0])} ثبت شد`;
+    const n = rows.length, text = from && !edited ? `${from.name} ثبت شد` : n > 1 ? `${fa(n)} غذا در ${D().meals[cur]} ثبت شد` : `${shortName(picked[0].name)}، ${amountText(views[0].q, views[0].unit)} ثبت شد`;
     saved = true;
     sheet.closeAll();
     toast(text, () => rows.forEach(e => store.deleteEntry(e.id)));

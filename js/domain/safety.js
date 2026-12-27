@@ -48,7 +48,7 @@ export const slowPace = p => !!p?.glucoseMeds || p?.pregnancy === 'breastfeeding
 export const rapidLimit = (teen, conditions = [], slow = false) => (teen || slow || conditions.some(c => SLOW_LOSS.includes(c)) ? 1 : 1.5);
 
 /*
-  One word for the 4-week pace beside its number on «پیشرفت» (2026-12-23, in place of the analysis the AI wrote):
+  One word for the 4-week pace beside its number on «بدن» (2026-12-23, in place of the analysis the AI wrote):
   while losing, 0.25 to 1 kg a week is good. Null when a word would mislead: no pace yet, pregnancy or underweight,
   a possible eating disorder, a fast start (the first three weeks are mostly water), a diet break, and the first
   four weeks of maintenance (the pace still has the losing weeks in it).

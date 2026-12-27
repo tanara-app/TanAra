@@ -1,7 +1,7 @@
 /*
   The companions who pop up in the app (mascot.js): what each one says and where their pictures
   and recordings are. Heimerdinger is everyone's; Pfefferdinger, a little chef, is a reward
-  («جوایز», goal 'recipeDays') and is picked in «نمایه» ← «تنظیمات» ← «همراه» (PFEFFERDINGER.md).
+  («جوایز», goal 'recipeDays') and is picked in «من» ← «تنظیمات» ← «همراه» (PFEFFERDINGER.md).
 
   Each has the same moments and the same moods (one picture per mood in `img`, the same file
   names), so mascot.js treats them alike. Every line has a recording in `audio`, named after the
