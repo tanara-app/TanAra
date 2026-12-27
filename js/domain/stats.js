@@ -6,8 +6,8 @@ export { MEALS, MEALS5, mealLabel, baseMeal, meal5 } from './meals.js';
 
 /*
   Whether a day was logged in full, the rule used everywhere (the measured energy use, the
-  under-eating warning, the meal pattern, the slip signs): what they said about that day if they
-  said anything (the «ثبت کامل» / «ثبت ناقص» pill on «امروز», a note `logday:<day>` with
+  under-eating warning, the meal pattern, the rewards): what they said about that day if they
+  said anything (the «ثبت کامل» / «ثبت ناقص» of «ثبت امروز», a note `logday:<day>` with
   data.full), else the app's guess: at least two different meals. They correct the guess both
   ways: a light day of one meal that really was all they ate, or two meals with a third missing.
 */

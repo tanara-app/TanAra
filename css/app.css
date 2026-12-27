@@ -473,8 +473,8 @@ i[data-fin=shab], .poster[data-fin=shab] { background: radial-gradient(circle at
 /* a number that is a result, not a share of a whole, stands without the groove */
 .dial.mid2.solo { padding: 0; background: none; box-shadow: none; --d: 168px; } .dial.mid2.solo::before, .dial.mid2.solo::after { content: none; }
 /* nothing chosen yet: every choice is raised, so it reads as a question */
-.seg:not(:has([aria-pressed=true])) button { background: var(--plate); box-shadow: inset 1px 1px 0 var(--edge), 2px 3px 7px var(--drop); color: var(--tx); }
-.seg:not(:has([aria-pressed=true])) { gap: 6px; }
+.seg:not(:has([aria-pressed=true], .guess)) button { background: var(--plate); box-shadow: inset 1px 1px 0 var(--edge), 2px 3px 7px var(--drop); color: var(--tx); }
+.seg:not(:has([aria-pressed=true], .guess)) { gap: 6px; }
 .fullp.start > .end-row { position: sticky; bottom: calc(-24px - var(--sb, 0px)); z-index: 2; margin-inline: -24px; padding: 12px 24px calc(24px + var(--sb, 0px)); margin-bottom: calc(-24px - var(--sb, 0px)); background: linear-gradient(180deg, transparent, var(--p3) 22%); }
 .memo { transition: transform .12s ease-out; } .memo:active { transform: scale(.98); box-shadow: inset 2px 3px 8px var(--well-in); }
 .lrow .track { display: block; margin-top: 7px; } .lrow > .grow > .kv { display: flex; margin: 0; }
