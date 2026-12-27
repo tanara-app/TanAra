@@ -7,11 +7,15 @@
    (never half a version), and the page is told ('updated'; app.js puts it on without interrupting anything).
    Pictures (.webp/.png) come from the cache and are refreshed behind it one by one. All of them skip the
    browser's HTTP cache (GitHub Pages sends max-age=600, which would hide a deploy for 10 min).
+   GitHub's own network holds files that long too, and for a while after a deploy some of its servers still give the old ones
+   (seen 2026-12-27: an old install kept the old app under the new CACHE name). So an install asks for every file with the new
+   version's name behind it, which no server has a copy of yet, and a check in the background takes only files of one deploy, never
+   one older than the phone's (`oneDeploy`).
    Pinned CDN files are cache-first; other own files (sounds, the game's extras) are network-first.
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v153';
+const CACHE = 'tanara-shell-v154';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
   './js/app.js', './js/config.js',
@@ -51,7 +55,14 @@ const CODE_SET = new Set(CODE);
 const refetch = u => fetch(new Request(u, { cache: 'no-cache' }));
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(async u => {
+    const key = new URL(u, self.location).href, res = await fetch(new Request(`${key}?v=${CACHE}`, { cache: 'reload' }));
+    if (!res.ok) throw new Error(`${res.status} ${u}`);
+    // a plain copy, so that the page never sees the address with the query
+    const headers = {};
+    for (const h of ['content-type', 'last-modified']) if (res.headers.get(h)) headers[h] = res.headers.get(h);
+    await c.put(key, new Response(await res.blob(), { headers }));
+  }))));
   self.skipWaiting();
 });
 
@@ -114,13 +125,23 @@ const same = (a, b) => {
   return true;
 };
 
+// GitHub Pages stamps all files of a deploy within seconds of each other. The files of a dev server have their own times: not checked.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(self.location.hostname);
+const stamp = res => Date.parse(res?.headers.get('last-modified') || '') || 0;
+const oneDeploy = (got, had) => {
+  if (LOCAL) return true;
+  const at = got.map(stamp);
+  return Math.max(...at) - Math.min(...at) < 5 * 60e3 && Math.min(...at) >= Math.max(0, ...had.map(stamp)) - 5 * 60e3;
+};
+
 // Fetches every code file again; true when a new version was put in the cache (all of it or nothing).
 async function update() {
   const got = await Promise.all(CODE.map(u => refetch(u).then(res => { if (!res.ok) throw new Error(`${res.status} ${u}`); return res; })));
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE), had = await Promise.all(CODE.map(u => cache.match(u, { ignoreVary: true })));
+  if (!oneDeploy(got, had)) return false; // asked again next time
   let changed = false;
   for (let i = 0; i < CODE.length && !changed; i++) {
-    const old = await cache.match(CODE[i], { ignoreVary: true });
+    const old = had[i];
     changed = !old || !same(await old.arrayBuffer(), await got[i].clone().arrayBuffer());
   }
   if (!changed) return false;
