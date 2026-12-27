@@ -55,7 +55,7 @@ export function tab(to) {
   if (sheet.isOpen) { sheet.closeThen(() => tab(to)); return; }
   if (to === 'kitchen') to = room;
   const d = depth(), now = route();
-  if (now.name === to) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (now.name === to) { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   const target = to === 'today' ? 0 : 1;
   if (d > target) {
     // Draw now, not on the popstate: that comes a beat later, and on a phone that beat was the wait between the tap and the page.
@@ -65,8 +65,10 @@ export function tab(to) {
   draw(seen({ name: to, arg: '' }), 0);
 }
 
+let leaving = 0; // one step at a time: a page that finds its thing gone may ask twice before the first lands
+addEventListener('popstate', () => { leaving = 0; });
 export function back() {
-  if (depth()) { history.back(); return; }
+  if (depth()) { if (Date.now() - leaving > 400) { leaving = Date.now(); history.back(); } return; }
   const { name } = route();
   put(UP[name] || 'today', UP[name] ? 1 : 0, true);
   draw(seen(parse()), 0);

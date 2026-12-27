@@ -9,7 +9,7 @@ import * as store from '../data/store.js';
 import { sheet, toast, confirmBox, choose, frame } from './dom.js';
 import { fa, faDigits, esc } from '../lib/fa.js';
 import { today, diffDays, faDMY, faDM, jParts, fromJalali, J_MONTHS } from '../lib/dates.js';
-import { ic, act, acts, go, head, rk, cta, btn, fld, sel, err, empty, paint, onLeave, chart, band } from './kit.js';
+import { ic, act, acts, go, head, rk, cta, btn, fld, sel, err, wrongFor, empty, paint, onLeave, chart, band } from './kit.js';
 import { GROUPS, TESTS, TEXT_FA, typedRows, unitsOf, toSaved, sheetsOf, latest, series, rangeOf, status, suggestions } from '../domain/labs.js';
 import { CONDITIONS } from '../domain/targets.js';
 import { recalcTargets } from './targets.js';
@@ -44,7 +44,7 @@ let every = false; // the minor tests in their range are shown too
 
 function labRow(l) {
   const r = rangeFor(l), v = l.last.v, had = l.before, d = had?.v != null && v != null ? Math.round((v - had.v) * 10 ** dec(l.k)) / 10 ** dec(l.k) : null;
-  const since = d ? `<bdi dir="ltr">${d > 0 ? '+' : '−'}${fa(Math.abs(d), dec(l.k))}</bdi>` : d === null && had ? `قبلاً ${shown(l.k, had)}` : '';
+  const since = d ? `<bdi dir="ltr" role="img" aria-label="${fa(Math.abs(d), dec(l.k))} ${d > 0 ? 'بیشتر' : 'کمتر'} از قبل">${d > 0 ? '+' : '−'}${fa(Math.abs(d), dec(l.k))}</bdi>` : d === null && had ? `قبلاً ${shown(l.k, had)}` : '';
   return `<button class="labr" ${go(`lab/${encodeURIComponent(l.id)}`)}><span class="row"><span class="grow">${esc(l.name)}${OUT[l.status] ? `<em>${v == null ? '▲' : OUT[l.status]}</em>` : ''}</span><span class="val"><b>${shown(l.k, l.last)}</b> ${unitOf(l.k, l.u)}</span><span class="go">${ic.l}</span></span>${r && v != null ? bandOf(r, v) : ''}<small>${faDM(l.last.day)}${since ? ` · ${since}` : ''}</small></button>`;
 }
 // One condition at a time; «نه» is remembered until a newer sheet.
@@ -102,7 +102,7 @@ function lab(view, id) {
 function labfiles(view) {
   const all = sheets();
   paint(view, `${head('برگه‌ها')}${all.length ? `<div class="list one-col">${all.map(s => `<div class="lrow">${ic.file}<span class="grow">${faDMY(s.day)}<small>${esc([s.lab, `${fa(s.rows.length)} آزمایش`].filter(Boolean).join('، '))}</small></span>${s.file
-    ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود">${ic.down}</button>` : `<button class="mini" ${act('up', { k: s.key })} aria-label="افزودن فایل PDF">${ic.upl}</button>`}<button class="mini" ${act('del', { k: s.key })} aria-label="حذف برگه‌ی ${faDMY(s.day)}">${ic.trash}</button></div>`).join('')}</div>` : empty(ic.file, 'هنوز برگه‌ای نیست.')}`);
+    ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود برگه‌ی ${faDMY(s.day)}">${ic.down}</button>` : `<button class="mini" ${act('up', { k: s.key })} aria-label="افزودن فایل PDF به برگه‌ی ${faDMY(s.day)}">${ic.upl}</button>`}<button class="mini" ${act('del', { k: s.key })} aria-label="حذف برگه‌ی ${faDMY(s.day)}">${ic.trash}</button></div>`).join('')}</div>` : empty(ic.file, 'هنوز برگه‌ای نیست.')}`);
   acts(view, {
     down: d => download(all.find(x => x.key === d.k)),
     // a sheet added without its PDF can get it later
@@ -153,18 +153,19 @@ const WORDS = [{ value: '', label: '-' }, ...['neg', 'trace', '+', '++', '+++', 
   the numbers.
 */
 function openEntry() {
-  draft ||= freshDraft();
+  // an empty one starts again, on today's date
+  if (!draft || !(draft.file || draft.lab || Object.values(draft.vals).some(Boolean))) draft = freshDraft();
   const d = draft, wrong = new Set();
   let saving = false, fileErr = '';
   const entry = k => ({ k, value: d.vals[k] || '', unit: d.units[k] ?? unitsOf(k)[0] });
   const filled = () => Object.keys(TESTS).filter(k => (d.vals[k] || '').trim());
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const line = k => {
       const t = TESTS[k], u = unitsOf(k), unit = d.units[k] ?? u[0], [r] = (d.vals[k] || '').trim() ? typedRows([entry(k)]) : [];
       const bad = r?.bad && wrong.has(k), out = r && !r.bad ? OUT[status(r, sexOf())] : '';
       return `<div class="${bad ? 'bad' : ''}"><label for="lf-${k}">${esc(t.fa)}${out && !t.text ? `<em>${out}</em>` : ''}</label>${t.text
-        ? `<button type="button" class="sel wide2" id="lf-${k}" ${act('word', { k })}><span>${esc(TEXT_FA[d.vals[k]] || d.vals[k] || '-')}</span>${ic.d}</button>`
-        : `<input class="in" id="lf-${k}" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-in="val" data-k="${k}" value="${esc(d.vals[k] || '')}">${u.length > 1 ? `<button type="button" class="chip" ${act('unit', { k })} aria-label="واحد ${esc(t.fa)}، ${esc(unit)}"><bdi dir="ltr">${esc(unit)}</bdi></button>` : `<small><bdi dir="ltr">${esc(unit)}</bdi></small>`}`}${bad ? err('این عدد ممکن نیست') : ''}</div>`;
+        ? `<button type="button" class="sel wide2" id="lf-${k}" aria-label="${esc(t.fa)}، ${esc(TEXT_FA[d.vals[k]] || d.vals[k] || 'خالی')}" ${act('word', { k })}><span>${esc(TEXT_FA[d.vals[k]] || d.vals[k] || '-')}</span>${ic.d}</button>`
+        : `<input class="in" id="lf-${k}" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-in="val" data-k="${k}"${wrongFor(bad, k)} value="${esc(d.vals[k] || '')}">${u.length > 1 ? `<button type="button" class="chip" ${act('unit', { k })} aria-label="واحد ${esc(t.fa)}، ${esc(unit)}"><bdi dir="ltr">${esc(unit)}</bdi></button>` : `<small><bdi dir="ltr">${esc(unit)}</bdi></small>`}`}${bad ? err('این عدد ممکن نیست', k) : ''}</div>`;
     };
     const draw = () => {
       const n = filled().length, keys = Object.keys(TESTS), first = keys.filter(k => TESTS[k].main || (d.vals[k] || '').trim());
@@ -174,10 +175,10 @@ function openEntry() {
     };
     const toBad = k => { const x = el.querySelector(`#lf-${k}`); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
     acts(el, {
-      day: async () => { const v = await pickDay(d.day); if (v) { d.day = v; draw(); } },
+      day: async () => { const v = await pickDay(d.day); if (v) { d.day = v; ctx.dirty = true; draw(); } },
       pdf: async () => {
         fileErr = '';
-        if (!d.file) return choosePdf(f => { d.file = f; draw(); }, t => { fileErr = t; draw(); });
+        if (!d.file) return choosePdf(f => { d.file = f; ctx.dirty = true; draw(); }, t => { fileErr = t; draw(); });
         if (await confirmBox(`<bdi dir="ltr">${esc(d.file.name)}</bdi>`, 'برداشتن فایل', 'بماند')) { d.file = null; draw(); }
       },
       more: () => { d.open = true; draw(); },
@@ -190,9 +191,11 @@ function openEntry() {
         saving = true; draw();
         const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), data = toSaved({ day: d.day, lab: d.lab.trim() }, rows);
         try { if (d.file) data.file = await store.uploadLabPdf(id, d.file); } catch (e) { saving = false; if (el.isConnected) draw(); toast(e.message); return; }
+        // closed meanwhile, and told «ذخیره نشد»: the draft waits
+        if (!sheet.has(ctx)) { saving = false; draw(); return; }
         store.saveNote({ key: `lab:${id}`, kind: 'lab', data });
         draft = null;
-        if (el.isConnected) sheet.close();
+        sheet.close(ctx);
         toast('آزمایش ثبت شد');
       },
     }, { lab: v => { d.lab = v; }, val: (v, x) => { d.vals[x.dataset.k] = v; wrong.delete(x.dataset.k); draw(); } });
@@ -231,7 +234,7 @@ function pickDay(day) {
         return got;
       };
       el.addEventListener('change', read);
-      acts(el, { ok: () => { if (read()) { const v = got; sheet.close(); resolve(v); } } });
+      acts(el, { ok: () => { if (read()) { resolve(got); sheet.close(); } } });
     }, { onClose: () => resolve(null) });
   });
 }

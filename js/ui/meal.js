@@ -19,10 +19,10 @@ export const pickMeal = (meals, cur) => choose('کدام وعده؟', Object.ent
 
 export function openMeal(day, meal) {
   let off = null;
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const draw = () => {
       const D = dayState(day), xs = D.itemsOf(meal), st = D.standing(meal), avoid = planAvoid();
-      if (!xs.length) { if (el.isConnected) sheet.close(); return; }
+      if (!xs.length) { sheet.close(ctx); return; }
       const html = frame(D.meals[meal] || '', `<div class="list">${xs.map(e => {
         const bad = e.food_id && avoid?.(e.food_id);
         return `<button class="lrow" ${act('entry', { id: e.id })}><span class="grow">${esc(shortName(e.name))}${bad ? sick(TAG_SAYS[bad]) : ''}<small>${amountLabel(Number(e.qty), e.unit)}</small></span><span class="val"><b>${fa(Math.round(e.kcal))}</b></span><span class="go">${ic.l}</span></button>`;
@@ -51,7 +51,7 @@ export function openEntrySheet(entry) {
     : { unit: entry.unit || 'پرس', grams: entry.unit === GRAM ? 1 : null, kcal: entry.kcal / q0, protein: entry.protein / q0 };
   let meal = entry.meal, picking = false, amount = null;
 
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const list = () => {
       el.querySelector('[data-list]').innerHTML = `<button class="lrow" ${act('meals')} aria-expanded="${picking}">${ic.clock}<span class="grow">${labels[meal] || ''}</span><span class="go cv">${ic.d}</span></button>${picking
         ? `<div class="chips under">${Object.entries(labels).filter(([k]) => k !== meal).map(([k, l]) => `<button class="chip" ${act('to', { v: k })}>${l}</button>`).join('')}</div>` : ''}
@@ -64,8 +64,15 @@ export function openEntrySheet(entry) {
     const put = () => store.saveEntry({ ...entry, meal, ...amount.get() });
     acts(el, {
       meals: () => { picking = !picking; list(); },
-      to: d => { meal = d.v; picking = false; list(); },
-      def: () => openDefinition(per, food, (r, fix) => { per = r; amount.refresh(); put(); toast(fix ? 'ذخیره شد؛ بانک غذا هم اصلاح شد' : 'ذخیره شد'); }),
+      to: d => { meal = d.v; ctx.dirty = true; picking = false; list(); },
+      def: () => openDefinition(per, food, (r, fix) => {
+        per = r;
+        amount.refresh();
+        // no amount in the box: nothing to save the entry with yet
+        if (!amount.get().qty) { ctx.dirty = true; if (fix) toast('بانک غذا اصلاح شد'); return; }
+        put();
+        toast(fix ? 'ذخیره شد؛ بانک غذا هم اصلاح شد' : 'ذخیره شد');
+      }),
       save: () => {
         if (!amount.get().qty) return;
         const was = { ...entry };

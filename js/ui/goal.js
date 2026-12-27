@@ -126,6 +126,20 @@ function howPart(p) {
   ].filter(Boolean).map(x => `<p class="sub2">${x}</p>`).join('')}</div>` : ''}</div>`;
 }
 
+// a new target only when the change is bigger than the measurement's own error (one SD) and 100
+function farOff(p, next, m) {
+  const step = Math.max(100, m.range / 2), target = Number(p.targets?.manualKcal) || p.targets?.kcal;
+  return Math.abs(next.kcal - target) >= step || Math.abs(next.tdee - maintenanceKcal(p)) >= step;
+}
+// why another calorie target waits on «کالری و پروتئین», for the line on «بدن»; '' when none does
+export function targetNews(p, t) {
+  const s = store.get(), kg = latestWeight();
+  if (!p?.startDate || !kg) return '';
+  const { t: next, m } = nextTargets(p, s.entries, s.weights, kg, t, logMarks(s.ai_notes));
+  if (m.ready && farOff(p, next, m)) return 'از مصرف واقعی بدنت';
+  return shouldSuggestRecalc(p, kg) ? `${fa(Math.floor(p.targets.baseWeight - kg))} کیلو کم کرده‌ای` : '';
+}
+
 /*
   «مصرف واقعی بدن»: once a few weeks are logged, how much the body uses is measured from the log itself (energy.js) instead of the
   formula. Shows what is still missing until then, and offers the new target when it is far enough from the one in use.
@@ -139,9 +153,7 @@ function measuredPart(p, t) {
     const part = Math.min(0.95, (Math.min(1, m.days / ENERGY.MIN_DAYS) + Math.min(1, m.weighs / m.minWeighs)) / 2);
     return `<section class="stack">${title}<div class="ringbox">${ringDial(part, `<b>${fa(Math.round(part * 100))}<small>٪</small></b><span>تا اندازه‌گیری</span>`, 'mid2', 50)}</div><p class="txt c">${need.length ? `هنوز لازم است: ${need.join(' و ')}` : 'وزن‌کشی‌ها باید دست‌کم دو هفته را پوشش بدهند'}</p></section>`;
   }
-  const loss = phaseOn(p, t) === 'loss', target = Number(p.targets?.manualKcal) || p.targets?.kcal;
-  // a new target only when the change is bigger than the measurement's own error (one SD) and 100
-  const step = Math.max(100, m.range / 2), differs = Math.abs(next.kcal - target) >= step || Math.abs(next.tdee - maintenanceKcal(p)) >= step;
+  const loss = phaseOn(p, t) === 'loss', differs = farOff(p, next, m);
   const moving = Math.abs(m.perWeek) < 0.05 ? 'وزنت تقریباً ثابت مانده' : `هفته‌ای ${fa(Math.abs(m.perWeek), 2)} کیلو ${m.perWeek < 0 ? 'کم' : 'اضافه'} کرده‌ای`;
   const far = Math.max(500, m.range * 1.5);
   return `<section class="stack">${title}<section class="glass stack"><div class="now-n"><b>${kcal50(m.tdee)}</b><span>کالری در روز</span></div>${band(m.tdee - far, m.tdee + far, m.tdee - m.range, m.tdee + m.range, m.tdee)}${kv('خطای اندازه‌گیری', `<b>± ${kcal50(m.range)}</b>`)}${kv('حدس فرمول', `<b>${kcal50(next.formulaTdee)}</b>`)}</section>
@@ -153,7 +165,7 @@ function measuredPart(p, t) {
 
 function energyPage(root) {
   const p = store.profile(), t = today(), eff = effectiveTargets(p, t), g = p.targets || {}, kg = latestWeight();
-  const facts = `<div class="facts box"><div><small>کالری روزانه</small><b>${kcal50(eff.kcal)}</b></div><div><small>${eff.proteinMax ? 'حداکثر پروتئین روزانه' : 'پروتئین روزانه'}</small><b>${fa(eff.protein)} <small class="unit">گرم</small></b></div></div>`;
+  const facts = `<div class="facts box"><div><small>کالری روزانه</small><b>${kcal50(eff.kcal)}</b></div><div><small>${eff.proteinMax ? 'حداکثر پروتئین، برای کلیه' : 'پروتئین روزانه'}</small><b>${fa(eff.protein)} <small class="unit">گرم</small></b></div></div>`;
   const from = eff.manual ? 'تنظیم دستی' : g.baseWeight ? `آخرین محاسبه با وزن ${fa(g.baseWeight, 1)} کیلو${g.computedAt ? `، ${faDM(g.computedAt)}` : ''}.` : '';
   paint(root, `${head('کالری و پروتئین', { end: rk(ic.help, 'مصرف بدن چطور حساب می‌شود؟', act('why')) })}<div class="cols"><section class="stack">${facts}${from ? `<p class="sub2 c">${from}</p>` : ''}
     ${eff.hold ? safe('', HOLD[eff.hold]) : ''}
@@ -224,7 +236,7 @@ function saved(before, patch, again = true) {
   const why = eff.hold && eff.hold !== was.hold ? HOLD[eff.hold] : eff.nursing && !was.nursing ? NURSING : '';
   if (!doctor && !why) { toast(again ? UPDATED : 'ذخیره شد'); return; }
   sheet.open(el => {
-    el.innerHTML = frame(again ? 'هدف‌های تازه' : 'مشورت با پزشک', `${doctor ? safe('قبل از شروع، با پزشک‌تان مشورت کنید', DOC) : ''}${again ? `<div class="facts box"><div><small>کالری روزانه</small><b>${kcal50(eff.kcal)}</b></div><div><small>${eff.proteinMax ? 'حداکثر پروتئین روزانه' : 'پروتئین روزانه'}</small><b>${fa(eff.protein)} <small class="unit">گرم</small></b></div></div>` : ''}${why ? safe('', why) : ''}`, cta('باشه', 'data-close'));
+    el.innerHTML = frame(again ? 'هدف‌های تازه' : 'مشورت با پزشک', `${doctor ? safe('قبل از شروع، با پزشک‌تان مشورت کنید', DOC) : ''}${again ? `<div class="facts box"><div><small>کالری روزانه</small><b>${kcal50(eff.kcal)}</b></div><div><small>${eff.proteinMax ? 'حداکثر پروتئین، برای کلیه' : 'پروتئین روزانه'}</small><b>${fa(eff.protein)} <small class="unit">گرم</small></b></div></div>` : ''}${why ? safe('', why) : ''}`, cta('باشه', 'data-close'));
   });
 }
 

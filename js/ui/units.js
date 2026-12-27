@@ -11,7 +11,8 @@
 */
 import { UNITS, UNIT_GRAMS, GRAM } from '../data/seedFoods.js';
 import { fa, parseNum, esc, qtyLabel } from '../lib/fa.js';
-import { ic, act, acts, paint } from './kit.js';
+import { ic, act, acts, paint, err, wrongFor } from './kit.js';
+import { say } from './dom.js';
 
 const OTHER = '__other';
 const r1 = x => Math.round(x * 10) / 10;
@@ -212,10 +213,10 @@ const GRAM_PRESETS = [50, 100, 150, 200, 300];
   its keys are q (by), mode (v), amt (v) and the field qty, each with `k` (which food).
   text: what stands in the box; at: the amount as a number (for the ready ones); modes: [[mode, name], …].
 */
-export function amountEditor({ k, text, at, modes, mode }) {
+export function amountEditor({ k, text, at, modes, mode, bad = false }) {
   const grams = mode === 'g', wide = modes.length > 2;
-  return `<div class="qed${wide ? ' three' : ''}"><button type="button" class="key step" ${act('q', { k, by: -1 })} aria-label="کمتر">${ic.minus}</button><input inputmode="decimal" enterkeyhint="done" autocomplete="off" data-in="qty" data-k="${k}" aria-label="مقدار" placeholder="؟" value="${esc(text)}"><button type="button" class="key step" ${act('q', { k, by: 1 })} aria-label="بیشتر">${ic.plus}</button>${modes.length > 1
-    ? `<div class="seg">${modes.map(([m, l]) => `<button type="button" ${act('mode', { k, v: m })} aria-pressed="${m === mode}">${esc(l)}</button>`).join('')}</div>` : `<span class="c">${esc(modes[0][1])}</span>`}</div>
+  return `<div class="qed${wide ? ' three' : ''}"><button type="button" class="key step" ${act('q', { k, by: -1 })} aria-label="کمتر">${ic.minus}</button><input inputmode="decimal" enterkeyhint="done" autocomplete="off" data-in="qty" data-k="${k}" aria-label="مقدار"${wrongFor(bad, 'qty')} placeholder="؟" value="${esc(text)}"><button type="button" class="key step" ${act('q', { k, by: 1 })} aria-label="بیشتر">${ic.plus}</button>${modes.length > 1
+    ? `<div class="seg" role="group" aria-label="واحد">${modes.map(([m, l]) => `<button type="button" ${act('mode', { k, v: m })} aria-pressed="${m === mode}">${esc(l)}</button>`).join('')}</div>` : `<span class="c">${esc(modes[0][1])}</span>`}</div>${bad ? `<div class="bad">${err('این عدد ممکن نیست', 'qty')}</div>` : ''}
     <div class="chips eq am" role="group" aria-label="مقدارهای آماده">${(grams ? GRAM_PRESETS : UNIT_PRESETS).map(v => `<button type="button" class="chip" ${act('amt', { k, v })} aria-pressed="${at != null && Math.abs(at - v) < 0.005}">${grams ? fa(v) : qtyLabel(v)}</button>`).join('')}</div>`;
 }
 // one press of − or + from an amount (null: nothing yet)
@@ -258,7 +259,7 @@ export function mountAmount(box, base, start, onChange) {
     onChange?.(a);
   }
   acts(box, {
-    q: d => { n[mode] = stepped(get().qty, Number(d.by), mode); typed = null; draw(); },
+    q: d => { n[mode] = stepped(get().qty, Number(d.by), mode); typed = null; draw(); const a = get(); say(`${amountText(a.qty, a.unit)}، ${fa(Math.round(a.kcal))} کالری`); },
     amt: d => { n[mode] = Number(d.v); typed = null; draw(); },
     mode: d => {
       if (d.v === mode) return;

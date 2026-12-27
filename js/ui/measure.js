@@ -7,8 +7,8 @@ import { measureDue, sortedWeights, waistSeries } from '../domain/stats.js';
 import { fa, esc, parseNum } from '../lib/fa.js';
 import { weighOnlyChosen, weighDue, nextWeigh } from '../domain/weighOnly.js';
 import { today, addDays, diffDays, relLabel } from '../lib/dates.js';
-import { toast, confirmBox, sheet, frame } from './dom.js';
-import { ic, act, acts, cta, chip, err, rk, paint, onLeave } from './kit.js';
+import { toast, confirmBox, sheet, frame, say } from './dom.js';
+import { ic, act, acts, cta, chip, err, wrongFor, rk, paint, onLeave } from './kit.js';
 import { cheer } from './mascot.js';
 
 const KG = [35, 350], CM = [40, 250];
@@ -114,13 +114,13 @@ export function openMeasure(on = today()) {
   // half a number («8» of «85») is not wrong yet: it is said once the field is left, or when it is long enough
   const wrong = (t, r, name) => (bad(t, r) && (t.trim().length > 1 || document.activeElement?.dataset.in !== name));
   const ready = () => `${kg}|${cm}` !== was && !bad(kg, KG) && !bad(cm, CM);
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const draw = () => {
       const t = today(), isToday = day === t, d = isToday ? due(t) : null, same = !exW && at.set && kg === fa(last, 1);
       const e1 = wrong(kg, KG, 'kg') ? 'وزن را به کیلوگرم درست وارد کن' : '', e2 = wrong(cm, CM, 'cm') ? 'دور کمر را به سانتی‌متر درست وارد کن' : '';
       paint(el, frame('وزن و کمر', `<div class="weigh stack"><div class="row"><h3 class="grow">وزن، کیلو</h3>${exW ? '' : chip(same, `${same ? ic.check : ''}همان ${fa(last, 1)}`, act('same'))}</div>
-          <div class="${e1 ? 'bad' : ''}"><div class="set"><button class="key step" ${act('by', { by: -0.1 })} aria-label="۱۰۰ گرم کمتر">${ic.minus}</button><input inputmode="decimal" enterkeyhint="done" data-in="kg" autocomplete="off" aria-label="وزن، کیلو" placeholder="${fa(last, 1)}" value="${esc(kg)}"><button class="key step" ${act('by', { by: 0.1 })} aria-label="۱۰۰ گرم بیشتر">${ic.plus}</button></div>${err(e1)}</div>${ruler(at.v, at.c)}</div>
-        <label class="weigh stack ${e2 ? 'bad' : ''}"><h3>کمر، سانتی‌متر${d?.waist ? '' : ' · اختیاری'}</h3><div class="set one"><input inputmode="decimal" enterkeyhint="done" data-in="cm" autocomplete="off" placeholder="${lastCm ? fa(lastCm, 1) : ''}" value="${esc(cm)}"></div>${err(e2)}</label>
+          <div class="${e1 ? 'bad' : ''}"><div class="set"><button class="key step" ${act('by', { by: -0.1 })} aria-label="۱۰۰ گرم کمتر">${ic.minus}</button><input inputmode="decimal" enterkeyhint="done" data-in="kg" autocomplete="off" aria-label="وزن، کیلو"${wrongFor(e1, 'kg')} placeholder="${fa(last, 1)}" value="${esc(kg)}"><button class="key step" ${act('by', { by: 0.1 })} aria-label="۱۰۰ گرم بیشتر">${ic.plus}</button></div>${err(e1, 'kg')}</div>${ruler(at.v, at.c)}</div>
+        <label class="weigh stack ${e2 ? 'bad' : ''}"><h3>کمر، سانتی‌متر${d?.waist ? '' : ' · اختیاری'}</h3><div class="set one"><input inputmode="decimal" enterkeyhint="done" data-in="cm" autocomplete="off"${wrongFor(e2, 'cm')} placeholder="${lastCm ? fa(lastCm, 1) : ''}" value="${esc(cm)}"></div>${err(e2, 'cm')}</label>
         ${isToday && !(exW && exC) ? `<p class="sub2 c">${measureLine()}</p>` : ''}`,
       cta(exW || exC ? 'ذخیره' : 'ثبت', act('save'), !ready()),
       { sub: `<div class="dayp"><button class="mini" ${act('day', { by: -1 })} aria-label="روز قبل">${ic.r}</button><b>${relLabel(day)}</b><button class="mini" ${act('day', { by: 1 })} aria-label="روز بعد" ${isToday ? 'disabled' : ''}>${ic.l}</button></div>`,
@@ -128,6 +128,7 @@ export function openMeasure(on = today()) {
       const r = el.querySelector('[data-ruler]');
       r.onpointerdown = e => dragRuler(r, e, at, v => {
         kg = fa(v, 1);
+        ctx.dirty = true;
         el.querySelector('[data-in=kg]').value = kg;
         el.querySelector('[data-act=save]').disabled = !ready();
       }, draw);
@@ -159,6 +160,7 @@ export function openMeasure(on = today()) {
         kg = fa(Math.min(KG[1], Math.max(KG[0], Math.round(n * 10) / 10)), 1);
         follow();
         draw();
+        say(`${kg} کیلو`);
       },
       same: () => { kg = kg === fa(last, 1) ? '' : fa(last, 1); if (kg) follow(); else at.set = false; draw(); },
       day: d => { day = addDays(day, Number(d.by)); load(); draw(); },
@@ -172,7 +174,8 @@ export function openMeasure(on = today()) {
       },
       save,
     }, { kg: v => { kg = v; follow(); draw(); }, cm: v => { cm = v; draw(); } });
-    el.addEventListener('focusin', e => { if (e.target.matches('[data-in]') && !e.target.dataset.sel) { e.target.dataset.sel = '1'; e.target.select(); } });
+    // the number that stands there is chosen when the field is entered, so what is typed takes its place
+    el.addEventListener('focusin', e => { if (e.target.matches('[data-in]') && !e.target.entered) { e.target.entered = true; e.target.select(); } });
     onLeave(el, () => { if (bad(kg, KG) || bad(cm, CM)) draw(); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-in]')) { e.preventDefault(); save(); } });
     load();

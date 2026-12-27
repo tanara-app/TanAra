@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import * as store from './data/store.js';
 import { createSupabaseRemote } from './data/supabaseRemote.js';
 import { $, sheet } from './ui/dom.js';
-import { ic, brand, dots, full, cta, act } from './ui/kit.js';
+import { ic, brand, dots, full, cta, act, toTop } from './ui/kit.js';
 import { startNav, route, tabOf, tab, go, back } from './ui/nav.js';
 import { today, setFastingDay } from './lib/dates.js';
 import { dayFromMidnight } from './domain/plan.js';
@@ -11,13 +11,13 @@ import { renderOnboarding } from './ui/onboarding.js';
 import { pages as todayPages, setDay, viewedDay, logFood } from './ui/today.js';
 import { pages as bodyPages } from './ui/body.js';
 import { pages as kitchenPages } from './ui/kitchen.js';
-import { pages as mePages } from './ui/me.js';
+import { pages as mePages, meNews } from './ui/me.js';
 import { setSession } from './ui/account.js';
 import { renderLogin } from './ui/login.js';
 import { configureAI } from './ai/hooshvareh.js';
 import { disable as disableReminders, resyncPush } from './ui/reminders.js';
 import { applyTheme } from './ui/theme.js';
-import { guardFinish, unseenRewards } from './ui/rewards.js';
+import { guardFinish } from './ui/rewards.js';
 import { maybeCelebrate } from './ui/celebrate.js';
 import { startDoses, syncDoseZone, takeFromPush } from './ui/doses.js';
 import { startFamily } from './ui/family.js';
@@ -110,9 +110,12 @@ function render(fresh = false) {
   guardFinish();
   const { name, arg } = route(), on = tabOf(name);
   nav.querySelectorAll('[data-tab]').forEach(b => (b.dataset.tab === on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-  // a reward they have not seen yet: a dot on «من», where «جوایز» is
-  const me = nav.querySelector('[data-tab=me] .ni'), news = unseenRewards().length > 0;
-  if (news !== !!me.querySelector('.dot')) me.innerHTML = `${ic.me}${news ? '<i class="dot" role="img" aria-label="جایزه‌ی تازه"></i>' : ''}`;
+  // a new reward or piece of the land, or a run that can still come back: a dot on «من», where they are
+  const me = nav.querySelector('[data-tab=me] .ni'), news = meNews();
+  if (news !== !!me.querySelector('.dot')) {
+    me.innerHTML = `${ic.me}${news ? '<i class="dot"></i>' : ''}`;
+    if (news) me.parentNode.setAttribute('aria-label', 'من، چیز تازه‌ای هست'); else me.parentNode.removeAttribute('aria-label');
+  }
   if (fresh) { view.onclick = view.oninput = null; wake(); }
   PAGES[name](view, arg, fresh);
   if (taken) { const keys = taken; taken = null; takeFromPush(keys); }
@@ -123,6 +126,7 @@ function render(fresh = false) {
 let pending = false;
 const isField = el => el && view.contains(el) && el.matches('input, textarea, select');
 function requestRender() {
+  newDay();
   if (!store.profile()?.onboarded && view.querySelector('.onb')) return; // the questions keep their own state
   if (isField(document.activeElement)) { pending = true; return; }
   render();
@@ -136,6 +140,9 @@ startNav((r, y) => {
   sheet.closeAll({ history: false });
   render(true);
   scrollTo(0, y);
+  // a screen reader starts at the name of the new page
+  toTop(view);
+  document.title = [view.querySelector('h1')?.textContent, 'تن‌آرا'].filter(Boolean).join(' · ');
   document.body.classList.toggle('moved', scrollY > 4);
 });
 // the notification of an open app only changes the address
@@ -168,12 +175,18 @@ async function start(ns, remote) {
 // The app's day starts at 5 am, or at midnight on a fasting day (lib/dates.js).
 setFastingDay(day => dayFromMidnight(store.get().ai_notes, day));
 
-// Day rollover: if the app stays open past the start of a new day, "today" moves on.
+// Day rollover: if the app stays open past the start of a new day, "today" moves on; also the moment it is come back to.
 let lastDay = today();
-setInterval(() => {
+function newDay() {
   const d = today();
-  if (d !== lastDay) { lastDay = d; setDay(d); requestRender(); }
-}, 60000);
+  if (d === lastDay) return false;
+  lastDay = d; setDay(d);
+  return true;
+}
+const rollOver = () => { if (started && newDay()) requestRender(); };
+setInterval(rollOver, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rollOver(); });
+addEventListener('focus', rollOver);
 
 /*
   ?local in the URL runs the whole app against this browser only, with no server —
@@ -240,7 +253,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   addEventListener('keydown', touch, { capture: true, once: true });
   const busy = () => document.querySelector('.sheet-wrap, .party, .scan, .alarm')
     || document.activeElement?.matches?.('input, textarea, select')
-    || [...view.querySelectorAll('input, textarea')].some(x => x.value && x.value !== x.defaultValue);
+    || [...view.querySelectorAll('input, textarea')].some(x => x.value && (x.matches('textarea') || x.value !== x.defaultValue));
   const putOn = () => { if (updated && !busy()) location.reload(); };
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data !== 'updated') return;

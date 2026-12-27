@@ -18,7 +18,7 @@ import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
-import { sheet, toast, confirmBox, choose, frame } from './dom.js';
+import { sheet, toast, confirmBox, choose, frame, say } from './dom.js';
 import { ic, act, acts, cta, btn, paint, sick, up, kv, chip } from './kit.js';
 import { amountLabel, amountText, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
@@ -28,7 +28,7 @@ import { COMBOS } from '../data/combos.js';
 import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './packs.js';
 import { planAvoid, foodNutr, foodTags } from '../ai/foodTags.js';
 import { TAG_SAYS } from '../domain/health.js';
-import { dayState } from './day.js';
+import { dayState, fastNow } from './day.js';
 import { mealChip, pickMeal } from './meal.js';
 import { openCustom, scanFood } from './logFood.js';
 import { cheer } from './mascot.js';
@@ -67,9 +67,8 @@ export const hidePack = c => hideKey(c.kind === 'starter' ? libKey(c.lib.id) : p
 */
 export function openEat({ day = today(), meal = null, start = null, making = false }) {
   const D = () => dayState(day);
-  let cur = meal || (day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
-  // a fasting day has only سحری, افطار and شام: the one for this hour
-  if (!D().meals[cur]) { const h = new Date().getHours(); cur = h < 12 ? 'breakfast' : h < 20 ? 'snack2' : 'dinner'; }
+  let cur = meal || (D().fast ? fastNow() : day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
+  if (!D().meals[cur]) cur = fastNow(); // a pack's meal on a fasting day
   let view_ = 'pick';
   let query = '';
   let picked = [];          // the foods ticked (a typed-in one may have no id)
@@ -180,12 +179,19 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     if (m === 'u2') { const x = qty * g / Number(f.grams2); q = exact ? Math.round(x * 100) / 100 : Math.max(0.5, Math.round(x * 2) / 2); units = q * unitsIn(f, 'u2'); unit = f.unit2; }
     return { m, q, unit, units, kcal: units * (Number(f.kcal) || 0), protein: units * (Number(f.protein) || 0) };
   };
-  const say = v => amountLabel(v.q, v.unit);
+  const amt = v => amountLabel(v.q, v.unit);
+  // the most that can be typed: 3 kilos of it, or 50 of a unit without a weight (but for one that is a millilitre)
+  const most = (f, m) => {
+    const g = m === 'g' || f.unit === GRAM ? 1 : Number(m === 'u2' ? f.grams2 : f.grams);
+    return g > 0 ? Math.max(50, 3000 / g) : /سی.?سی|میلی/.test(f.unit) ? 3000 : 50;
+  };
+  // what stands in the box of the open food is no amount: it is neither shown nor logged as one
+  const nonsense = f => { if (f !== open || !typed?.trim()) return false; const n = parseNum(typed); return !(n > 0 && n <= most(f, shown.get(f))); };
   // what the mode is for the editor's ready amounts: grams for a food weighed in them too
   const edMode = (f, m) => (m === 'g' || f.unit === GRAM ? 'g' : m);
 
   function plate() {
-    picked = picked.map(c => { const f = (c.id && foodOf(c.id)) || c; if (f !== c) for (const m of [locks, shown]) if (m.has(c)) { m.set(f, m.get(c)); m.delete(c); } return f; });
+    picked = picked.map(c => { const f = (c.id && foodOf(c.id)) || c; if (f === c) return c; for (const m of [locks, shown, was?.locks, was?.shown]) if (m?.has(c)) { m.set(f, m.get(c)); m.delete(c); } if (open === c) open = f; return f; });
     const s = store.get(), state = D(), b = state.budgetFor(cur), budget = Math.max(0, Math.round(b.kcal));
     const learned = learnedAmounts(s.entries, picked, day, { meal: cur });
     const opts = { proteinMax: b.proteinMax ?? null, proteinMin: b.proteinMin ?? null, usual: learned, carbMax: b.carbMax ?? null, carbsOf: f => foodNutr(f)?.c ?? 0, sodiumMax: b.sodiumMax ?? null, sodiumOf: f => foodNutr(f)?.na ?? 0, sweetOf: f => isSweet(f, foodTags(f)) };
@@ -193,7 +199,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const lockedNow = Object.fromEntries(picked.map((f, i) => [i, locks.get(f)]).filter(([, q]) => q != null));
     const app = fitUsual(picked, budget, {}, opts), r = fit && Object.keys(lockedNow).length ? fitUsual(picked, budget, lockedNow, opts) : app;
     // each at its usual helping, or as they typed it; one never logged before is asked, unless it has no calories
-    const now = picked.map((f, i) => locks.get(f) ?? (fit ? r.items[i].qty : f.id && learned.has(f.id) || r.items[i].free ? r.items[i].usual : null));
+    const now = picked.map((f, i) => (nonsense(f) ? null : locks.get(f) ?? (fit ? r.items[i].qty : f.id && learned.has(f.id) || r.items[i].free ? r.items[i].usual : null)));
     return { state, b, budget, opts, app, r, now, views: picked.map((f, i) => (now[i] == null ? null : view(f, now[i]))) };
   }
 
@@ -215,10 +221,10 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const more = ask < 0 ? suggest(b, r, had) : [];
     paint(body, frame('چقدر؟', `<div class="list">${picked.map((f, i) => {
         const v = views[i], bad = f.id && avoid(f.id), name = esc(shortName(f.name)), opened = open === f, w = fit && !locks.has(f) && was?.shown.get(f);
-        const hint = w && w !== say(v) ? `<s>${w}</s>` : !fit && less(i) ? `<small>سهم ${say(view(f, app.items[i].qty, v?.m, false))}</small>` : '';
+        const hint = w && w !== amt(v) ? `<s>${w}</s>` : !fit && less(i) ? `<small>سهم ${amt(view(f, app.items[i].qty, v?.m, false))}</small>` : '';
         const m = v?.m ?? modeOf(f, null), em = edMode(f, m), ms = f.unit === GRAM ? [['g', GRAM]] : [...new Set([...modesOf(f), m])].map(x => [x, x === 'u' ? f.unit : x === 'u2' ? f.unit2 : GRAM]);
-        return `<div class="pl"><div class="row"><span class="grow">${name}${bad ? sick(TAG_SAYS[bad]) : ''}${hint}</span><button class="amt ${v ? '' : 'ask'}" ${act('exp', { i })} aria-expanded="${opened}" aria-label="مقدار ${name}${v ? `، ${say(v)}` : ''}">${v ? say(v) : 'چقدر؟'}</button></div>
-          ${opened ? `${amountEditor({ k: i, text: typed ?? (v ? (v.unit === GRAM ? fa(Math.round(v.q)) : fa(v.q, 2)) : ''), at: v?.q ?? null, modes: ms, mode: em })}<button class="rm" ${act('rm', { i })}>${ic.trash}برداشتن</button>` : ''}</div>`;
+        return `<div class="pl"><div class="row"><span class="grow">${name}${bad ? sick(TAG_SAYS[bad]) : ''}${hint}</span><button class="amt ${v ? '' : 'ask'}" ${act('exp', { i })} aria-expanded="${opened}" aria-label="مقدار ${name}${v ? `، ${amt(v)}` : ''}">${v ? amt(v) : 'چقدر؟'}</button></div>
+          ${opened ? `${amountEditor({ k: i, text: typed ?? (v ? (v.unit === GRAM ? fa(Math.round(v.q)) : fa(v.q, 2)) : ''), at: v?.q ?? null, modes: ms, mode: em, bad: nonsense(f) && parseNum(typed) > 0 })}<button class="rm" ${act('rm', { i })}>${ic.trash}برداشتن</button>` : ''}</div>`;
       }).join('')}</div>
       <div class="chips"><button class="chip" ${act('back')}>${ic.plus}غذا</button>${more.map(f => `<button class="chip" ${act('addp', { f: f.id })}>${ic.plus}${esc(shortName(f.name))}</button>`).join('')}</div>`,
     `${kcal || share > 0 ? `<div class="share">${kv('<b>سهم وعده</b>', `<b>${fa(kcal + hadK)}</b>${share > 0 ? ` از ${fa(share)}` : ''} کالری ${over ? up : ''}`)}<div class="track fat">${over
@@ -236,8 +242,10 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     draw();
     body.querySelector('.sb').scrollTop = 0;
   };
-  // the amount of food i, in the unit it is shown in
-  const setAmount = (i, n) => { const f = picked[i], m = modeOf(f, locks.get(f) ?? null); shown.set(f, m); if (n > 0) locks.set(f, n * unitsIn(f, m)); else locks.delete(f); };
+  // the unit food i is shown in
+  const unitOn = i => plate().views[i]?.m ?? modeOf(picked[i], null);
+  // the amount of food i, in that unit
+  const setAmount = (i, n) => { const m = unitOn(i), f = picked[i]; shown.set(f, m); if (n > 0) locks.set(f, n * unitsIn(f, m)); else locks.delete(f); };
 
   // a pack holds foods of the bank only (one typed in has no id)
   const packable = () => [...new Set(picked.map(f => f.id).filter(Boolean))];
@@ -308,9 +316,9 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     if (v === 'hide') hidePack(c);
   }
 
-  // a food from the barcode or typed in: beside the others when some are ticked, else it is logged there and then
+  // a food from the barcode or typed in: beside the others when some are ticked, or when the kidney's or the sugar's limit has to be seen first; else it is logged there and then
   const joins = (f, a = null) => { tick(f, true); const x = picked.find(p => p === f || (p.id && p.id === f.id)); if (a) { const m = a.unit === GRAM && f.unit !== GRAM ? 'g' : f.unit2 && a.unit === f.unit2 ? 'u2' : 'u'; shown.set(x, m); locks.set(x, a.qty * unitsIn(f, m)); } toPlate(); };
-  const custom = extra => ({ day, meal: cur, meals: D().meals, query: query.trim(), onSaved: () => { saved = true; }, done: picked.length ? joins : null, ...extra });
+  const custom = extra => { const b = D().budgetFor(cur); return { day, meal: cur, meals: D().meals, query: query.trim(), onSaved: () => { saved = true; }, done: picked.length || b.proteinMax != null || b.carbMax != null ? joins : null, ...extra }; };
 
   sheet.open(el => {
     body = el;
@@ -320,7 +328,8 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       if (b) timer = setTimeout(() => { heldAt = performance.now(); packMenu(b.dataset.k); }, 500);
     });
     ['pointerup', 'pointercancel', 'pointermove'].forEach(t => el.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 3) clearTimeout(timer); }));
-    el.addEventListener('contextmenu', e => { if (e.target.closest('[data-act=pack]')) e.preventDefault(); });
+    // the menu key and the right button of a mouse do the same; under a finger the hold has already done it
+    el.addEventListener('contextmenu', e => { const b = e.target.closest('[data-act=pack]'); if (!b) return; e.preventDefault(); clearTimeout(timer); if (e.pointerType !== 'touch') packMenu(b.dataset.k); });
     el.addEventListener('focusin', e => { if (e.target.matches('[data-in=qty]') && typed == null) e.target.select(); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
     acts(el, {
@@ -352,8 +361,8 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       },
       back: () => { view_ = 'pick'; open = null; draw(); },
       exp: d => { const f = picked[Number(d.i)]; open = open === f ? null : f; typed = null; draw(); },
-      ask: d => { open = picked[Number(d.i)]; typed = null; draw(); el.querySelector('[data-in=qty]')?.focus(); },
-      q: d => { const f = picked[Number(d.k)], v = plate().views[Number(d.k)]; typed = null; setAmount(Number(d.k), stepped(v?.q ?? null, Number(d.by), edMode(f, modeOf(f, v?.units ?? null)))); draw(); },
+      ask: d => { const f = picked[Number(d.i)]; if (open !== f) { open = f; typed = null; draw(); } el.querySelector('[data-in=qty]')?.focus(); },
+      q: d => { const i = Number(d.k); typed = null; const v = plate().views[i]; setAmount(i, stepped(v?.q ?? null, Number(d.by), edMode(picked[i], unitOn(i)))); draw(); const x = plate().views[i]; if (x?.q) say(amountText(x.q, x.unit)); },
       amt: d => { typed = null; setAmount(Number(d.k), Number(d.v)); draw(); },
       // another unit: only how it is shown (and remembered for this food), never the amount
       mode: d => {
@@ -366,15 +375,15 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       addp: d => { tick(foodOf(d.f), true); draw(); },
       fit: () => {
         if (fit) { locks.clear(); was.locks.forEach((q, f) => locks.set(f, q)); was = null; fit = false; }
-        else { const { views } = plate(); was = { locks: new Map(locks), shown: new Map(picked.map((f, i) => [f, views[i] && say(views[i])])) }; locks.clear(); fit = true; }
+        else { const { views } = plate(); was = { locks: new Map(locks), shown: new Map(picked.map((f, i) => [f, views[i] && amt(views[i])])) }; locks.clear(); fit = true; }
         open = null; typed = null;
         draw();
       },
       keep, save,
     }, {
-      q: v => { query = v; draw(); },
+      q: v => { query = v; draw(); if (v.trim()) say(`${fa(el.querySelectorAll('.pickl').length)} غذا`); },
       // any amount, in the unit shown (Persian digits and «٫» are fine)
-      qty: (v, input) => { typed = v; const n = parseNum(v), i = Number(input.dataset.k); if (n > 0 && n <= (plate().views[i]?.unit === GRAM || picked[i].unit === GRAM ? 3000 : 50)) setAmount(i, n); else if (!v.trim()) locks.delete(picked[i]); draw(); },
+      qty: (v, input) => { const i = Number(input.dataset.k), m = unitOn(i), f = picked[i]; shown.set(f, m); typed = v; if (v.trim() && !nonsense(f)) locks.set(f, parseNum(v) * unitsIn(f, m)); else locks.delete(f); draw(); },
     });
     if (start?.length) { picked = [...start]; toPlate(); } else draw();
   }, { tall: true, onClose: () => { off?.(); off = null; }, lost: () => (saved || !picked.length ? null : picked.length > 1 ? `${fa(picked.length)} غذا ثبت نشد` : `${shortName(picked[0].name)} ثبت نشد`) });

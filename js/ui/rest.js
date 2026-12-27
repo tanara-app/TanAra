@@ -63,7 +63,7 @@ export function openRest() {
         ['food', 'هر روز غذا', ''],
         keep && ['light', 'ثبت سبک', 'چند روز در هفته غذا، وزن مثل همیشه'],
         (only || canWeighOnly(p, t)) && ['only', 'فقط وزن', p.weighOnly?.foodUntil >= t ? `ثبت غذا تا ${faDM(p.weighOnly.foodUntil)}` : 'هفته‌ای یک بار، بدون غذا'],
-        ['pause', 'مکث', 'چند روز هیچ‌چیز؛ رشته‌ی جایزه نمی‌شکند'],
+        ['pause', 'مکث', 'یادآورها ساکت؛ رشته‌ی جایزه نمی‌شکند'],
       ].filter(Boolean);
       const under = k => (k === 'only' ? `<div class="under">${days7('dow', p.weighOnly.dow)}</div>`
         : k === 'pause' ? `<div class="under chips eq">${PAUSE_LENGTHS.map(([n, l]) => chip(pause.to === addDays(t, n - 1), l, act('len', { n }))).join('')}</div>` : '');

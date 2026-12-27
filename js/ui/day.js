@@ -23,6 +23,8 @@ const FAST_SHARES5 = { breakfast: 0.4, snack2: 0.3, dinner: 0.3 };
 // the meals that carry protein (on a fasting day افطار is one: it sits in 'snack2')
 const MAIN = new Set(['breakfast', 'lunch', 'dinner']), FAST_MAIN = new Set(['breakfast', 'snack2', 'dinner']);
 // on a fasting day what was logged in another meal goes with the nearest one
+// a fasting day by the clock: سحری until noon, افطار until eight, then شام
+export const fastNow = (h = new Date().getHours()) => (h < 12 ? 'breakfast' : h < 20 ? 'snack2' : 'dinner');
 const fastMeal = m => (m === 'snack1' ? 'breakfast' : m === 'lunch' || m === 'snack' ? 'snack2' : m);
 
 // the nutrients of some entries, from their foods (by id, else by name)
@@ -72,8 +74,8 @@ export function dayState(day) {
   return {
     day, isToday: day === today(), t, list, tot, ramadan, fast, meals, budgetFor, nutrients,
     left: round50(t.kcal) - round50(tot.kcal),
-    // the meal of this hour (on a fasting day by the clock too: سحری until noon, افطار until eight)
-    now: fast ? fastMeal(mealNow(day, today(), undefined, null)) : at,
+    // the meal of this hour
+    now: fast ? (day === today() ? fastNow() : 'dinner') : at,
     itemsOf: m => shown.filter(e => e.meal === m).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)),
     standing: m => mealStanding(all, day, m, t.kcal, sh, at),
     // «ثبت کامل / ناقص»: what they said of the day (undefined: nothing yet), and what the app takes it for

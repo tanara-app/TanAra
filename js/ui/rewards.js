@@ -99,6 +99,8 @@ export const unseenRewards = () => {
   const seen = store.profile()?.rewardsSeen || [];
   return released().filter(r => !seen.includes(r.key));
 };
+// a broken run that a few full days in a row still bring back («ققنوس»), or null
+export const phoenixNow = () => listNow().find(x => x.active && !x.earned && x.phoenix)?.phoenix || null;
 function markSeen(keys) {
   const p = store.profile();
   if (!p) return;

@@ -89,7 +89,7 @@ const warnHtml = w => `<section class="warn" role="${w.asks ? 'group' : 'note'}"
 
 /* ---------------- medicines: one row, the next one to take; the count opens the rest in place ---------------- */
 
-let dopen = false, held = null, pop = null, poppedAt = 0, holdTimer = 0; // held: the one just ticked, kept in sight while its message shows
+let dopen = false, held = null, pop = null, poppedAt = 0, popped = null, order = null, holdTimer = 0; // held: the one just ticked, kept in sight while its message shows
 const doseBtn = d => {
   const took = d.state === 'took';
   return `<button class="pick ${took ? 'on' : ''} ${pop === d.key ? 'pop' : ''}" role="checkbox" aria-checked="${took}" ${act('dose', { k: d.key })}><span class="ck">${ic.check}</span><span class="grow">${esc(d.name)}<small>${d.amount ? `${esc(d.amount)} · ` : ''}${esc(faDigits(d.at))}${d.late ? `<em>${ic.clock2}گذشته</em>` : d.state === 'skip' ? ' · این بار نه' : ''}</small></span></button>`;
@@ -100,11 +100,14 @@ function meds() {
   const next = D.find(d => d.key === held) || D.find(d => d.state !== 'took' && d.state !== 'skip') || (D.length === 1 ? D[0] : null);
   const first = next ? doseBtn(next) : `<div class="pick on"><span class="ck">${ic.check}</span><span class="grow">داروهای امروز</span></div>`;
   const open = dopen && D.length > 1;
+  // while the list is open every one keeps its place, whatever is ticked
+  order = open ? order || D.map(d => d.key) : null;
+  if (open) D.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   return `<section class="plate meds ${open ? 'open' : ''}" aria-label="داروهای امروز"><div class="row">${open ? '<b class="grow ttl">داروهای امروز</b>' : `<div class="grow">${first}</div>`}${D.length > 1 ? `<button class="cnt" ${act('dopen')} aria-expanded="${open}" aria-label="همه‌ی داروهای امروز، ${fa(n)} از ${fa(D.length)} خورده">${fa(n)} از ${fa(D.length)}<span class="cv">${ic.d}</span></button>` : ''}</div>${open ? D.map(doseBtn).join('') : ''}</section>`;
 }
 function takeDose(key) {
-  if (Date.now() - poppedAt < 700) return; // a second tap of the same finger
-  poppedAt = Date.now();
+  if (popped === key && Date.now() - poppedAt < 700) return; // a second tap of the same finger
+  poppedAt = Date.now(); popped = key;
   const d = dosesNow().find(x => x.key === key);
   if (!d) return;
   if (d.state === 'took') { held = null; store.deleteNote(key); return; }
@@ -127,13 +130,14 @@ const weighRow = d => {
 /* ---------------- the meals ---------------- */
 
 // what was eaten stands under the meal: its names on «امروز», every food with its amount on another day
-const eatLine = xs => `<small class="eat">${xs.map(e => esc(shortName(e.name))).join('، ')}</small>`;
-const eatList = (xs, avoid) => `<span class="eats">${xs.map(e => { const bad = e.food_id && avoid?.(e.food_id); return `<span class="kv"><span>${esc(shortName(e.name))}${bad ? sick(TAG_SAYS[bad]) : ''} <small>${amountLabel(Number(e.qty), e.unit)}</small></span><span>${fa(Math.round(e.kcal))}</span></span>`; }).join('')}</span>`;
+const badMark = (e, avoid) => { const bad = e.food_id && avoid?.(e.food_id); return bad ? sick(TAG_SAYS[bad]) : ''; };
+const eatLine = (xs, avoid) => `<small class="eat">${xs.map(e => esc(shortName(e.name)) + badMark(e, avoid)).join('، ')}</small>`;
+const eatList = (xs, avoid) => `<span class="eats">${xs.map(e => `<span class="kv"><span>${esc(shortName(e.name))}${badMark(e, avoid)} <small>${amountLabel(Number(e.qty), e.unit)}</small></span><span>${fa(Math.round(e.kcal))}</span></span>`).join('')}</span>`;
 function mealRow(D, k, avoid) {
   const xs = D.itemsOf(k), st = D.standing(k), now = D.isToday && k === D.now;
-  const kc = xs.length ? `<b>${fa(st.eaten)}</b>${D.left <= 0 && !st.over ? '' : ` <small>از ${fa(st.share)}</small>`}${st.over ? up : ''}`
-    : st.passed || (!D.isToday && !xs.length) ? '' : st.share > 0 ? `<small>سهم ${fa(st.share)}</small>` : `<small class="fr">${ic.leaf}سبک</small>`;
-  return `<button class="mrow ${now ? 'now' : ''}" ${act('meal', { m: k })}><span class="grow">${D.meals[k]}</span><span class="kc">${kc}</span>${now && !xs.length ? '<span class="doit">ثبت</span>' : `<span class="go">${ic.l}</span>`}${!xs.length ? '' : D.isToday ? eatLine(xs) : eatList(xs, avoid)}</button>`;
+  const kc = xs.length ? `<b>${fa(st.eaten)}</b>${D.left <= 0 && !st.over ? '' : ` <small>از ${fa(st.share)}</small>`}<i class="sr"> کالری</i>${st.over ? up : ''}`
+    : st.passed || (!D.isToday && !xs.length) ? '' : st.share > 0 ? `<small>سهم ${fa(st.share)}<i class="sr"> کالری</i></small>` : `<small class="fr">${ic.leaf}سبک</small>`;
+  return `<button class="mrow ${now ? 'now' : ''}" ${act('meal', { m: k })}><span class="grow">${D.meals[k]}</span><span class="kc">${kc}</span>${now && !xs.length ? '<span class="doit">ثبت</span>' : `<span class="go">${ic.l}</span>`}${!xs.length ? '' : D.isToday ? eatLine(xs, avoid) : eatList(xs, avoid)}</button>`;
 }
 function fullRow(D) {
   if (!D.list.length) return '';
@@ -188,11 +192,11 @@ addEventListener('scroll', () => { const el = document.querySelector('#view .hea
 function normal(D, P, lv) {
   if (!D.isToday) return `<div class="cols"><div class="stack">${sumDial(D)}${P.warns}</div><div class="stack"><div class="meals">${Object.keys(D.meals).map(k => mealRow(D, k, P.avoid)).join('')}${fastRow(D)}${fullRow(D)}</div></div></div>`;
   // what makes room for the meal of this hour; the warnings and the medicines never do
-  const keys = Object.keys(D.meals), i = Math.max(0, keys.indexOf(D.now)), before = keys.slice(0, i), after = keys.slice(i + 1), cur = mealRow(D, keys[i]);
+  const keys = Object.keys(D.meals), i = Math.max(0, keys.indexOf(D.now)), before = keys.slice(0, i), after = keys.slice(i + 1), cur = mealRow(D, keys[i], P.avoid);
   const eaten = before.flatMap(D.itemsOf), fold = before.length > 1 && lv >= 1;
-  const early = (fold ? `<button class="mrow" ${act('past')} aria-expanded="${past}"><span class="grow">${fa(before.length)} وعده‌ی قبلی</span><span class="kc"><b>${fa(before.reduce((a, k) => a + D.standing(k).eaten, 0))}</b></span><span class="go cv">${ic.d}</span>${!past && eaten.length ? eatLine(eaten) : ''}</button>` : '')
-    + (!fold || past ? before.map(k => mealRow(D, k)).join('') : '');
-  const late = after.map(k => mealRow(D, k)).join('') + fullRow(D);
+  const early = (fold ? `<button class="mrow" ${act('past')} aria-expanded="${past}"><span class="grow">${fa(before.length)} وعده‌ی قبلی</span><span class="kc"><b>${fa(before.reduce((a, k) => a + D.standing(k).eaten, 0))}</b></span><span class="go cv">${ic.d}</span>${!past && eaten.length ? eatLine(eaten, P.avoid) : ''}</button>` : '')
+    + (!fold || past ? before.map(k => mealRow(D, k, P.avoid)).join('') : '');
+  const late = after.map(k => mealRow(D, k, P.avoid)).join('') + fullRow(D);
   const list = lv >= 5 && P.weigh ? `<div class="meals">${cur}</div>${P.weigh}<div class="meals">${early}${late}</div>` : `<div class="meals">${lv >= 4 ? cur + early : early + cur}${late}</div>`;
   return `<div class="cols"><div class="stack">${lv >= 2 ? sumLine(D, lv < 3) : sumDial(D)}${P.warns}${P.meds}${lv >= 5 ? '' : P.weigh}</div><div class="stack">${list}${lv >= 3 ? `<section aria-label="مواد غذایی">${cells(D.nutrients)}</section>` : ''}${P.card}</div></div>`;
 }
@@ -204,7 +208,7 @@ function weightOnly(D, P) {
   const diff = c?.prev ? `${signed(c.diff)} ${diffDays(c.now.day, c.prev.day) <= WEEK_MAX && diffDays(t, c.now.day) < 7 ? 'این هفته' : `از ${faDM(c.prev.day)}`}` : '';
   const text = isDue ? 'امروز روز وزن است' : [diff, `وزن بعدی: ${dayName(dowOf(nextWeigh(p, list, t)))}`].filter(Boolean).join(' · ');
   return `<div class="cols"><div class="stack">${P.warns}<section class="wbig">${c ? `<button class="dial big-dial" ${act('weigh')} aria-label="${fa(c.now.kg, 1)} کیلو، وزن و کمر"><span class="knob"><b>${fa(c.now.kg, 1)}</b><span>کیلو</span></span></button>` : ''}<p>${text}</p>${isDue ? cta('ثبت وزن', act('weigh')) : ''}</section></div>
-    <div class="stack">${P.meds}${D.list.length ? `<div class="meals">${Object.keys(D.meals).filter(k => D.itemsOf(k).length).map(k => mealRow(D, k)).join('')}</div>` : ''}${P.card}</div></div>`;
+    <div class="stack">${P.meds}${D.list.length ? `<div class="meals">${Object.keys(D.meals).filter(k => D.itemsOf(k).length).map(k => mealRow(D, k, P.avoid)).join('')}</div>` : ''}${P.card}</div></div>`;
 }
 
 // the smallest fold at which the meal of this hour ends above the bar. Worked out when the page opens or its room changes, not at every

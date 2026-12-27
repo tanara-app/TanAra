@@ -1,12 +1,12 @@
 // Small DOM helpers shared by the screens: the message at the bottom, the sheets, a list of choices, a question.
 import { esc } from '../lib/fa.js';
-import { ic, radio, act, acts, cta, btn, same } from './kit.js';
+import { ic, radio, act, acts, cta, btn, same, toTop } from './kit.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 /*
   A message above the bottom bar (above the buttons of a sheet when one is open). With `undo` it waits longer and carries
-  «برگردان», which calls it.
+  «برگردان», which calls it, and stays as long as the keyboard or a screen reader is on it.
 */
 let toastTimer;
 export function toast(msg, undo = null) {
@@ -16,8 +16,18 @@ export function toast(msg, undo = null) {
   el.style.bottom = foot ? `${foot.offsetHeight + 10}px` : '';
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), undo ? 5000 : 2400);
+  const leave = ms => { toastTimer = setTimeout(() => (el.matches(':focus-within') ? leave(1500) : el.classList.remove('show')), ms); };
+  leave(undo ? 7000 : 2400);
   if (undo) el.querySelector('button').onclick = () => { el.classList.remove('show'); undo(); };
+}
+
+// Said to a screen reader only: a number that a key has changed, how many were found. The last one counts.
+let sayTimer;
+export function say(text) {
+  const el = $('#say');
+  clearTimeout(sayTimer);
+  el.textContent = '';
+  sayTimer = setTimeout(() => { el.textContent = text; }, 350);
 }
 
 /*
@@ -55,7 +65,7 @@ window.addEventListener('popstate', () => {
   }
   if (stack.length) close(stack.at(-1), { pop: false, byHand: true });
 });
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) close(stack.at(-1), { byHand: true }); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length && !alarm()) close(stack.at(-1), { byHand: true }); });
 
 // A tap that closes a sheet must not also press what lies under it.
 let closedAt = -1e9;
@@ -63,10 +73,15 @@ window.addEventListener('click', e => {
   if (e.isTrusted && performance.now() - closedAt < 350 && !e.target.closest('#toast')) { e.stopPropagation(); e.preventDefault(); }
 }, true);
 
-// only the top one can be reached, by finger, keyboard or screen reader
-function settleInert() {
-  ['#view', '#nav'].forEach(s => $(s)?.toggleAttribute('inert', stack.length > 0));
-  stack.forEach((c, i) => c.wrap.toggleAttribute('inert', i < stack.length - 1));
+/*
+  Only the top one can be reached, by finger, keyboard or screen reader; under the alarm of a medicine (doses.js), nothing else. `inert` does
+  it, not aria-modal: that would shut the message with its «برگردان» out too.
+*/
+const alarm = () => $('.alarm');
+export function settleInert() {
+  const ring = !!alarm();
+  ['#view', '#nav'].forEach(s => $(s)?.toggleAttribute('inert', ring || stack.length > 0));
+  stack.forEach((c, i) => c.wrap.toggleAttribute('inert', ring || i < stack.length - 1));
 }
 
 function attach(ctx) {
@@ -95,9 +110,11 @@ function close(ctx, { pop = true, byHand = false } = {}) {
   const lost = byHand && ctx.lost?.();
   ctx.onClose?.();
   if (!stack.length) $('#toast').style.bottom = '';
-  if (lost) toast(lost, () => attach(ctx));
-  const from = ctx.opener, to = from?.el.isConnected ? from.el : from && same(stack.at(-1)?.el || $('#view'), from.data);
-  to?.focus?.({ preventScroll: true });
+  if (lost) toast(lost, () => { attach(ctx); ctx.el.focus({ preventScroll: true }); });
+  const from = ctx.opener, under = stack.at(-1)?.el || $('#view');
+  if (!from || i < stack.length) return; // it lay under another: the keyboard stays there
+  const to = from.el.isConnected ? from.el : same(under, from.data);
+  if (to && !to.disabled) to.focus({ preventScroll: true }); else toTop(under);
 }
 
 function bindDrag(ctx) {
@@ -144,7 +161,7 @@ export const sheet = {
   open(build, { tall = false, onClose = null, form = false, lost = null, full = null } = {}) {
     const wrap = document.createElement('div'), live = document.activeElement;
     wrap.className = 'sheet-wrap';
-    wrap.innerHTML = `<div class="scrim"></div><div class="${full != null ? `fullp ${full}` : `sheet${tall ? ' tall' : ''}`}" role="dialog" aria-modal="true" tabindex="-1"></div>`;
+    wrap.innerHTML = `<div class="scrim"></div><div class="${full != null ? `fullp ${full}` : `sheet${tall ? ' tall' : ''}`}" role="dialog" tabindex="-1"></div>`;
     const ctx = { wrap, el: wrap.lastElementChild, scrim: wrap.querySelector('.scrim'), onClose, dirty: false, opener: live && live !== document.body ? { el: live, data: { ...live.dataset } } : null };
     ctx.lost = lost || (form ? () => (ctx.dirty ? 'ذخیره نشد' : null) : null);
     ctx.scrim.addEventListener('click', () => close(ctx, { byHand: true }));
@@ -163,7 +180,9 @@ export const sheet = {
     ctx.el.focus({ preventScroll: true });
     return ctx;
   },
-  close() { if (stack.length) close(stack.at(-1)); },
+  // the one on top, or one of them
+  close(ctx = stack.at(-1)) { if (ctx) close(ctx); },
+  has: ctx => stack.includes(ctx),
   // On navigation the history has already moved on, so the entries are just abandoned.
   closeAll({ history: h = true } = {}) {
     while (stack.length) {
@@ -205,8 +224,11 @@ export function enhanceSelects(root) {
     const key = document.createElement('button');
     key.type = 'button';
     key.className = 'sel';
-    if (name) key.setAttribute('aria-label', name);
-    const draw = () => { key.innerHTML = `<span>${esc(el.selectedOptions[0]?.textContent || '')}</span>${ic.d}`; };
+    const draw = () => {
+      const now = el.selectedOptions[0]?.textContent || '';
+      if (name) key.setAttribute('aria-label', `${name}، ${now}`);
+      key.innerHTML = `<span>${esc(now)}</span>${ic.d}`;
+    };
     draw();
     el.after(key);
     el.addEventListener('change', draw);
@@ -226,7 +248,7 @@ export function enhanceSelects(root) {
 export function choose(title, options, current) {
   return new Promise(resolve => {
     sheet.open(el => {
-      el.innerHTML = frame(esc(title), `<div class="list" role="radiogroup">${options.map((o, i) => radio(o.value === current, esc(o.label), act('pick', { i }), { s: o.hint ? esc(o.hint) : '' })).join('')}</div>`);
+      el.innerHTML = frame(esc(title), `<div class="list" role="radiogroup" aria-label="${esc(title)}">${options.map((o, i) => radio(o.value === current, esc(o.label), act('pick', { i }), { s: o.hint ? esc(o.hint) : '' })).join('')}</div>`);
       acts(el, { pick: d => { resolve(options[Number(d.i)].value); sheet.close(); } });
       requestAnimationFrame(() => el.querySelector('.lrow.on')?.scrollIntoView({ block: 'center' }));
     }, { onClose: () => resolve(null) });

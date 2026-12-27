@@ -5,7 +5,7 @@
 import * as store from '../data/store.js';
 import { GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa, faDigits } from '../lib/fa.js';
-import { sheet, toast, confirmBox, frame } from './dom.js';
+import { sheet, toast, confirmBox, frame, say } from './dom.js';
 import { ic, act, acts, paint, rk, row, go, cta, check, fld, err } from './kit.js';
 import { bindEstimate, estimateBtn } from './logFood.js';
 import { unitFields, bindUnitFields } from './units.js';
@@ -43,7 +43,7 @@ export function bankPage(root, { header, fresh }) {
     clear: () => { query = input.value = ''; list(); input.focus({ preventScroll: true }); },
     new: () => openFoodForm(),
     food: d => { const f = store.get().foods.find(x => x.id === d.id); if (f) openFoodForm(f); },
-  }, { q: v => { query = v; list(); } });
+  }, { q: v => { query = v; list(); if (v.trim()) say(`${fa(root.querySelectorAll('[data-list] [data-act=food]').length)} غذا`); } });
   checkShare(() => dispatchEvent(new Event('tanara:redraw')));
 }
 

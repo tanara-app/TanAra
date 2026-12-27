@@ -5,10 +5,10 @@
 import * as store from '../data/store.js';
 import { activityWeek, ACTIVITY_GOAL } from '../domain/stats.js';
 import { phaseOn } from '../domain/targets.js';
-import { fa, parseNum } from '../lib/fa.js';
+import { fa, parseNum, esc } from '../lib/fa.js';
 import { today, addDays, weekStart, relLabel } from '../lib/dates.js';
 import { sheet, toast, frame } from './dom.js';
-import { ic, act, acts, paint, onLeave, cta, chip, kv, fat, pct, rk, safe, err } from './kit.js';
+import { ic, act, acts, paint, onLeave, cta, chip, kv, fat, pct, rk, safe, err, wrongFor } from './kit.js';
 import { cheer } from './mascot.js';
 
 const QUICK = [15, 30, 45, 60, 90], MAX = 1440;
@@ -22,7 +22,7 @@ const MOVE_TIPS = {
   ms: 'با ام‌اس، ورزش منظم به خستگی و قدرت کمک می‌کند. گرما علائم را موقتاً بدتر می‌کند: در هوای خنک یا ساعت خنک روز ورزش کن، آب همراهت باشد و هر وقت خسته شدی استراحت کن.',
   gout: 'در روزهای حمله‌ی نقرس به مفصل دردناک استراحت بده و بعد کم‌کم برگرد؛ موقع ورزش آب کافی بنوش.',
 };
-const goalOn = day => ACTIVITY_GOAL[phaseOn(store.profile(), day)] || 150;
+export const goalOn = day => ACTIVITY_GOAL[phaseOn(store.profile(), day)] || 150;
 
 const openWhy = day => sheet.open(el => {
   const g = goalOn(day);
@@ -43,8 +43,8 @@ export function openActivity(on = today()) {
       const week = activityWeek(store.get().activity, weekStart(day)), now = week - was + (ok ? n : text.trim() ? was : 0);
       paint(el, frame('تحرک', `<div class="share">${kv(weekStart(day) === weekStart(t) ? 'این هفته' : 'آن هفته', `<b>${fa(now)}</b> از ${fa(g)} دقیقه`)}${fat(pct(now, g))}</div>
         ${(store.profile()?.conditions || []).map(c => MOVE_TIPS[c]).filter(Boolean).map(x => safe('', x)).join('')}
-        <div class="stack ${wrong ? 'bad' : ''}" style="gap:8px"><input class="in big-in" inputmode="numeric" enterkeyhint="done" autocomplete="off" data-in="min" aria-label="دقیقه‌ی تحرک" placeholder="دقیقه" value="${text}">${err(wrong ? 'تعداد دقیقه را درست وارد کن' : '')}</div>
-        <div class="chips eq">${QUICK.map(q => chip(n === q, fa(q), act('q', { v: q }))).join('')}</div>`,
+        <div class="stack ${wrong ? 'bad' : ''}" style="gap:8px"><input class="in big-in" inputmode="numeric" enterkeyhint="done" autocomplete="off" data-in="min" aria-label="دقیقه‌ی تحرک"${wrongFor(wrong, 'min')} placeholder="دقیقه" value="${esc(text)}">${err(wrong ? 'تعداد دقیقه را درست وارد کن' : '', 'min')}</div>
+        <div class="chips eq">${QUICK.map(q => chip(n === q, fa(q), `${act('q', { v: q })} aria-label="${fa(q)} دقیقه"`)).join('')}</div>`,
       cta(was ? 'ذخیره' : 'ثبت', act('save'), !ready),
       { sub: `<div class="dayp"><button class="mini" ${act('day', { by: -1 })} aria-label="روز قبل">${ic.r}</button><b>${relLabel(day)}</b><button class="mini" ${act('day', { by: 1 })} aria-label="روز بعد" ${day === t ? 'disabled' : ''}>${ic.l}</button></div>`, end: rk(ic.help, 'چقدر تحرک خوب است؟', act('why')) }));
     };

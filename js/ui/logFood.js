@@ -20,7 +20,7 @@ export const estimateBtn = () => (aiAvailable() ? '<div data-ai></div>' : '');
 */
 export function openCustom({ day, meal, meals, query = '', code = null, done = null, onSaved = null }) {
   let cur = meal, veg = false, keep = !!code, category = null, amount = null;
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     el.innerHTML = frame('غذای دلخواه', `<form class="stack" novalidate>${fld('اسم غذا', 'name', code ? '' : query)}${code ? barcodeBox(code) : ''}${estimateBtn()}
         ${unitFields({ unit: 'پرس', grams: 300, kcal: '', protein: '' })}</form><div data-amount></div><div data-err></div>
         <div class="list">${check(veg, 'جزو وعده‌ی سبزی حساب شود', act('veg'))}${check(keep, 'به بانک غذا هم اضافه شود', act('keep'), { s: code ? 'دفعه‌ی بعد با همین بارکد می‌آید' : '' })}</div>`,
@@ -52,7 +52,7 @@ export function openCustom({ day, meal, meals, query = '', code = null, done = n
     acts(el, {
       veg: () => { veg_.checked = !veg; },
       keep: () => { keep = !keep; tick('keep', keep); },
-      pickmeal: async () => { const v = await pickMeal(meals, cur); if (v) { cur = v; el.querySelector('.mealb').outerHTML = mealChip(meals[cur]); } },
+      pickmeal: async () => { const v = await pickMeal(meals, cur); if (v) { cur = v; ctx.dirty = true; el.querySelector('.mealb').outerHTML = mealChip(meals[cur]); } },
       save,
     }, { name: () => says('') });
     if (!code) setTimeout(() => (query ? F.grams : F.name).focus({ preventScroll: true }), 60);

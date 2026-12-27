@@ -164,7 +164,7 @@ function openEditor(old = null) {
   let blob = null, preview = null; // a newly picked photo, not uploaded yet
   let noPhoto = false, bad = '', busy = false;
 
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const val = n => el.querySelector(`[name=${n}]`)?.value;
     // what is in the fields now; false: a day the calendar does not have
     const read = () => {
@@ -229,10 +229,12 @@ function openEditor(old = null) {
         if (blob && d.kind !== 'quote') {
           busy = true; draw();
           try { path = await store.uploadImage(blob); } catch (x) { busy = false; return fail(`up:${x.message}`); }
+          // closed meanwhile, and told «ذخیره نشد»: it waits as it was for «برگردان»
+          if (!sheet.has(ctx)) { busy = false; d.image_path = path; blob = null; draw(); return; }
         }
         if (preview) URL.revokeObjectURL(preview);
         store.saveMotivation({ ...d, note: d.kind === 'event' ? d.note : '', image_path: path });
-        sheet.close();
+        sheet.close(ctx);
         toast('ذخیره شد');
       },
     });

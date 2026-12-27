@@ -28,7 +28,8 @@ export const ic = {
   l: I('<path d="m15 5-7 7 7 7"/>', 20),
   d: I('<path d="m5 9 7 7 7-7"/>', 18),
   x: I('<path d="M6 6l12 12M18 6 6 18"/>', 20),
-  plus: I('<path d="M12 5v14M5 12h14"/>'),
+  // «+ دارو» is read «افزودن دارو»; a key that has a name of its own keeps that
+  plus: I('<path d="M12 5v14M5 12h14"/>').replace('aria-hidden="true"', 'role="img" aria-label="افزودن"'),
   minus: I('<path d="M5 12h14"/>'),
   check: I('<path d="m5 12 5 5 9-10"/>', 18),
   warn: I('<path d="M12 4 2.5 20h19z"/><path d="M12 10v5M12 17.6v.1"/>', 26),
@@ -85,7 +86,9 @@ export const ic = {
 export function acts(el, clicks = {}, inputs = {}) {
   el.onclick = e => {
     const b = e.target.closest('[data-act]');
-    if (b && el.contains(b) && !b.disabled) clicks[b.dataset.act]?.(b.dataset, b, e);
+    if (!b || !el.contains(b) || b.disabled) return;
+    clicks[b.dataset.act]?.(b.dataset, b, e);
+    if (b.dataset.act === 'save') el.querySelector('[aria-invalid=true]')?.focus(); // not saved: to the field that is wrong
   };
   el.oninput = e => { const k = e.target.dataset?.in; if (k) inputs[k]?.(e.target.value, e.target); };
 }
@@ -93,8 +96,8 @@ export function acts(el, clicks = {}, inputs = {}) {
 // the same button after a redraw: the one that carries the same data
 export function same(root, data) {
   const keys = Object.keys(data);
-  if (!data.act && !data.in && !data.go) return null;
-  return [...root.querySelectorAll('[data-act], [data-in], [data-go]')].find(x => keys.every(k => x.dataset[k] === data[k])) || null;
+  if (!['act', 'in', 'go', 'up', 'close'].some(k => k in data)) return null;
+  return [...root.querySelectorAll('[data-act], [data-in], [data-go], [data-up], [data-close]')].find(x => keys.every(k => x.dataset[k] === data[k])) || null;
 }
 
 /*
@@ -115,9 +118,40 @@ export function onLeave(el, fn) {
   });
 }
 
+/*
+  The field being written in stays the very same element, and only what lies around it is new: another one in its place would cut
+  the phone's keyboard off in the middle of a word. False when what is drawn has no such field in the same place.
+*/
+function around(el, live, html) {
+  const box = document.createElement('div'), up = (n, top) => { const xs = []; for (; n !== top; n = n.parentNode) xs.unshift(n); return xs; };
+  box.innerHTML = html;
+  const next = same(box, live.dataset);
+  if (!next) return false;
+  const now = up(live, el), then = up(next, box), text = next.value;
+  if (now.length !== then.length || now.some((n, i) => n.tagName !== then[i].tagName)) return false;
+  now.forEach((n, i) => {
+    const m = then[i];
+    for (const { name } of [...n.attributes]) if (!m.hasAttribute(name)) n.removeAttribute(name);
+    for (const { name, value } of [...m.attributes]) if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+    while (n.previousSibling) n.previousSibling.remove();
+    while (n.nextSibling) n.nextSibling.remove();
+    while (m.previousSibling) n.parentNode.insertBefore(m.previousSibling, n.parentNode.firstChild);
+    while (m.nextSibling) n.parentNode.append(m.nextSibling);
+  });
+  if (live.value !== text) live.value = text;
+  return true;
+}
+// Where the keyboard and a screen reader go when what they were on is gone: the sheet itself, or the page's name.
+export function toTop(root) {
+  const to = root.closest('[role=dialog], [role=alertdialog]') || root.querySelector('h1');
+  if (to?.matches('h1')) to.tabIndex = -1;
+  to?.focus({ preventScroll: true });
+}
+
 // Draws again without taking the finger's place away: the scroll of a sheet, the focused button or field and its cursor.
 export function paint(el, html) {
-  const live = el.contains(document.activeElement) ? document.activeElement : null;
+  const live = el !== document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+  if (live?.matches('input, textarea') && around(el, live, html)) return;
   const at = live && { data: { ...live.dataset }, sel: live.matches('input:not([type=time]):not([type=date]), textarea') ? [live.selectionStart, live.selectionEnd] : null };
   const y = el.querySelector('.sb')?.scrollTop || 0;
   painting = true;
@@ -125,8 +159,9 @@ export function paint(el, html) {
   painting = false;
   const sb = el.querySelector('.sb');
   if (sb && y) sb.scrollTop = y;
-  const next = at && same(el, at.data);
-  if (!next) return;
+  if (!at) return;
+  const next = same(el, at.data);
+  if (!next || next.disabled) { toTop(el); return; }
   next.focus({ preventScroll: true });
   if (at.sel) try { next.setSelectionRange(...at.sel); } catch { /* a number field has no cursor to set */ }
 }
@@ -155,11 +190,13 @@ export const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span><
 /* ---------------- fields and messages ---------------- */
 
 // plain text only: a message can carry a unit or a name somebody typed
-export const err = t => (t ? `<p class="err" role="alert">${ic.warn}<span>${esc(t)}</span></p>` : '');
+// id: the field it is about says so (see wrongFor)
+export const err = (t, id = '') => (t ? `<p class="err" role="alert"${id ? ` id="e-${id}"` : ''}>${ic.warn}<span>${esc(t)}</span></p>` : '');
+export const wrongFor = (bad, id) => (bad ? ` aria-invalid="true" aria-describedby="e-${id}"` : '');
 export const fld = (label, name, value = '', { ph = '', mode = 'text', area = false, opt = '', bad = '', cls = '', max = '', a = '' } = {}) => `<label class="f ${bad ? 'bad' : ''} ${cls}"><span>${label}${opt ? ` · ${opt}` : ''}</span>${area
-  ? `<textarea data-in="${name}" name="${name}" placeholder="${ph}"${max ? ` maxlength="${max}"` : ''}${attr(a)}>${esc(value)}</textarea>`
-  : `<input data-in="${name}" name="${name}" inputmode="${mode}" autocomplete="off" placeholder="${ph}" value="${esc(value)}"${max ? ` maxlength="${max}"` : ''}${attr(a)}>`}${bad ? err(bad) : ''}</label>`;
-export const sel = (label, value, a = '') => `<div class="f"><span>${label}</span><button type="button" class="sel"${attr(a)}><span>${value}</span>${ic.d}</button></div>`;
+  ? `<textarea data-in="${name}" name="${name}" placeholder="${ph}"${max ? ` maxlength="${max}"` : ''}${wrongFor(bad, name)}${attr(a)}>${esc(value)}</textarea>`
+  : `<input data-in="${name}" name="${name}" inputmode="${mode}" autocomplete="off" placeholder="${ph}" value="${esc(value)}"${max ? ` maxlength="${max}"` : ''}${wrongFor(bad, name)}${attr(a)}>`}${err(bad, name)}</label>`;
+export const sel = (label, value, a = '') => `<div class="f"><span>${label}</span><button type="button" class="sel" aria-label="${label}، ${value}"${attr(a)}><span>${value}</span>${ic.d}</button></div>`;
 export const cta = (t, a = '', off = false) => `<button class="cta"${attr(a)}${off ? ' disabled' : ''}>${t}</button>`;
 export const btn = (t, a = '', cls = '') => `<button class="btn ${cls}"${attr(a)}>${t}</button>`;
 export const safe = (title, text) => `<section class="warn" role="note">${ic.warn}<div>${title ? `<strong>${title}</strong>` : ''}<p>${text}</p></div></section>`;

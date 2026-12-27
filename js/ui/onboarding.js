@@ -7,7 +7,7 @@ import { ACTIVITY, CONDITIONS, computeTargets, hasMedicalFlag } from '../domain/
 import { fa, kcal50, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { toast } from './dom.js';
-import { act, acts, btn, check, cta, err, fld, full, ic, kv, paint, radio, safe, seg } from './kit.js';
+import { act, acts, btn, check, cta, err, fld, full, ic, kv, paint, radio, safe, seg, toTop } from './kit.js';
 
 const SEX = [['male', 'مرد'], ['female', 'زن']];
 // Asked of women (it needs an answer): in pregnancy and while breastfeeding the targets change (targets.js).
@@ -75,7 +75,7 @@ function result(d, t, open) {
   return `<h1>هدف‌های تو</h1>${t.hold === 'underweight' ? safe('', 'وزن‌تان برای قدتان کمتر از حد سالم است، برای همین کالری کم نمی‌شود. لطفاً با پزشک مشورت کنید.') : ''}${
     t.hold === 'pregnant' ? safe('', 'در بارداری کالری کم نمی‌شود؛ هدف همان مصرف بدن است. افزایش وزن بارداری را با پزشک یا ماما دنبال کنید.') : ''}${hasMedicalFlag(d) ? DOCTOR : ''}
     <div class="dial mid2 solo"><div class="knob"><b>${kcal50(t.kcal)}</b><span>کالری در روز</span></div></div>
-    <div class="facts"><div><small>${t.proteinMax ? 'حداکثر پروتئین روزانه' : 'پروتئین روزانه'}</small><b>${fa(t.protein)}</b><small>گرم</small></div></div>
+    <div class="facts"><div><small>${t.proteinMax ? 'حداکثر پروتئین، برای کلیه' : 'پروتئین روزانه'}</small><b>${fa(t.protein)}</b><small>گرم</small></div></div>
     ${notes.map(n => `<p class="txt">${n}</p>`).join('')}
     <div class="list"><div><button class="lrow" ${act('how')} aria-expanded="${open}"><span class="grow">چطور حساب شد؟</span><span class="go cv">${ic.d}</span></button>${open ? `<div class="sublist stack how">${how}</div>` : ''}</div></div>
     <p class="sub2">همه‌ی این عددها تخمینی‌اند و کالری‌ها به نزدیک‌ترین ۵۰ گرد شده‌اند.</p>`;
@@ -99,7 +99,7 @@ export function renderOnboarding(root, onDone) {
     page.scrollTop = y;
     root.querySelector('form')?.addEventListener('submit', e => { e.preventDefault(); next(); });
   }
-  const move = to => { step = to; bad = null; root.innerHTML = ''; draw(false); };
+  const move = to => { step = to; bad = null; root.innerHTML = ''; draw(false); toTop(root); };
   function next() {
     for (const k of ['age', 'heightCm', 'weightKg', 'waistCm']) { const n = parseNum(typed[k]); d[k] = Number.isNaN(n) ? null : n; }
     d.medications = (typed.medications || '').trim();

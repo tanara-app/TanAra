@@ -13,7 +13,8 @@ import { fa, signed } from '../lib/fa.js';
 import { today, addDays, diffDays, weekStart, faDM, faDMY, faFull, jParts, fromJalali, J_MONTHS } from '../lib/dates.js';
 import { ic, act, acts, go, head, rk, seg, cta, safe, empty, paint, chart } from './kit.js';
 import { openMeasure } from './measure.js';
-import { openActivity } from './activity.js';
+import { openActivity, goalOn } from './activity.js';
+import { targetNews } from './goal.js';
 import { medPages } from './doses.js';
 import { labPages } from './labs.js';
 
@@ -50,8 +51,9 @@ function body(view) {
   let facts;
   if (kg) {
     const rate = rate4w(ws, t), word = paceWord(rate, p, t);
-    facts = fact('از شروع', change) + (keep ? fact('بازه', `${fa(keep - BAND_KG, 1)} تا ${fa(keep + BAND_KG, 1)}`) + fact('نگهداری', maintainWeeks(p, t) >= 4 ? `${fa(Math.floor(maintainWeeks(p, t) / 4.35))} ماه` : `${fa(maintainWeeks(p, t))} هفته`)
-      : fact(`هر هفته${word ? ` · ${word}` : ''}`, rate === null ? '—' : ltr(signed(rate))) + fact('تا هدف', goal && last ? fa(Math.max(0, last.kg - goal), 1) : '—'));
+    const pace = fact(`هر هفته${word ? ` · ${word}` : ''}`, rate === null ? '—' : ltr(signed(rate)));
+    facts = keep ? fact('بازه', `${fa(keep - BAND_KG, 1)} تا ${fa(keep + BAND_KG, 1)}`) + fact('نگهداری', maintainWeeks(p, t) >= 4 ? `${fa(Math.floor(maintainWeeks(p, t) / 4.35))} ماه` : `${fa(maintainWeeks(p, t))} هفته`) + pace
+      : fact('از شروع', change) + pace + fact('تا هدف', goal && last ? fa(Math.max(0, last.kg - goal), 1) : '—');
   } else {
     const r = last ? waistToHeight(last.kg, p.heightCm) : null;
     facts = fact('از شروع', change) + fact(`کمر به قد${r && r < WHTR_GOAL ? ' · سالم' : ''}`, r ? fa(r, 2) : '—', r && r >= WHTR_GOAL ? `هدف زیر ${fa(WHTR_GOAL, 1)}` : '');
@@ -59,13 +61,13 @@ function body(view) {
   // on a month the goal is far off the paper; the scale of the longer ones reaches down to it
   const draw = kg ? trend(ws, { days, goal: range === '1m' ? null : goal, band: keep ? [keep - BAND_KG, keep + BAND_KG] : null, none: 'برای دیدن نمودار، دست‌کم دو روز وزن ثبت کن.', label: `نمودار وزن${last ? `، حالا ${fa(last.kg, 1)} کیلو` : ''}${goal ? `، هدف ${fa(goal, 1)}` : ''}` })
     : trend(cs, { days, avg: 1, none: 'برای دیدن نمودار، دست‌کم دو بار دور کمر را ثبت کن.', label: `نمودار دور کمر${last ? `، حالا ${fa(last.kg, 1)} سانتی‌متر` : ''}` });
-  const act7 = activityWeek(s.activity, weekStart(t)), meds = doseList(p).filter(m => m.on).length, lab = sheetsOf(s.ai_notes)[0];
+  const newT = targetNews(p, t), act7 = activityWeek(s.activity, weekStart(t)), meds = doseList(p).filter(m => m.on).length, lab = sheetsOf(s.ai_notes)[0];
   const tile = (icon, title, v, a) => `<button class="plate tile vt" ${a}>${icon}<span>${title}${v ? `<b>${v}</b>` : ''}</span></button>`;
   paint(view, `${head('بدن', { back: false, end: rk(ic.hist, 'ثبت‌های قبلی', go('history')) })}<div class="cols"><div class="stack">${rapid ? safe('سرعت کاهش وزن زیاد است', `سه هفته‌ی پشت‌سرهم بیشتر از ${fa(rapid.perWeek, 1)} کیلو در هفته کم کرده‌اید. لطفاً با پزشک‌تان مشورت کنید.`) : ''}<section class="glass" aria-label="نمودار">
       <div class="row"><div class="now-n grow"><b>${last ? fa(last.kg, 1) : '—'}</b><span>${kg ? 'کیلو' : 'سانت'}</span></div>${seg('what', [['kg', 'وزن'], ['cm', 'کمر']], what, 'نمودار', 'sm')}</div>
       ${draw}${seg('range', RANGES, range, 'بازه‌ی نمودار')}<div class="facts">${facts}</div></section>
-    ${cta('ثبت وزن و کمر', act('weigh'))}</div>
-    <div class="tiles t3">${tile(ic.run, 'تحرک', act7 ? `${fa(act7)} دقیقه` : '', act('move'))}${tile(ic.pill, 'دارو', meds ? `${fa(meds)} دارو` : '', go('meds'))}${tile(ic.tube, 'آزمایش', lab ? faDM(lab.day) : '', go('labs'))}</div></div>`);
+    ${cta('ثبت وزن و کمر', act('weigh'))}${newT ? `<button class="plate linkrow" ${go('energy')}>${ic.flame}<b class="grow">هدف کالری تازه<small>${newT}</small></b><span class="go">${ic.l}</span></button>` : ''}</div>
+    <div class="tiles t3">${tile(ic.run, 'تحرک', `${fa(act7)} از ${fa(goalOn(t))} دقیقه`, act('move'))}${tile(ic.pill, 'دارو', meds ? `${fa(meds)} دارو` : '', go('meds'))}${tile(ic.tube, 'آزمایش', lab ? faDM(lab.day) : '', go('labs'))}</div></div>`);
   acts(view, {
     what: d => { what = d.v; body(view); },
     range: d => { range = d.v; body(view); },

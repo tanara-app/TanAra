@@ -10,7 +10,7 @@
 import * as store from '../data/store.js';
 import { esc, faDigits, fa } from '../lib/fa.js';
 import { iso, addDays, weekStart, range, jParts, fromJalali, J_MONTHS, faDM, faFull } from '../lib/dates.js';
-import { sheet, toast, frame, confirmBox } from './dom.js';
+import { sheet, toast, frame, confirmBox, settleInert } from './dom.js';
 import { ic, act, acts, go, paint, head, rk, row, empty, cta, btn, fld, err, check as tickRow, tog } from './kit.js';
 import { back } from './nav.js';
 import { pickTime } from './pickTime.js';
@@ -79,19 +79,27 @@ function stopSound() { sound?.(); sound = null; }
 /* ---------------- the alarm ---------------- */
 
 let ring = null; // { el, sig, off }: off = the ones they took the tick from («همین ۲ را خوردم»)
-function closeRing() { stopSound(); ring?.el.remove(); ring = null; }
+function closeRing() {
+  stopSound();
+  if (!ring) return;
+  const { el, from } = ring;
+  el.remove();
+  ring = null;
+  settleInert();
+  if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
+}
 
 function drawRing(items) {
   const sig = items.map(o => o.key).join();
   if (ring?.sig === sig) return;
   const fresh = !ring || items.some(o => !ring.sig.includes(o.key));
   if (!ring) {
-    ring = { el: document.createElement('div'), on: new Set() };
+    ring = { el: document.createElement('div'), on: new Set(), from: document.activeElement };
     ring.el.className = 'fullp alarm';
     ring.el.setAttribute('role', 'alertdialog');
-    ring.el.setAttribute('aria-modal', 'true');
     ring.el.setAttribute('aria-label', 'زنگ دارو و مکمل');
     document.body.appendChild(ring.el);
+    settleInert();
   }
   ring.sig = sig;
   const el = ring.el, many = items.length > 1;
@@ -153,7 +161,8 @@ const redraw = () => window.dispatchEvent(new Event('tanara:redraw'));
 
 function meds(view, arg, fresh) {
   const l = list(), when = d => (d.on ? `${daysText(d.days)} · ${d.times.map(x => esc(faDigits(x.at))).join('، ')}` : 'خاموش');
-  if (fresh && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
+  // asked again until known: the first medicine is added after the page has opened
+  if ((fresh || here === null) && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
   paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.bell, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
     ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این گوشی خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
     ${cta(`${ic.plus}دارو`, act('edit'))}<div class="list">${l.map(d => row(d.on ? ic.pill : ic.pause, esc(d.name), { s: when(d), a: act('edit', { id: d.id }), cls: d.on ? '' : 'off' })).join('')}</div>`}</div>`);
@@ -173,16 +182,17 @@ const ERR = { name: 'اسمش را بنویس', days: 'دست‌کم یک روز
 
 export function openDoseForm(d = null) {
   let name = d?.name || '', amount = d?.amount || '', days = [...(d?.days || EVERY_DAY)], times = d ? d.times.map(t => t.at) : ['08:00'], on = d?.on ?? true, left = false;
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     const draw = () => paint(el, frame(d ? esc(d.name) : 'داروی تازه', `${fld('اسم', 'name', name, { ph: 'مثلاً کراتین', max: 60, bad: left && !name.trim() ? ERR.name : '' })}${fld('مقدار', 'amount', amount, { ph: 'مثلاً ۵ گرم', max: 40 })}
       <div class="f"><span>روزها</span>${days7('day', days, false)}${err(days.length ? '' : ERR.days)}</div>
       <div class="f"><span>ساعت</span><div class="chips">${times.map((t, i) => `<span class="chip two"><button type="button" ${act('time', { i })} aria-label="ساعت ${esc(faDigits(t))}، تغییر">${esc(faDigits(t))}</button>${times.length > 1 ? `<button type="button" class="xx" ${act('drop', { i })} aria-label="برداشتن ${esc(faDigits(t))}">${ic.x}</button>` : ''}</span>`).join('')}${times.length < TIMES_MAX ? `<button type="button" class="chip" ${act('more')} aria-label="یک ساعت دیگر">${ic.plus}</button>` : ''}</div></div>
       ${d ? `<div class="list">${tog(on, 'روشن', act('on'))}</div>` : ''}`, cta('ذخیره', act('save'), !name.trim() || !days.length), { end: d ? rk(ic.trash, 'حذف', act('del')) : '' }));
     acts(el, {
       day: x => { const n = Number(x.v); days = days.includes(n) ? days.filter(y => y !== n) : [...days, n]; draw(); },
-      time: async x => { const i = Number(x.i), t = await pickTime(times[i]); if (t) { times[i] = t; times = [...new Set(times)].sort(); draw(); } },
+      time: async x => { const i = Number(x.i), t = await pickTime(times[i]); if (t) { ctx.dirty = true; times[i] = t; times = [...new Set(times)].sort(); draw(); } },
       drop: x => { times.splice(Number(x.i), 1); draw(); },
       more: () => {
+        ctx.dirty = true;
         // eight hours after the last one, or the first free hour
         const h = Number(times[times.length - 1].slice(0, 2));
         times.push([8, ...Array(24).keys()].map(k => `${String((h + k) % 24).padStart(2, '0')}:00`).find(x => !times.includes(x)));

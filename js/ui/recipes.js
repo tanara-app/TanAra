@@ -17,7 +17,7 @@ import { ic, act, acts, paint, head, rk, row, go, cta, btn, fld, kv, check, err,
 import { back } from './nav.js';
 import { cheer } from './mascot.js';
 import { mountAmount } from './units.js';
-import { dayState } from './day.js';
+import { dayState, fastNow } from './day.js';
 import { mealChip, pickMeal } from './meal.js';
 import { ask, aiAvailable } from '../ai/hooshvareh.js';
 import { pickForShopping } from './shopping.js';
@@ -46,8 +46,10 @@ export function flag(input, text) {
   const f = input.closest('.f'), old = f.querySelector('.err');
   old?.remove();
   f.classList.add('bad');
-  f.insertAdjacentHTML('beforeend', err(text));
-  input.addEventListener('input', () => { f.classList.remove('bad'); f.querySelector('.err')?.remove(); }, { once: true });
+  f.insertAdjacentHTML('beforeend', err(text, input.name));
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', `e-${input.name}`);
+  input.addEventListener('input', () => { f.classList.remove('bad'); f.querySelector('.err')?.remove(); ['aria-invalid', 'aria-describedby'].forEach(a => input.removeAttribute(a)); }, { once: true });
   input.focus({ preventScroll: true });
   f.scrollIntoView({ block: 'center' });
 }
@@ -90,10 +92,8 @@ export function recipePage(root, id, fresh) {
 
 function openCooked(r) {
   const D = dayState(today());
-  let meal = mealToLog(mealHoursOf(store.profile()));
-  // a fasting day has only سحری, افطار and شام: the one for this hour
-  if (!D.meals[meal]) { const h = new Date().getHours(); meal = h < 12 ? 'breakfast' : h < 20 ? 'snack2' : 'dinner'; }
-  sheet.open(el => {
+  let meal = D.fast ? fastNow() : mealToLog(mealHoursOf(store.profile()));
+  sheet.open((el, ctx) => {
     el.innerHTML = frame('چقدر خوردی؟', `<div data-amount></div><div class="share" data-share></div>${fld('وزن کل غذای پخته (گرم)', 'cooked', num(r.cookedGrams), { ph: 'منهای وزن خود قابلمه', opt: 'اختیاری', mode: 'numeric' })}`, cta('ثبت', act('save')), { sub: mealChip(D.meals[meal]) });
     const input = el.querySelector('[name=cooked]');
     const cooked = () => { const n = parseNum(input.value); return n > 0 ? Math.round(n) : null; };
@@ -106,7 +106,7 @@ function openCooked(r) {
     };
     const amount = mountAmount(el.querySelector('[data-amount]'), () => perUnit({ ...r, cookedGrams: cooked() }), { qty: 1, grams: false }, share);
     acts(el, {
-      pickmeal: async () => { const v = await pickMeal(D.meals, meal); if (v) { meal = v; el.querySelector('.mealb').outerHTML = mealChip(D.meals[meal]); amount.refresh(); } },
+      pickmeal: async () => { const v = await pickMeal(D.meals, meal); if (v) { meal = v; ctx.dirty = true; el.querySelector('.mealb').outerHTML = mealChip(D.meals[meal]); amount.refresh(); } },
       save: () => {
         if (!amount.get().qty) return;
         const now = recipes().find(x => x.id === r.id) || r, saved = cooked() !== (now.cookedGrams || null) ? saveRecipe({ ...now, cookedGrams: cooked() }) : now;
@@ -131,7 +131,7 @@ export function openRecipeForm(recipe = null) {
   if (!units.includes(r.unit)) units.push(r.unit);
   let veg = !!r.is_veg, bank = !recipe || !!bankFood(recipe);
 
-  sheet.open(el => {
+  sheet.open((el, ctx) => {
     el.innerHTML = frame(recipe ? 'ویرایش رسپی' : 'رسپی تازه', `<form class="stack" novalidate>${fld('اسم غذا', 'name', r.name)}
         <h3 class="h">مواد، برای کل قابلمه (وزن خام، روغن یادت نرود)</h3><div class="stack" data-rows></div><div><button type="button" class="chip" ${act('more')}>${ic.plus}ماده</button></div><div data-err></div>
         <div class="two2"><label class="f"><span>با چه واحدی می‌کشی؟</span><select name="unit">${units.map(u => `<option value="${esc(u)}" ${u === r.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}<option value="${OTHER}">واحد دیگر…</option></select></label>${fld('<span data-sl></span>', 'servings', num(r.servings, 1), { mode: 'decimal' })}</div>
@@ -202,8 +202,8 @@ export function openRecipeForm(recipe = null) {
     form.onsubmit = e => e.preventDefault(); // the keyboard's «برو» in a long form saves nothing by accident
     F.unit.addEventListener('change', () => { sum(); if (F.unit.value === OTHER) F.unitOther.focus(); });
     acts(el, {
-      more: () => { rows.push(blank()); drawRows(); box.lastElementChild.querySelector('input').focus(); },
-      rm: d => { rows.splice(Number(d.n), 1); if (!rows.length) rows.push(blank()); drawRows(); },
+      more: () => { ctx.dirty = true; rows.push(blank()); drawRows(); box.lastElementChild.querySelector('input').focus(); },
+      rm: d => { ctx.dirty = true; rows.splice(Number(d.n), 1); if (!rows.length) rows.push(blank()); drawRows(); },
       est: d => estimate(Number(d.n)),
       veg: (d, b) => { veg = !veg; tick(b, veg); },
       bank: (d, b) => { bank = !bank; tick(b, bank); },
