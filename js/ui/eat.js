@@ -21,7 +21,7 @@ import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, frame, say } from './dom.js';
 import { ic, act, acts, cta, btn, paint, sick, overSaid, kv, chip } from './kit.js';
 import { amountLabel, amountText, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
-import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
+import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet, shareWith } from '../domain/portion.js';
 import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
 import { COMBOS } from '../data/combos.js';
@@ -212,7 +212,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     if (!picked.length) { from = null; fit = false; was = null; return drawPick(); }
     const { state, b, budget, app, r, now, views } = plate(), avoid = avoidOf(), had = state.itemsOf(cur), n = picked.length;
     const sum = (xs, k) => xs.reduce((a, x) => a + (Number(x?.[k]) || 0), 0), carbs = f => foodNutr(f)?.c ?? 0;
-    const hadK = Math.round(sum(had, 'kcal')), kcal = Math.round(sum(views, 'kcal')), share = budget + hadK, over = kcal > budget + OVER;
+    const hadK = Math.round(sum(had, 'kcal')), kcal = Math.round(sum(views, 'kcal')), share = shareWith(state.standing(cur), budget), over = kcal + hadK > share + OVER;
     const hadC = b.carbMax == null ? 0 : had.reduce((a, e) => { const f = foodOf(e.food_id), g = f && (e.unit === GRAM ? Number(e.qty) / (Number(f.grams) || 1) : e.unit === f.unit2 ? Number(e.qty) * unitsIn(f, 'u2') : Number(e.qty)); return a + (f ? carbs(f) * g : 0); }, 0);
     const c = picked.reduce((a, f, i) => a + carbs(f) * (views[i]?.units || 0), hadC), cTop = b.carbMax == null ? null : b.carbMax + hadC, cOver = fit ? r.carbOver : cTop != null && c > cTop + 2;
     const hadP = sum(had, 'protein'), p = sum(views, 'protein') + hadP, pTop = b.proteinMax ?? null, pGoal = pTop ?? b.proteinMin ?? null, pOver = pTop != null && p - hadP > pTop + 0.5;

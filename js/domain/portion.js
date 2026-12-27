@@ -498,6 +498,9 @@ export function mealStanding(entries, day, meal, target, shares = MEAL_SHARES, n
   const passed = eaten <= 0 && now != null && !entries.some(e => e.day === day && e.meal === meal) && !openMeals(entries, day, shares, now).includes(meal);
   return { eaten, share, over: eaten > share + TOL, ...(passed ? { passed } : {}) };
 }
+// The share shown while more is being added to a meal: what it has had and the room left for it (`room`, from mealBudget). One already
+// past its share keeps that share, the number on its card, so that the part over it is told in full (2026-12-27).
+export const shareWith = (st, room) => (st.over ? st.share : st.eaten + room);
 
 // The five meals of the rebuilt «امروز» (meals.js): each snack its own part.
 export const MEAL_SHARES5 = { breakfast: 0.25, snack1: 0.1, lunch: 0.3, snack2: 0.1, dinner: 0.25 };

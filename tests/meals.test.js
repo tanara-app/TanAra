@@ -1,6 +1,6 @@
 import { suite, test, eq, ok } from './harness.js';
 import { baseMeal, mealLabel, meal5, MEALS5, mealToLog, mealNow, mealHoursOf, mealHoursOk, misplaced } from '../js/domain/meals.js';
-import { mealStanding, MEAL_SHARES5, mealShares5From } from '../js/domain/portion.js';
+import { mealStanding, shareWith, MEAL_SHARES5, mealShares5From } from '../js/domain/portion.js';
 import { frequentFoods } from '../js/domain/stats.js';
 import { dayFromMidnight } from '../js/domain/plan.js';
 import { dayAt, setFastingDay } from '../js/lib/dates.js';
@@ -80,6 +80,8 @@ suite('meals', () => {
     const es = [{ day, meal: 'snack1', kcal: 150 }];
     eq(mealStanding(es, day, 'snack1', 2000, MEAL_SHARES5), { eaten: 150, share: 200, over: false });
     eq(mealStanding(es, day, 'snack2', 2000, MEAL_SHARES5).eaten, 0);
+    eq(shareWith({ eaten: 1960, share: 1200, over: true }, 0), 1200, 'adding to a meal past its share: the share of its card');
+    eq(shareWith({ eaten: 300, share: 600, over: false }, 350), 650, 'else what it has had and the room left');
     eq(mealShares5From({ breakfast: 0.3, snack1: 0.08, lunch: 0.3, snack2: 0.07, dinner: 0.25 }), { breakfast: 0.3, snack1: 0.08, lunch: 0.3, snack2: 0.07, dinner: 0.25 });
   });
 
