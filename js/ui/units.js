@@ -11,7 +11,7 @@
 */
 import { UNITS, UNIT_GRAMS, GRAM } from '../data/seedFoods.js';
 import { fa, parseNum, esc, qtyLabel } from '../lib/fa.js';
-import { icon } from './dom.js';
+import { ic, act, acts, paint } from './kit.js';
 
 const OTHER = '__other';
 const r1 = x => Math.round(x * 10) / 10;
@@ -36,7 +36,9 @@ export const amountLabel = (qty, unit) => `${unit === GRAM ? fa(Math.round(qty))
 
 /* ---------------- unit / weight / calorie fields ---------------- */
 
-export function unitFields(f, { kcalLabel = 'کالری' } = {}) {
+const field = (label, name, value, a = '', mode = 'decimal', attr = '') => `<label class="f" ${attr}><span>${label}</span><input name="${name}" inputmode="${mode}" autocomplete="off" value="${value}" ${a}></label>`;
+// `second`: the food's second unit too; without it the fields are there but hidden, so what a food has is kept
+export function unitFields(f, { second = false } = {}) {
   const unit = f.unit || 'کفگیر';
   const known = UNITS.includes(unit);
   const per100 = unit === GRAM;
@@ -47,33 +49,24 @@ export function unitFields(f, { kcalLabel = 'کالری' } = {}) {
   const g2 = u2 && Number(f.grams2) > 0 ? fa(r1(f.grams2), 1) : '';
   const units2 = UNITS.filter(u => u !== GRAM);
   return `
-    <div class="row gap unit-row">
-      <label class="field grow"><span>واحد خانگی</span>
+    <div class="two2"><label class="f"><span>واحد</span>
         <select name="unit">
           ${UNITS.map(u => `<option value="${esc(u)}" ${u === unit ? 'selected' : ''}>${u === GRAM ? 'گرم (وزن‌کردنی)' : esc(u)}</option>`).join('')}
           ${known ? '' : `<option value="${esc(unit)}" selected>${esc(unit)}</option>`}
           <option value="${OTHER}">واحد دیگر…</option>
         </select>
-      </label>
-      <label class="field grow" data-gf ${per100 ? 'hidden' : ''}><span>هر واحد چند گرم؟</span><input name="grams" inputmode="decimal" placeholder="مثلاً ۱۲۰" value="${grams}"></label>
-    </div>
-    <label class="field" data-other hidden><span>اسم واحد</span><input name="unitOther" placeholder="مثلاً قاشق چای‌خوری"></label>
-    <div class="row gap unit-row">
-      <label class="field grow"><span>واحد دوم (اختیاری)</span>
+      </label>${field('هر واحد چند گرم؟', 'grams', grams, '', 'decimal', `data-gf ${per100 ? 'hidden' : ''}`)}</div>
+    ${field('اسم واحد', 'unitOther', '', 'placeholder="مثلاً قاشق چای‌خوری"', 'text', 'data-other hidden')}
+    <div class="two2">${field('<span data-kl>کالری هر واحد</span>', 'kcal', k, '', 'numeric')}${field('<span data-pl>پروتئین (گرم)</span>', 'protein', p)}</div>
+    <div class="two2" ${second ? '' : 'hidden'}><label class="f"><span>واحد دوم</span>
         <select name="unit2">
           <option value="" ${u2 ? '' : 'selected'}>ندارد</option>
           ${units2.map(u => `<option value="${esc(u)}" ${u === u2 ? 'selected' : ''}>${esc(u)}</option>`).join('')}
           ${!u2 || units2.includes(u2) ? '' : `<option value="${esc(u2)}" selected>${esc(u2)}</option>`}
           <option value="${OTHER}">واحد دیگر…</option>
         </select>
-      </label>
-      <label class="field grow" data-g2f ${u2 ? '' : 'hidden'}><span>هر کدام چند گرم؟</span><input name="grams2" inputmode="decimal" placeholder="مثلاً ۴۰۰" value="${g2}"></label>
-    </div>
-    <label class="field" data-other2 hidden><span>اسم واحد دوم</span><input name="unit2Other" placeholder="مثلاً نان کامل"></label>
-    <div class="row gap">
-      <label class="field grow"><span data-kl>${kcalLabel}</span><input name="kcal" inputmode="numeric" placeholder="۰" value="${k}"></label>
-      <label class="field grow"><span data-pl>پروتئین (گرم)</span><input name="protein" inputmode="decimal" placeholder="۰" value="${p}"></label>
-    </div>`;
+      </label>${field('هر کدام چند گرم؟', 'grams2', g2, '', 'decimal', `data-g2f ${u2 ? '' : 'hidden'}`)}</div>
+    ${field('اسم واحد دوم', 'unit2Other', '', 'placeholder="مثلاً نان کامل"', 'text', 'data-other2 hidden')}`;
 }
 
 /*
@@ -105,7 +98,7 @@ export function bindUnitFields(root, F, onChange) {
     other2.hidden = F.unit2.value !== OTHER;
     const per = per100() ? '۱۰۰ گرم' : unitName();
     root.querySelector('[data-kl]').textContent = `کالری هر ${per}`;
-    root.querySelector('[data-pl]').textContent = `پروتئین هر ${per} (گرم)`;
+    root.querySelector('[data-pl]').textContent = 'پروتئین (گرم)';
   };
 
   // the numbers in the boxes, as per-unit values
@@ -213,14 +206,27 @@ const UNIT_PRESETS = [0.5, 1, 1.5, 2, 3];
 const GRAM_PRESETS = [50, 100, 150, 200, 300];
 
 /*
-  The quantity box. base() gives the food's current per-unit values; start is
-  { qty, grams, unit2 } where grams says the amount is in grams and unit2 that it is in the
-  food's second unit. Returns { get, refresh }: get() → { unit, qty, kcal, protein } ready
-  for an entry.
+  The amount: − , a box to type in, + , the unit it is in, and the usual amounts in one tap. Drawn from what it is given;
+  its keys are q (by), mode (v), amt (v) and the field qty, each with `k` (which food).
+  text: what stands in the box; at: the amount as a number (for the ready ones); modes: [[mode, name], …].
 */
-export function mountAmount(box, base, start, { onEditFood } = {}) {
+export function amountEditor({ k, text, at, modes, mode }) {
+  const grams = mode === 'g', wide = modes.length > 2;
+  return `<div class="qed${wide ? ' three' : ''}"><button type="button" class="key step" ${act('q', { k, by: -1 })} aria-label="کمتر">${ic.minus}</button><input inputmode="decimal" enterkeyhint="done" autocomplete="off" data-in="qty" data-k="${k}" aria-label="مقدار" placeholder="؟" value="${esc(text)}"><button type="button" class="key step" ${act('q', { k, by: 1 })} aria-label="بیشتر">${ic.plus}</button>${modes.length > 1
+    ? `<div class="seg">${modes.map(([m, l]) => `<button type="button" ${act('mode', { k, v: m })} aria-pressed="${m === mode}">${esc(l)}</button>`).join('')}</div>` : `<span class="c">${esc(modes[0][1])}</span>`}</div>
+    <div class="chips eq am" role="group" aria-label="مقدارهای آماده">${(grams ? GRAM_PRESETS : UNIT_PRESETS).map(v => `<button type="button" class="chip" ${act('amt', { k, v })} aria-pressed="${at != null && Math.abs(at - v) < 0.005}">${grams ? fa(v) : qtyLabel(v)}</button>`).join('')}</div>`;
+}
+// one press of − or + from an amount (null: nothing yet)
+export const stepped = (n, by, mode) => (mode === 'g' ? (n == null ? 100 : Math.max(5, Math.round((n + by * (n >= 100 ? 25 : 10)) / 5) * 5)) : n == null ? 1 : Math.max(0.25, n + by * 0.5));
+
+/*
+  The amount of one food by itself (an entry, a food typed in, a recipe). base() gives the food's current per-unit
+  values; start is { qty, grams, unit2 } where grams says the amount is in grams and unit2 that it is in the
+  food's second unit. Returns { get, refresh }: get() → { unit, qty, kcal, protein } ready for an entry, qty null while the box is empty.
+*/
+export function mountAmount(box, base, start, onChange) {
   // mode: 'u' the food's unit, 'u2' its second unit, 'g' grams; n holds the amount in each
-  let mode = 'u';
+  let mode = 'u', typed = null;
   const n = { u: 1, u2: 1, g: 100 };
   const b0 = base();
   if (start.unit2 && hasUnit2(b0)) { mode = 'u2'; n.u2 = start.qty; }
@@ -234,76 +240,33 @@ export function mountAmount(box, base, start, { onEditFood } = {}) {
   const gramsIn = (b, m) => (m === 'g' ? 1 : m === 'u2' ? Number(b.grams2) : Number(b.grams));
   const show = v => (mode === 'g' ? fa(Math.round(v)) : fa(v, 2));
 
-  function draw() {
-    const b = base();
-    const ms = modes(b);
-    if (!ms.includes(mode)) { mode = ms[0]; if (mode === 'u') n.u = 1; }
-    const inGrams = mode === 'g';
-    box.innerHTML = `
-      ${ms.length > 1 ? `<div class="seg small" data-mode>
-        ${ms.map(m => `<button type="button" data-v="${m}" class="${m === mode ? 'on' : ''}">با ${esc(name(b, m))}</button>`).join('')}
-      </div>` : ''}
-      <div class="qty-row">
-        <button type="button" class="round" data-step="1" aria-label="بیشتر">${icon.plus}</button>
-        <div class="qty-val"><input inputmode="decimal" aria-label="مقدار" value="${show(n[mode])}"><span data-sub></span></div>
-        <button type="button" class="round" data-step="-1" aria-label="کمتر">${icon.minus}</button>
-      </div>
-      <div class="chips">${(inGrams ? GRAM_PRESETS : UNIT_PRESETS).map(q => `<button type="button" class="chip" data-q="${q}">${inGrams ? fa(q) : qtyLabel(q)}</button>`).join('')}</div>
-      <div class="preview"></div>
-      ${!hasGrams(b) && onEditFood ? '<button type="button" class="link small" data-edit-food>برای ثبت با گرم، بنویس هر واحد چند گرم است</button>' : ''}`;
-    const input = box.querySelector('.qty-val input');
-    box.querySelectorAll('[data-step]').forEach(x => x.onclick = () => {
-      const d = Number(x.dataset.step);
-      if (inGrams) n.g = Math.max(5, Math.round((n.g + d * (n.g >= 100 ? 25 : 10)) / 5) * 5);
-      else n[mode] = Math.max(0.25, n[mode] + d * 0.5);
-      input.value = show(n[mode]);
-      paint();
-    });
-    box.querySelectorAll('[data-q]').forEach(x => x.onclick = () => {
-      n[mode] = Number(x.dataset.q);
-      input.value = show(n[mode]);
-      paint();
-    });
-    input.addEventListener('input', () => {
-      const v = parseNum(input.value);
-      if (!(v > 0)) return;
-      n[mode] = v;
-      paint();
-    });
-    box.querySelector('[data-mode]')?.addEventListener('click', e => {
-      const x = e.target.closest('button[data-v]');
-      if (!x || x.dataset.v === mode) return;
-      const b2 = base();
-      // the same amount, by weight, in the new unit
-      const grams = n[mode] * gramsIn(b2, mode);
-      const to = x.dataset.v;
-      n[to] = to === 'g' ? Math.max(5, Math.round(grams / 5) * 5) : Math.max(0.25, Math.round(grams / gramsIn(b2, to) * 4) / 4);
-      mode = to;
-      draw();
-    });
-    box.querySelector('[data-edit-food]')?.addEventListener('click', onEditFood);
-    paint();
-  }
-
   function get() {
     const b = base();
     // food units in one of the amount's unit
     const per = mode === 'u' ? 1 : gramsIn(b, mode) * perGram(b);
-    const v = n[mode];
-    return { unit: name(b, mode), qty: v, kcal: b.kcal * per * v, protein: b.protein * per * v };
+    const v = typed != null && !(parseNum(typed) > 0) ? null : n[mode];
+    return { unit: name(b, mode), qty: v, kcal: b.kcal * per * (v || 0), protein: b.protein * per * (v || 0) };
   }
-
-  function paint() {
-    const b = base();
+  function draw() {
+    const b = base(), ms = modes(b);
+    if (!ms.includes(mode)) { mode = ms[0]; if (mode === 'u') n.u = 1; }
     const a = get();
-    const sub = box.querySelector('[data-sub]');
-    const w = gramsIn(b, mode);
-    sub.textContent = mode === 'g' ? 'گرم'
-      : `${name(b, mode)}${w > 0 ? ` · حدود ${fa(Math.round(n[mode] * w))} گرم` : ''}`;
-    box.querySelector('.preview').innerHTML = `<b>${fa(Math.round(a.kcal))}</b> کالری · <b>${fa(r1(a.protein), 1)}</b> گرم پروتئین`;
-    box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', Number(c.dataset.q) === n[mode]));
+    paint(box, `${amountEditor({ k: 'one', text: typed ?? show(n[mode]), at: a.qty, modes: ms.map(m => [m, name(b, m)]), mode })}
+      <p class="c sub2"><b class="live">${a.qty && !b.unknown ? fa(Math.round(a.kcal)) : '؟'}</b> کالری · <b class="live">${a.qty && !b.unknown ? fa(r1(a.protein), 1) : '؟'}</b> گرم پروتئین</p>`);
+    onChange?.(a);
   }
-
+  acts(box, {
+    q: d => { n[mode] = stepped(get().qty, Number(d.by), mode); typed = null; draw(); },
+    amt: d => { n[mode] = Number(d.v); typed = null; draw(); },
+    mode: d => {
+      if (d.v === mode) return;
+      // the same amount, by weight, in the new unit
+      const b = base(), grams = n[mode] * gramsIn(b, mode), to = d.v;
+      n[to] = to === 'g' ? Math.max(5, Math.round(grams / 5) * 5) : Math.max(0.25, Math.round(grams / gramsIn(b, to) * 4) / 4);
+      mode = to; typed = null;
+      draw();
+    },
+  }, { qty: v => { typed = v; if (parseNum(v) > 0) n[mode] = parseNum(v); draw(); } });
   draw();
-  return { get, refresh: draw, repaint: paint };
+  return { get, refresh: draw };
 }

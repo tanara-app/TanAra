@@ -7,7 +7,7 @@ import { bindEstimate } from './logFood.js';
 import { foodMeta, unitFields, bindUnitFields } from './units.js';
 import { aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { recipesPanel, recipes } from './recipes.js';
-import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
+import { scanBarcode, barcodeBox, fillFromBarcode } from './barcode.js'; const barcodeIcon = '';
 
 // «رسپی‌ها»: its own page, from its own tile in «بیشتر».
 export function openRecipes(onChange) {

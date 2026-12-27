@@ -258,10 +258,7 @@ export function greetCard() {
   keep();
   const seed = [...`${t}${key}`].reduce((a, c) => a + c.charCodeAt(0), 0);
   const i = seed % g.lines.length;
-  return `<div class="greet" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}">
-    <button type="button" class="greet-face" data-greet-face aria-label="${b.name}"><img src="${face(g.mood)}" alt="" width="60" height="60"></button>
-    <p class="greet-say" data-greet-say><span>${esc(g.lines[i])}</span></p>
-  </div>`;
+  return `<button type="button" class="linkrow quiet talk" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}"><img class="face sm" src="${face(g.mood)}" alt="${b.name}" width="42" height="42"><span class="grow" data-greet-say>${esc(g.lines[i])}</span></button>`;
 }
 
 /*
@@ -281,12 +278,12 @@ function poke(g) {
   const POKES = cur().pokes;
   const i = stage.length > 1 ? pick(stage.filter(n => n !== lastPoke)) : stage[0];
   lastPoke = i;
-  const img = g.querySelector('img'), say = g.querySelector('[data-greet-say] span');
+  const img = g.querySelector('img'), say = g.querySelector('[data-greet-say]');
   g.dataset.mood ??= plainSrc(img);
   g.dataset.line ??= say.textContent;
   img.src = face(POKES[i].mood);
   say.textContent = POKES[i].text;
-  const btn = g.querySelector('[data-greet-face]');
+  const btn = img;
   btn.classList.remove('poked');
   void btn.offsetWidth; // restart the hop
   btn.classList.add('poked');
@@ -322,7 +319,7 @@ let waiting = false;
 export function bindGreet(root) {
   const g = root.querySelector('[data-greet]');
   if (!g) return;
-  g.querySelector('[data-greet-face]').addEventListener('click', () => poke(g));
+  g.onclick = () => poke(g);
   const greet = async () => {
     const now = document.querySelector('[data-greet]');
     if (!now || !soundOn()) return true;

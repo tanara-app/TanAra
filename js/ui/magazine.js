@@ -18,6 +18,9 @@ const meta = a => `${CATS[a.category]} · ${fa(a.minutes)} دقیقه`;
 
 /* ---------------- Today: a new set ---------------- */
 
+// the first article of the newest set they have not opened: { id, title } or null
+export const magLine = () => ARTICLES.find(a => a.added === SET && !isRead(a)) || null;
+
 export function magCard() {
   const set = ARTICLES.filter(a => a.added === SET);
   if (dismissed('mag', SET) || set.some(isRead)) return '';

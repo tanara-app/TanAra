@@ -61,6 +61,14 @@ function sinceLine(day) {
   return lost >= 0.5 ? `از آن روز <b>${fa(lost, 1)}</b> کیلو کم کرده‌ای.` : `آن روز ${fa(Number(near.kg), 1)} کیلو بودی.`;
 }
 
+// One line for «امروز», another of theirs each day: { id, text } or null.
+export function motivationLine(n) {
+  const v = visible(store.get().motivations || [], today());
+  if (!v.length) return null;
+  const m = v[n % v.length], name = m.title || KINDS[m.kind].long;
+  return { id: m.id, text: m.kind === 'event' ? `${name}، ${diffDays(m.day, today()) < 2 ? daysLeft(m.day) : `${fa(diffDays(m.day, today()))} روز مانده`}` : name };
+}
+
 const img = (path, cls = '') => {
   const url = store.imageUrl(path);
   return `<img class="${cls}" data-img="${esc(path)}" ${url ? `src="${esc(url)}"` : ''} alt="" decoding="async">`;

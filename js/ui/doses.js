@@ -26,9 +26,14 @@ const bell = size => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" 
 
 const CAL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></svg>';
 
+// today's doses in the order they matter: late, still to come, «این بار نه», taken
+export function dosesNow() {
+  const l = list(), m = marks(), t = now(), late = new Set(overdue(l, m, t).map(o => o.key)), rank = o => (late.has(o.key) ? 0 : o.state === 'took' ? 3 : o.state === 'skip' ? 2 : 1);
+  return todayDoses(l, m, t).map(o => ({ ...o, late: late.has(o.key) })).sort((a, b) => rank(a) - rank(b));
+}
 export const dosesDue = () => overdue(list(), marks(), now()).length;
 
-function mark(key, state, until = null) {
+export function mark(key, state, until = null) {
   store.saveNote({ key, kind: 'dose', data: { state, at: new Date().toISOString(), ...(until ? { until } : {}) } });
   hush();
 }

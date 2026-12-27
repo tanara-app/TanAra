@@ -4,8 +4,8 @@
   'pack') and `pack_hide` (combos the member turned down).
 */
 import * as store from '../data/store.js';
-import { esc } from '../lib/fa.js';
-import { sheet, icon } from './dom.js';
+import { sheet, frame } from './dom.js';
+import { act, acts, cta, fld } from './kit.js';
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 
@@ -25,24 +25,13 @@ export const hideKey = key => store.saveNote({ key: 'pack_hide', kind: 'pack_hid
 // A name for a pack. Resolves to the name, or null when closed.
 export function askPackName(name = '') {
   return new Promise(resolve => {
-    let done = false;
-    sheet.open(body => {
-      body.innerHTML = `
-        <div class="sheet-head"><span></span><h2>اسم بسته</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <form class="stack" novalidate>
-          <input class="pack-name" name="name" maxlength="40" value="${esc(name)}" aria-label="اسم بسته">
-          <button class="btn primary block big">ذخیره</button>
-        </form>`;
-      const input = body.querySelector('input');
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('form').onsubmit = e => {
-        e.preventDefault();
-        const v = input.value.trim();
-        if (!v) return input.focus();
-        done = true; resolve(v); sheet.close();
-      };
-      input.focus();
-      input.select();
-    }, { onClose: () => { if (!done) resolve(null); } });
+    sheet.open(el => {
+      const save = () => { const v = el.querySelector('input').value.trim(); if (!v) return el.querySelector('input').focus(); resolve(v); sheet.close(); };
+      el.innerHTML = frame('اسم بسته', fld('اسم', 'name', name, { ph: 'مثلاً ناهار اداره', max: 40, a: 'enterkeyhint="done"' }), cta('ذخیره', act('save'), !name));
+      acts(el, { save }, { name: v => { el.querySelector('.cta').disabled = !v.trim(); } });
+      el.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); save(); } };
+      const input = el.querySelector('input');
+      setTimeout(() => { input.focus(); input.select(); }, 60);
+    }, { onClose: () => resolve(null) });
   });
 }

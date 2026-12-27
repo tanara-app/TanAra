@@ -16,7 +16,7 @@ import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { sheet, toast, confirmBox, icon } from './dom.js';
 import { cheer } from './mascot.js';
 import { foodMeta, mountAmount } from './units.js';
-import { mealSeg, bindMeal } from './logFood.js';
+const mealSeg = () => '', bindMeal = () => {}; // until the kitchen is rewritten
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { pickForShopping } from './shopping.js';
 
