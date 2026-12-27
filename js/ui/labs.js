@@ -25,7 +25,7 @@ const dec = k => TESTS[k]?.dec ?? 2;
 export function shown(k, x) {
   if (!x) return '';
   if (x.v != null) return `${x.q === '<' ? '<' : x.q === '>' ? '>' : ''}${fa(x.v, dec(k))}`;
-  return esc(TEXT_FA[x.t] || x.t || '');
+  return TEXT_FA[x.t] || !x.t ? esc(TEXT_FA[x.t] || '') : `<bdi>${esc(x.t)}</bdi>`;
 }
 const unitOf = (k, u) => (TESTS[k]?.text ? '' : `<bdi dir="ltr">${esc(TESTS[k]?.u || u || '')}</bdi>`);
 const rangeText = ([lo, hi]) => (lo != null && hi != null ? `${fa(lo, 2)} تا ${fa(hi, 2)}` : lo != null ? `بالای ${fa(lo, 2)}` : hi != null ? `زیر ${fa(hi, 2)}` : '');
@@ -83,7 +83,7 @@ function lab(view, id) {
   const gap = pts.some(p => !p.prev && all.find(x => x.key === p.sheet)?.file) ? '<span style="width:44px"></span>' : '';
   const rows = pts.slice().reverse().map(p => {
     const s = all.find(x => x.key === p.sheet), off = OUT[status({ ...p.row, v: p.v, t: p.t }, sexOf())];
-    return `<div class="lrow"><span class="grow">${faDMY(p.day)}<small>${p.prev ? `از برگه‌ی ${faDM(s.day)}` : esc(s?.lab || '')}</small></span><span class="val"><b class="${off ? 'amb' : ''}">${shown(item.k, p)}</b></span>${!p.prev && s?.file ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود برگه‌ی ${faDMY(p.day)}">${ic.down}</button>` : gap}</div>`;
+    return `<div class="lrow"><span class="grow">${faDMY(p.day)}<small>${p.prev ? `از برگه‌ی ${faDM(s.day)}` : esc(s?.lab || '')}</small></span><span class="val${p.v == null ? ' long' : ''}"><b class="${off ? 'amb' : ''}">${shown(item.k, p)}</b></span>${!p.prev && s?.file ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود برگه‌ی ${faDMY(p.day)}">${ic.down}</button>` : gap}</div>`;
   }).join('');
   let plot = '';
   if (nums.length >= 2) {
