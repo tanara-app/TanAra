@@ -15,7 +15,7 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v154';
+const CACHE = 'tanara-shell-v155';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
   './js/app.js', './js/config.js',
@@ -38,8 +38,8 @@ const SHELL = [
   './js/ui/settings.js', './js/ui/shopping.js', './js/ui/targets.js', './js/ui/theme.js', './js/ui/tip.js', './js/ui/today.js', './js/ui/ttArt.js',
   './js/ui/units.js', './js/ui/usage.js',
   './img/land/base-land.webp', './games/tangatang/index.html', './games/tangatang/game.js',
-  './favicon-32-v3.png', './icon-192-v3.png', './icon-512-v3.png', './icon-maskable-192-v3.png', './icon-maskable-512-v3.png',
-  './apple-touch-icon-v3.png', './badge-96-v3.png', './notify-192-v3.png',
+  './favicon-32-v4.png', './icon-192-v4.png', './icon-512-v4.png', './icon-maskable-192-v4.png', './icon-maskable-512-v4.png',
+  './apple-touch-icon-v4.png', './badge-96-v3.png', './notify-192-v3.png',
   './img/mascot/happy.webp', './img/mascot/surprised.webp', './img/mascot/proud.webp', './img/mascot/wink.webp', './img/mascot/calm.webp',
   './img/mascot/thinking.webp', './img/mascot/caring.webp', './img/mascot/excited.webp', './img/mascot/wave.webp', './img/mascot/hello.webp',
   './img/mascot/sleepy.webp', './img/mascot/party.webp', './img/mascot/wave-blink.webp', './img/mascot/happy-blink.webp',
