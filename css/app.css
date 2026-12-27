@@ -151,7 +151,7 @@ svg { display: block; flex: none; } img { max-width: 100%; }
 .cv svg { transition: transform .2s ease-out; } [aria-expanded=true] .cv svg, [aria-expanded=true].cv svg { transform: rotate(180deg); }
 .ttl { padding-inline-start: 16px; font-size: 16px; }
 .linkrow { width: 100%; min-height: 56px; padding: 4px 14px; display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.45; }
-.linkrow > svg:last-child { color: var(--mu); }
+.linkrow > svg:last-child { color: var(--mu); } .linkrow small { display: block; font-size: 14px; font-weight: 400; color: var(--mu); }
 .linkrow.quiet { font-size: 15px; color: var(--mu); padding-inline: 14px; }
 
 /* ---------- meals: rows on the panel; this hour's is pressed into it and lit ---------- */

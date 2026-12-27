@@ -54,7 +54,7 @@ export function openFoodForm(food = null) {
   let barcode = f.barcode || null, veg = !!f.is_veg;
   sheet.open(el => {
     el.innerHTML = frame(food ? 'ویرایش غذا' : 'غذای تازه', `<form class="stack" novalidate>${fld('اسم', 'name', f.name)}
-        <button type="button" class="btn full" ${act('scan')}>${ic.bar}<span data-sl></span></button><div data-slot ${barcode ? '' : 'hidden'}>${barcode ? `<p class="sub2">بارکد <bdi>${faDigits(barcode)}</bdi></p>` : ''}</div>${estimateBtn()}
+        <button type="button" class="btn full" ${act('scan')}>${ic.bar}<span data-sl></span></button><div data-slot ${barcode ? '' : 'hidden'}>${barcode ? `<p class="sub2">بارکد <bdi>${esc(faDigits(barcode))}</bdi></p>` : ''}</div>${estimateBtn()}
         ${unitFields(f, { second: true })}${categoryField(f.category)}<button hidden></button></form><div data-err></div>
         <div class="list">${check(veg, 'جزو وعده‌ی سبزی حساب شود', act('veg'))}</div>`,
       cta('ذخیره', act('save')), { end: food ? rk(ic.trash, 'حذف از بانک غذا', act('del')) : '' });
@@ -79,7 +79,7 @@ export function openFoodForm(food = null) {
       label(true);
       if (other) { slot.innerHTML = `<p class="sub2">این بارکد مال «${esc(other.name)}» است</p>`; return; }
       barcode = code;
-      if (food) { slot.innerHTML = `<p class="sub2">بارکد <bdi>${faDigits(code)}</bdi></p>`; return; }
+      if (food) { slot.innerHTML = `<p class="sub2">بارکد <bdi>${esc(faDigits(code))}</bdi></p>`; return; }
       slot.innerHTML = barcodeBox(code);
       fillFromBarcode(el, G, units, code);
     };

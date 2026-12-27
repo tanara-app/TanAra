@@ -7,7 +7,7 @@
 import * as store from '../data/store.js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { authToken } from '../ai/hooshvareh.js';
-import { fa, faDigits } from '../lib/fa.js';
+import { esc, fa, faDigits } from '../lib/fa.js';
 import { toast, choose } from './dom.js';
 import { act, acts, btn, cta, err, head, paint, row, tog } from './kit.js';
 import { pickTime } from './pickTime.js';
@@ -146,10 +146,10 @@ export function remindPage(root, arg, fresh) {
   if (sub === undefined) { paint(root, head('یادآورها')); return; }
   const s = shown(sub), p = store.profile(), wo = weighOnlyChosen(p), dim = sub ? '' : 'dim';
   const every = EVERY.find(e => e[0] === Number(s.weigh.every))?.[1] || `هر ${fa(s.weigh.every)} روز`;
-  const auto = `خودکار (${faDigits(logTime({ auto: true }))})`;
+  const auto = `خودکار (${esc(faDigits(logTime({ auto: true })))})`;
   paint(root, `${head('یادآورها')}<div class="one-col stack">${deviceCard()}
-    ${wo ? '' : `<div class="list ${dim}">${tog(s.log.on, 'ثبت غذا', act('log'), { s: 'فقط اگر تا آن ساعت کمتر از دو وعده ثبت شده باشد' })}${s.log.on ? row('', 'ساعت', { v: `<b>${autoTime(s.log) ? auto : faDigits(s.log.at)}</b>`, a: act('logAt') }) : ''}</div>`}
-    <div class="list ${dim}">${tog(s.weigh.on, 'وزن و دور کمر', act('weigh'), { s: wo ? `هر ${dayName(p.weighOnly.dow)}` : 'فقط اگر در این فاصله وزنی ثبت نشده باشد' })}${s.weigh.on ? `${wo ? '' : row('', 'وزن‌کشی', { v: `<b>${every}</b>`, a: act('every') })}${row('', 'ساعت', { v: `<b>${faDigits(s.weigh.at)}</b>`, a: act('weighAt') })}` : ''}</div>
+    ${wo ? '' : `<div class="list ${dim}">${tog(s.log.on, 'ثبت غذا', act('log'), { s: 'فقط اگر تا آن ساعت کمتر از دو وعده ثبت شده باشد' })}${s.log.on ? row('', 'ساعت', { v: `<b>${autoTime(s.log) ? auto : esc(faDigits(s.log.at))}</b>`, a: act('logAt') }) : ''}</div>`}
+    <div class="list ${dim}">${tog(s.weigh.on, 'وزن و دور کمر', act('weigh'), { s: wo ? `هر ${dayName(p.weighOnly.dow)}` : 'فقط اگر در این فاصله وزنی ثبت نشده باشد' })}${s.weigh.on ? `${wo ? '' : row('', 'وزن‌کشی', { v: `<b>${every}</b>`, a: act('every') })}${row('', 'ساعت', { v: `<b>${esc(faDigits(s.weigh.at))}</b>`, a: act('weighAt') })}` : ''}</div>
     ${sub ? btn('یک اعلان آزمایشی بفرست', `${act('test')}${busy ? ' disabled' : ''}`, 'full') : ''}</div>`);
   // both go together, so what was only shown as off is saved as off
   const put = patch => save({ log: s.log, weigh: s.weigh, ...patch });

@@ -9,7 +9,7 @@
 */
 import { validBarcode, offFood } from '../domain/barcode.js';
 import { GRAM } from '../data/seedFoods.js';
-import { fa, faDigits } from '../lib/fa.js';
+import { esc, fa, faDigits } from '../lib/fa.js';
 import { sheet } from './dom.js';
 import { ic, err } from './kit.js';
 
@@ -91,7 +91,7 @@ export async function lookupBarcode(code) {
 }
 
 // A note box under the name field of a food form that came from a barcode.
-export const barcodeBox = code => `<div data-bc><p class="sub2">بارکد <bdi>${faDigits(code)}</bdi> <span data-bc-msg>· دارم دنبالش می‌گردم…</span></p></div>`;
+export const barcodeBox = code => `<div data-bc><p class="sub2">بارکد <bdi>${esc(faDigits(code))}</bdi> <span data-bc-msg>· دارم دنبالش می‌گردم…</span></p></div>`;
 
 /*
   Looks the code up and fills the form (name if empty, unit, weight, kcal, protein, and

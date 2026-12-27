@@ -92,7 +92,7 @@ const warnHtml = w => `<section class="warn" role="${w.asks ? 'group' : 'note'}"
 let dopen = false, held = null, pop = null, poppedAt = 0, holdTimer = 0; // held: the one just ticked, kept in sight while its message shows
 const doseBtn = d => {
   const took = d.state === 'took';
-  return `<button class="pick ${took ? 'on' : ''} ${pop === d.key ? 'pop' : ''}" role="checkbox" aria-checked="${took}" ${act('dose', { k: d.key })}><span class="ck">${ic.check}</span><span class="grow">${esc(d.name)}<small>${d.amount ? `${esc(d.amount)} · ` : ''}${faDigits(d.at)}${d.late ? `<em>${ic.clock2}گذشته</em>` : d.state === 'skip' ? ' · این بار نه' : ''}</small></span></button>`;
+  return `<button class="pick ${took ? 'on' : ''} ${pop === d.key ? 'pop' : ''}" role="checkbox" aria-checked="${took}" ${act('dose', { k: d.key })}><span class="ck">${ic.check}</span><span class="grow">${esc(d.name)}<small>${d.amount ? `${esc(d.amount)} · ` : ''}${esc(faDigits(d.at))}${d.late ? `<em>${ic.clock2}گذشته</em>` : d.state === 'skip' ? ' · این بار نه' : ''}</small></span></button>`;
 };
 function meds() {
   const D = dosesNow(), n = D.filter(d => d.state === 'took').length;

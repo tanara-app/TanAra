@@ -98,7 +98,7 @@ function drawRing(items) {
   // several at once: all of them with one touch, or only the ones ticked
   const draw = () => {
     const n = items.filter(o => ring.on.has(o.key)).length;
-    paint(el, `<div class="fill"><b class="at">${faDigits(items[0].at)}</b>${many ? `<div class="list">${items.map(o => tickRow(ring.on.has(o.key), esc(o.name), act('one', { k: o.key }), { s: esc(o.amount || '') })).join('')}</div>` : `<h1>${esc(items[0].name)}</h1>${items[0].amount ? `<p class="mutd">${esc(items[0].amount)}</p>` : ''}`}
+    paint(el, `<div class="fill"><b class="at">${esc(faDigits(items[0].at))}</b>${many ? `<div class="list">${items.map(o => tickRow(ring.on.has(o.key), esc(o.name), act('one', { k: o.key }), { s: esc(o.amount || '') })).join('')}</div>` : `<h1>${esc(items[0].name)}</h1>${items[0].amount ? `<p class="mutd">${esc(items[0].amount)}</p>` : ''}`}
       <div class="ring-w"><button class="take" ${act('took')}>${ic.check}${many ? (n && n < items.length ? `همین ${fa(n)} را خوردم` : 'همه را خوردم') : 'خوردم'}</button></div></div>
       <div class="end-row">${btn('این بار نه', act('skip'))}${btn(`${fa(SNOOZE_MIN)} دقیقه‌ی دیگر`, act('snooze'))}</div>`);
   };
@@ -152,7 +152,7 @@ let here = null; // whether this device gets pushes: null until known
 const redraw = () => window.dispatchEvent(new Event('tanara:redraw'));
 
 function meds(view, arg, fresh) {
-  const l = list(), when = d => (d.on ? `${daysText(d.days)} · ${d.times.map(x => faDigits(x.at)).join('، ')}` : 'خاموش');
+  const l = list(), when = d => (d.on ? `${daysText(d.days)} · ${d.times.map(x => esc(faDigits(x.at))).join('، ')}` : 'خاموش');
   if (fresh && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
   paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.bell, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
     ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این گوشی خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
@@ -176,7 +176,7 @@ export function openDoseForm(d = null) {
   sheet.open(el => {
     const draw = () => paint(el, frame(d ? esc(d.name) : 'داروی تازه', `${fld('اسم', 'name', name, { ph: 'مثلاً کراتین', max: 60, bad: left && !name.trim() ? ERR.name : '' })}${fld('مقدار', 'amount', amount, { ph: 'مثلاً ۵ گرم', max: 40 })}
       <div class="f"><span>روزها</span>${days7('day', days, false)}${err(days.length ? '' : ERR.days)}</div>
-      <div class="f"><span>ساعت</span><div class="chips">${times.map((t, i) => `<span class="chip two"><button type="button" ${act('time', { i })} aria-label="ساعت ${faDigits(t)}، تغییر">${faDigits(t)}</button>${times.length > 1 ? `<button type="button" class="xx" ${act('drop', { i })} aria-label="برداشتن ${faDigits(t)}">${ic.x}</button>` : ''}</span>`).join('')}${times.length < TIMES_MAX ? `<button type="button" class="chip" ${act('more')} aria-label="یک ساعت دیگر">${ic.plus}</button>` : ''}</div></div>
+      <div class="f"><span>ساعت</span><div class="chips">${times.map((t, i) => `<span class="chip two"><button type="button" ${act('time', { i })} aria-label="ساعت ${esc(faDigits(t))}، تغییر">${esc(faDigits(t))}</button>${times.length > 1 ? `<button type="button" class="xx" ${act('drop', { i })} aria-label="برداشتن ${esc(faDigits(t))}">${ic.x}</button>` : ''}</span>`).join('')}${times.length < TIMES_MAX ? `<button type="button" class="chip" ${act('more')} aria-label="یک ساعت دیگر">${ic.plus}</button>` : ''}</div></div>
       ${d ? `<div class="list">${tog(on, 'روشن', act('on'))}</div>` : ''}`, cta('ذخیره', act('save'), !name.trim() || !days.length), { end: d ? rk(ic.trash, 'حذف', act('del')) : '' }));
     acts(el, {
       day: x => { const n = Number(x.v); days = days.includes(n) ? days.filter(y => y !== n) : [...days, n]; draw(); },
@@ -230,10 +230,10 @@ function report(view, only, fresh) {
   const rows = picked ? r.days.get(picked) : [], each = !one && all.length > 1 ? all.map(d => ({ d, r: doseReport([d], mk, days, t) })).filter(x => x.r.took + x.r.missed) : [];
   const SAY = { took: 'خوردم', missed: 'نخوردم', open: 'مانده' };
   paint(view, `${head(one ? esc(one.name) : 'گزارش')}<div class="cols"><section class="stack">
-    <div class="monthn"><button class="key round flat" aria-label="ماه قبل" ${act('month', { by: -1 })} ${first <= start ? 'disabled' : ''}>${ic.r}</button><b>${J_MONTHS[m - 1]} ${faDigits(y)}</b><button class="key round flat" aria-label="ماه بعد" ${act('month', { by: 1 })} ${next > t.day ? 'disabled' : ''}>${ic.l}</button></div>
+    <div class="monthn"><button class="key round flat" aria-label="ماه قبل" ${act('month', { by: -1 })} ${first <= start ? 'disabled' : ''}>${ic.r}</button><b>${J_MONTHS[m - 1]} ${esc(faDigits(y))}</b><button class="key round flat" aria-label="ماه بعد" ${act('month', { by: 1 })} ${next > t.day ? 'disabled' : ''}>${ic.l}</button></div>
     <div class="calg" role="group" aria-label="روزهای ماه">${WEEK_ORDER.map(n => `<span class="wd" aria-hidden="true">${DAY_FA[n][0]}</span>`).join('')}${range(weekStart(first), addDays(first, -1)).map(() => '<span></span>').join('')}${days.map(d => { const [c, word] = cell(d); return `<button class="${c}" ${c === 'fut' ? 'disabled' : ''} ${act('pick', { d })} aria-pressed="${d === picked}" aria-label="${faFull(d)}${word ? `، ${word}` : ''}">${fa(jParts(d).d)}</button>`; }).join('')}</div>
     <div class="facts"><div><small>خوردم</small><b>${fa(r.took)}</b></div><div><small>نخوردم</small><b>${fa(r.missed)}</b></div></div></section>
-    <section class="stack">${picked ? `<h2 class="h">${faDM(picked)}</h2><div class="list">${rows.map(o => `<div class="lrow ${o.is === 'took' ? 'on' : ''}"><span class="ck ${o.is === 'missed' ? 'no' : ''}">${o.is === 'missed' ? ic.x : ic.check}</span><span class="grow">${esc(o.name)}<small>${faDigits(o.at)}</small></span><span class="val">${SAY[o.is]}</span></div>`).join('')}</div>` : ''}
+    <section class="stack">${picked ? `<h2 class="h">${faDM(picked)}</h2><div class="list">${rows.map(o => `<div class="lrow ${o.is === 'took' ? 'on' : ''}"><span class="ck ${o.is === 'missed' ? 'no' : ''}">${o.is === 'missed' ? ic.x : ic.check}</span><span class="grow">${esc(o.name)}<small>${esc(faDigits(o.at))}</small></span><span class="val">${SAY[o.is]}</span></div>`).join('')}</div>` : ''}
     ${each.length ? `<h2 class="h">هر کدام در این ماه</h2><div class="list rec">${each.map(({ d, r: x }) => `<button class="lrow" ${go(`medreport/${d.id}`)}><span class="grow"><span class="kv"><span>${esc(d.name)}</span><span><b>${fa(x.took)}</b> از ${fa(x.took + x.missed)}</span></span><span class="track"><i style="width:${x.took / (x.took + x.missed) * 100}%"></i></span></span><span class="go">${ic.l}</span></button>`).join('')}</div>` : ''}</section></div>`);
   acts(view, {
     month: d => { let { y, m } = at; m += Number(d.by); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } at = { y, m }; report(view, only); },

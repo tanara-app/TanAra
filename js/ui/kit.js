@@ -137,7 +137,7 @@ const attr = a => (a ? ` ${a}` : '');
 // a page's header: its name between the back key and one key of its own. data-up goes back (app.js)
 export const head = (title, { sub = '', end = '', back = true } = {}) => `<header class="head">${back ? `<button class="key round" data-up aria-label="برگشت">${ic.r}</button>` : '<span></span>'}<div class="mid"><h1>${title}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${end || '<span></span>'}</header>`;
 export const rk = (icon, label, a = '') => `<button class="key round" aria-label="${label}"${attr(a)}>${icon}</button>`;
-export const go = path => `data-go="${path}"`;
+export const go = path => `data-go="${esc(path)}"`;
 export const act = (name, data = {}) => `data-act="${name}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}`;
 
 /* ---------------- rows ---------------- */

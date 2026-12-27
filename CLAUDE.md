@@ -9,7 +9,7 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
    touching them.
 2. Read the doc of the area you are about to touch (list below) before changing anything there. Every decision the
    owner made is in those docs; never leave two decisions on the same thing side by side (change or strike the old one).
-3. Show new member reports first (the «گزارش و انتقاد» tile in «بیشتر»), as `FEEDBACK.md` says, and mark them `seen`.
+3. Show new member reports first (the «گزارش و انتقاد» row in «من»), as `FEEDBACK.md` says, and mark them `seen`.
 4. Open questions for the owner: once the redesign (REDESIGN-2.md) is finished, ask again whether to write new texts for the
    `last` and `fresh` pushes, which brought nobody back in the first review (BAZGASHT.md, phase 10; on 2026-12-26 the owner said
    not now). Record the answer there and remove this line. Add any reminder the owner asks for here, with its date.
@@ -47,12 +47,12 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 
 - **Little text.** No hint lines or explanations unless asked; a number goes where the member already looks; an action that
   can be an icon is an icon. Before adding any sentence or label, ask whether the screen works without it.
-- **No emoji in the UI.** Icons are inline SVG like those in `js/ui/dom.js`.
+- **No emoji in the UI.** Icons are inline SVG like those in `js/ui/kit.js` (`ic`).
 - **Mascots:** Heimerdinger and «پِفِردینگر» appear only where they already are. Voice (ElevenLabs): always the newest model, and ask before generating anything.
 - **Betas** (`profile.beta`) carry «آزمایشی» next to their name where they are opened, until released to all.
 - **No game of our own** (all removed 2026-11-18). The one exception is «تنگاتنگ» (PACKABUNCHAS, js13kGames 2021, MIT, keep its
   `LICENSE`), a downloaded game earned in «جوایز»; a downloaded game must not be on Google Play and must be new to members.
-  «سرزمین خانواده» in «پیشرفت» is not a game.
+  «سرزمین خانواده» in «من» is not a game.
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
   removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md),
@@ -63,8 +63,8 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
   time: the member picks it (`profile.data.rewardPlan`), only that one fills, a left one keeps its days (2026-11-20). A run's
-  mercies: «مکث», «امان» and «ققنوس» (`runsOver`, 2026-11-21). A new reward is announced by a number on «جوایز», a dot on
-  «بیشتر», a card on «امروز» and one push, so it goes in `REWARDS` *and* in the copy in `supabase/functions/remind/index.ts`,
+  mercies: «مکث», «امان» and «ققنوس» (`runsOver`, 2026-11-21). A new reward is announced by «تازه» on «جوایز», a dot on
+  «من» and one push (no card on «امروز» since the redesign), so it goes in `REWARDS` *and* in the copy in `supabase/functions/remind/index.ts`,
   which is then deployed again.
 
 ## Sensitive data never goes in git
@@ -127,11 +127,11 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN-2.md`: the redesign of the whole app, in six stages on the branch `redesign` (since 2026-12-26). The owner approves each stage;
   no push, merge or deploy of it until they say so. Read it before any work on layout or look.
-- `REDESIGN.md`: the rebuilt «امروز». Read it before touching the today screen or «سهم وعده».
+- `REDESIGN.md`: the rules behind «امروز» and the meal sheet (its look is REDESIGN-2.md's). Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: «سنجه» (Sanjeh, version 8), the «سهم وعده» algorithm (`learnedAmounts`, `fitUsual`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.
 - `LABS.md`: «آزمایش خون». `TIPS.md`: the daily tips (data of the app). `IDEAS.md`: ideas and which the owner picked.
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in
   `js/ui/buddies.js`; when one changes, update these docs).
-- `FEEDBACK.md`: reading members' reports. `art/STYLE.md`: the line icons of «بیشتر».
+- `FEEDBACK.md`: reading members' reports. `art/STYLE.md`: the line icons (`ic` in `js/ui/kit.js`) and the app icon.
 - `research/`: the clinical review of «سهم وعده», the energy review, the teen-mode report.
