@@ -2,7 +2,7 @@
   The companion: a small character (Heimerdinger, or Pfefferdinger the little chef once she is
   earned in «جوایز» and picked in «تنظیمات»; their lines and pictures are in buddies.js) who says a
   short line when something gets done — the first meal of the day, all three meals, a run of
-  days, moving more — and greets them at the top of «امروز».
+  days, moving more — and stands in the header of «امروز», where a tap gets a greeting.
 
   The lines are written, not asked of the AI: they cost nothing and work offline. A companion never
   judges amounts or comments on weight going up or down. With a possible eating-disorder history
@@ -243,11 +243,15 @@ function onEntry() {
   if (Math.random() < 0.4) say('entry');
 }
 
-/* ---------- greeting at the top of «امروز» ---------- */
+/* ---------- in the header of «امروز» ---------- */
 function slot(h) { return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'evening' : 'night'; }
 
-// The same line all through a part of the day, so redraws don't change it.
-export function greetCard() {
+/*
+  The companion itself, small, where the next-day arrow has nothing to do today (the owner's choice, 2026-12-27). Its line comes in
+  the place of the day's name and date for a moment (tellLine), so nothing is covered or moved. The same greeting all through a part
+  of the day, so redraws don't change it.
+*/
+export function greetFace() {
   if (!mascotOn()) return '';
   const t = today();
   // away: nothing at all recorded for three days or more (BAZGASHT.md), and nothing yet today
@@ -258,81 +262,87 @@ export function greetCard() {
   keep();
   const seed = [...`${t}${key}`].reduce((a, c) => a + c.charCodeAt(0), 0);
   const i = seed % g.lines.length;
-  return `<button type="button" class="linkrow quiet talk" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}"><img class="face sm" src="${face(g.mood)}" alt="${b.name}" width="42" height="42"><span class="grow" data-greet-say>${esc(g.lines[i])}</span></button>`;
+  return `<button type="button" class="mate" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}" data-mood="${g.mood}" data-line="${esc(g.lines[i])}" aria-label="${b.name}"><img src="${face(g.mood)}" alt="" width="48" height="48"></button>`;
+}
+export const tellLine = () => (mascotOn() ? '<p data-greet-say role="status"></p>' : '');
+
+// The line, for as long as it takes to read; given its recording, until that has been said.
+let tellTimer = 0, tellId = 0;
+function tell(g, mood, text) {
+  const img = g.querySelector('img'), say = g.closest('.head').querySelector('[data-greet-say]'), mid = say.parentElement;
+  img.src = face(mood);
+  say.textContent = text;
+  mid.classList.add('telling');
+  const back = () => { mid.classList.remove('telling'); img.src = face(g.dataset.mood); };
+  const id = ++tellId, later = ms => { clearTimeout(tellTimer); tellTimer = setTimeout(back, ms); };
+  later(Math.max(3500, text.length * 90));
+  return a => { later(15000); a.addEventListener('ended', () => { if (id === tellId) later(800); }); };
 }
 
 /*
-  Tap the companion for an answer, more so the more it is tapped: curious, then fussy.
-  The lines take the place of the greeting for a moment and don't count towards the six a day,
-  since they asked for them. Nothing here is about food or the body, so they suit everyone. Each has
-  a recording poke-<n> (buddies.js).
+  The first tap in a part of the day gets the greeting; the next ones an answer, more so the more it is tapped: curious, then fussy.
+  They don't count towards the six a day, since they asked for them. Nothing here is about food or the body, so they suit everyone.
+  Each answer has a recording poke-<n> (buddies.js).
 */
 const STAGES = [[0, 1, 2], [3, 4], [5]]; // by how many taps in a row
-const plainSrc = img => img.getAttribute('src').replace('-blink', '');
-let pokes = 0, pokeAt = 0, lastPoke = -1, pokeTimer = 0, pokeId = 0;
-
+let pokes = 0, pokeAt = 0, lastPoke = -1, greeted = '';
 function poke(g) {
-  pokes = Date.now() - pokeAt > 6000 ? 0 : pokes + 1;
-  pokeAt = Date.now();
-  const stage = STAGES[Math.min(Math.floor(pokes / 2), STAGES.length - 1)];
-  const POKES = cur().pokes;
-  const i = stage.length > 1 ? pick(stage.filter(n => n !== lastPoke)) : stage[0];
-  lastPoke = i;
-  const img = g.querySelector('img'), say = g.querySelector('[data-greet-say]');
-  g.dataset.mood ??= plainSrc(img);
-  g.dataset.line ??= say.textContent;
-  img.src = face(POKES[i].mood);
-  say.textContent = POKES[i].text;
-  const btn = img;
-  btn.classList.remove('poked');
-  void btn.offsetWidth; // restart the hop
-  btn.classList.add('poked');
-  const back = () => {
-    if (!g.isConnected) return;
-    img.src = g.dataset.mood;
-    say.textContent = g.dataset.line;
-    delete g.dataset.mood;
-    delete g.dataset.line;
-  };
-  clearTimeout(pokeTimer);
-  pokeTimer = setTimeout(back, Math.max(3500, POKES[i].text.length * 90));
   voice?.pause();
   play('sfx-pop', 0.45);
-  const id = ++pokeId;
+  let file, until;
+  if (greeted !== g.dataset.once) {
+    file = g.dataset.voice;
+    until = tell(g, g.dataset.mood, g.dataset.line);
+    wasGreeted(g);
+  } else {
+    pokes = Date.now() - pokeAt > 6000 ? 0 : pokes + 1;
+    pokeAt = Date.now();
+    const stage = STAGES[Math.min(Math.floor(pokes / 2), STAGES.length - 1)], all = cur().pokes;
+    const i = stage.length > 1 ? pick(stage.filter(n => n !== lastPoke)) : stage[0];
+    lastPoke = i;
+    file = `poke-${i + 1}`;
+    until = tell(g, all[i].mood, all[i].text);
+  }
+  const id = tellId;
   setTimeout(async () => {
-    if (id !== pokeId) return;
-    const a = await speak(`poke-${i + 1}`);
-    if (id !== pokeId) { a?.pause(); return; } // tapped again while it was loading
-    if (!a) return;
-    // the line stays until he has finished saying it
-    clearTimeout(pokeTimer);
-    pokeTimer = setTimeout(back, 15000);
-    a.addEventListener('ended', () => { if (id === pokeId) { clearTimeout(pokeTimer); pokeTimer = setTimeout(back, 800); } });
+    if (id !== tellId) return;
+    const a = await speak(file);
+    if (id !== tellId) a?.pause(); // tapped again while it was loading
+    else if (a) until(a);
   }, 200);
 }
 /*
-  With sound on, the greeting is said once per part of the day. A phone only lets a page play
+  With sound on, the greeting is said once per part of the day, with its line. A phone only lets a page play
   sound after a tap, so when the app has just opened it waits for the first touch.
 */
 const GREETED = 'tanara:mascot:greeted';
+function wasGreeted(g) {
+  greeted = g.dataset.once;
+  if (soundOn()) try { localStorage.setItem(GREETED, greeted); } catch { /* private mode */ }
+}
 let waiting = false;
 export function bindGreet(root) {
   const g = root.querySelector('[data-greet]');
   if (!g) return;
   g.onclick = () => poke(g);
-  const greet = async () => {
+  const greet = async e => {
     const now = document.querySelector('[data-greet]');
-    if (!now || !soundOn()) return true;
+    // a first touch on the companion itself is answered by poke
+    if (!now || !soundOn() || now.contains(e?.target)) return true;
     try { if (localStorage.getItem(GREETED) === now.dataset.once) return true; } catch { return true; }
-    if (!(await speak(now.dataset.voice))) return false;
-    try { localStorage.setItem(GREETED, now.dataset.once); } catch { /* private mode */ }
+    const a = await speak(now.dataset.voice);
+    if (!a) return false;
+    wasGreeted(now);
+    // the page may have been drawn again while it was loading
+    const g = document.querySelector('[data-greet]');
+    if (g && voice === a) tell(g, g.dataset.mood, g.dataset.line)(a);
     return true;
   };
   if (waiting) return;
   greet().then(done => {
     if (done) return;
     waiting = true;
-    document.addEventListener('pointerdown', () => { waiting = false; greet(); }, { once: true, capture: true });
+    document.addEventListener('pointerdown', e => { waiting = false; greet(e); }, { once: true, capture: true });
   });
 }
 

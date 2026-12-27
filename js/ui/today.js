@@ -26,7 +26,7 @@ import { phaseNotes, openPhaseNote } from './phase.js';
 import { motivationLine, openMotivationView } from './motivation.js';
 import { tipToday, openTip } from './tip.js';
 import { magLine } from './magazine.js';
-import { greetCard, bindGreet } from './mascot.js';
+import { greetFace, tellLine, bindGreet } from './mascot.js';
 import { dosesNow, mark } from './doses.js';
 import { due, openMeasure } from './measure.js';
 import { weighOnlyNow, weighOnlyPicked, restLine, backAsk, riseAsk } from './rest.js';
@@ -152,8 +152,8 @@ const fastRow = D => (D.ramadan && !D.isToday ? `<button class="mrow" role="swit
 const line = (icon, text, a) => `<button class="linkrow quiet" ${a}>${icon}<span class="grow">${text}</span><span class="go">${ic.l}</span></button>`;
 let asked = null; // what the card opens
 /*
-  What asks something of them first: back after an absence, then the phase. Otherwise one thing a day in turn: the companion, the tip, a motivation, an
-  article they have not read; when today's has nothing to say, the next one speaks.
+  What asks something of them first: back after an absence, then the phase. Otherwise one thing a day in turn: the tip, a motivation, an article they
+  have not read; when today's has nothing to say, the next one speaks.
 */
 function oneCard() {
   asked = weighOnlyNow() ? riseAsk() : backAsk(() => logFood());
@@ -163,9 +163,8 @@ function oneCard() {
   if (weighOnlyNow()) return '';
   const turn = diffDays(today(), '2026-01-01');
   const kinds = [
-    () => greetCard(),
     () => { const t = tipToday(); if (t) asked = { open: () => openTip(t) }; return t && line(ic.bulb, esc(t.title), act('ask')); },
-    () => { const m = motivationLine(Math.floor(turn / 4)); if (m) asked = { open: () => openMotivationView(m.id) }; return m && line(ic.heart, esc(m.text), act('ask')); },
+    () => { const m = motivationLine(Math.floor(turn / kinds.length)); if (m) asked = { open: () => openMotivationView(m.id) }; return m && line(ic.heart, esc(m.text), act('ask')); },
     () => { const a = magLine(); return a && line(ic.mag, esc(a.title), go(`article/${a.id}`)); },
   ];
   for (let i = 0; i < kinds.length; i++) { const html = kinds[(turn + i) % kinds.length](); if (html) return html; }
@@ -182,8 +181,8 @@ function head(D, wo) {
   sub = [[date, st].filter(Boolean).join(' · '), wo ? '' : leftOf(D)];
   const end = !D.isToday ? `<button class="key round" ${act('day', { by: 1 })} aria-label="روز بعد">${ic.l}</button>`
     : D.ramadan ? `<button class="key round ${D.fast ? 'lit' : ''}" ${act('fast')} aria-label="امروز روزه‌ام" aria-pressed="${D.fast}">${ic.moon}</button>`
-    : `<button class="key round" disabled aria-label="روز بعد">${ic.l}</button>`;
-  return `<header class="head"><button class="key round" ${act('day', { by: -1 })} aria-label="روز قبل">${ic.r}</button><div class="mid"><h1>${relLabel(day)}</h1><small class="sub">${subNow()}</small></div>${end}</header>`;
+    : greetFace() || `<button class="key round" disabled aria-label="روز بعد">${ic.l}</button>`;
+  return `<header class="head"><button class="key round" ${act('day', { by: -1 })} aria-label="روز قبل">${ic.r}</button><div class="mid"><h1>${relLabel(day)}</h1><small class="sub">${subNow()}</small>${D.isToday && !D.ramadan ? tellLine() : ''}</div>${end}</header>`;
 }
 // once the calories are scrolled away, what is left of them stands by the day's name
 const subNow = () => (scrollY > 90 && sub[1] ? sub[1] : sub[0]);

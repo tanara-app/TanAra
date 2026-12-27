@@ -469,7 +469,10 @@ i[data-fin=shab], .poster[data-fin=shab] { background: radial-gradient(circle at
 .amb, .now-n .amb, .kv .amb, .val b.amb { color: var(--warn); font-weight: 700; }
 .tile small { display: block; font-size: 14px; color: var(--mu); }
 .sick { display: inline-grid; vertical-align: -4px; margin-inline-start: 7px; color: var(--warn); } .sick svg { width: 19px; height: 19px; }
-.face.sm { width: 42px; height: 42px; flex: none; } .talk { text-align: start; color: var(--tx); }
+/* the companion in the header of «امروز»: its line takes the place of the day's name and date for a moment */
+.mate { width: 44px; height: 44px; display: grid; place-items: center; } .mate img { width: 48px; height: 48px; margin: -2px; max-width: none; } .mate:active img { transform: scale(.94); }
+.head .mid { position: relative; } .head .mid > * { transition: opacity .2s; } .head .mid > p { position: absolute; inset: 0 -2px; display: grid; place-content: center; font-size: 14.5px; font-weight: 700; line-height: 1.5; text-align: center; text-wrap: balance; opacity: 0; pointer-events: none; }
+.head .telling > * { opacity: 0; } .head .mid.telling > p { opacity: 1; }
 /* a number that is a result, not a share of a whole, stands without the groove */
 .dial.mid2.solo { padding: 0; background: none; box-shadow: none; --d: 168px; } .dial.mid2.solo::before, .dial.mid2.solo::after { content: none; }
 /* nothing chosen yet: every choice is raised, so it reads as a question */
