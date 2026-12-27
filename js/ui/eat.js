@@ -2,9 +2,9 @@
   Logging food, in two steps: «چه خوردی؟» and «چقدر؟» (REDESIGN-2.md; the amounts themselves are «سنجه», SAHM.md). Nothing here calls
   Hooshvareh or costs anything («غذای دلخواه» can, logFood.js).
 
-  «چه خوردی؟»: a search with the barcode key in it, the packs of this meal (their own from packs.js and, while they have fewer than two, a few
-  suggestions that suit their illnesses; domain/combos.js), and the foods they usually have in it, to tick. Typing shows the foods of
-  the bank instead; a tap on one goes straight to its amount. A food their illness keeps out (planAvoid, health.js) has a warning
+  «چه خوردی؟»: a search with the barcode key in it, the foods they usually have in this meal, to tick, then a line of its packs (their own
+  from packs.js and, while they have fewer than two, a few suggestions that suit their illnesses; domain/combos.js) and, once the share of
+  the meal is used up, a line of the foods free to eat. Typing shows the foods of the bank instead; a tap on one goes straight to its amount. A food their illness keeps out (planAvoid, health.js) has a warning
   key that says why and offers two of the same kind instead.
 
   «چقدر؟»: each food at their own usual helping (learnedAmounts); one never logged before asks. Under it the share of the meal. «به اندازه‌ی سهم»
@@ -129,9 +129,12 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
   const per = f => `${esc(f.unit === GRAM ? '۱۰۰ گرم' : f.unit)} · ${fa(Math.round(f.unit === GRAM ? f.kcal * 100 : f.kcal))} کالری`;
   function item(f, hit, avoid) {
     const on = isPicked(f), bad = f.id && avoid(f.id), opened = bad && why === f.id, name = esc(hit ? f.name : shortName(f.name));
-    return `<div><div class="row">${hit && !making ? straight(ic.plus, name, act('straight', { f: f.id }), per(f)) : `<button class="pickl grow ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" ${act('tick', { f: f.id || picked.indexOf(f) })}><span class="ck">${ic.check}</span><span class="grow">${name}</span></button>`}${bad ? `<button class="mini w" ${act('why', { f: f.id })} aria-expanded="${opened}" aria-label="${name} برای تو مناسب نیست، چرا؟">${ic.warn}</button>` : ''}</div>
+    return `<div${opened ? ' class="wide"' : ''}><div class="row">${hit && !making ? straight(ic.plus, name, act('straight', { f: f.id }), per(f)) : `<button class="pickl grow ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" ${act('tick', { f: f.id || picked.indexOf(f) })}><span class="ck">${ic.check}</span><span class="grow">${name}</span></button>`}${bad ? `<button class="mini w" ${act('why', { f: f.id })} aria-expanded="${opened}" aria-label="${name} برای تو مناسب نیست، چرا؟">${ic.warn}</button>` : ''}</div>
       ${opened ? `<div class="alt"><p>${esc(shortName(f.name))} ${TAG_SAYS[bad]}. به‌جایش:</p><div class="chips">${instead(f).map(a => `<button class="chip" ${act('swap', { f: f.id, v: a.id })}>${esc(shortName(a.name))}</button>`).join('')}</div></div>` : ''}</div>`;
   }
+  // one line of small keys that slides sideways: the packs, and the foods free to eat
+  const strip = (label, keys) => (keys.length ? `<div class="strip" role="group" aria-label="${label}">${keys.join('')}</div>` : '');
+  // what they usually have comes first, two to a line (the owner, 2026-12-27)
   function drawPick() {
     view_ = 'pick';
     const q = query.trim(), s = store.get(), avoid = avoidOf(), found = q ? hits() : null, st = D().standing(cur);
@@ -139,14 +142,15 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const free = q || making || st.eaten < st.share ? [] : freeFoods(s.foods, s.entries, day, cur, { avoid: planAvoid() }).filter(f => !isPicked(f));
     const list = q || making ? [] : packsFor(day, cur), us = q ? [] : usuals();
     const rows = found || [...picked.filter(p => !us.some(f => f === p || f.id === p.id)), ...us].filter(f => !free.includes(f));
-    const n = picked.length;
+    const n = picked.length, slid = [...body.querySelectorAll('.strip')].map(x => x.scrollLeft);
     paint(body, frame(making ? 'بسته‌ی تازه' : 'چه خوردی؟', `<div class="srch">${ic.search}<input type="search" data-in="q" autocomplete="off" enterkeyhint="search" aria-label="جست‌وجوی غذا" placeholder="جست‌وجو" value="${esc(query)}">${query
         ? `<button class="mini" ${act('clearq')} aria-label="پاک کردن">${ic.x}</button>` : making ? '' : `<button class="mini" ${act('scan')} aria-label="بارکد">${ic.bar}</button>`}</div>
-      ${free.length ? `<div class="plate list">${free.map(f => straight(ic.leaf, esc(shortName(f.name)), act('straight', { f: f.id }))).join('')}</div>` : ''}
-      ${list.length ? `<div class="plate list">${list.map(c => { const b = c.foods.map(f => f.id && avoid(f.id)).find(Boolean); return straight(ic.carton, esc(c.name) + (b ? sick(TAG_SAYS[b]) : ''), act('pack', { k: c.key }), c.foods.every(f => c.name.includes(shortName(f.name))) ? '' : c.foods.map(f => esc(shortName(f.name))).join('، ')); }).join('')}</div>` : ''}
-      <div class="list">${rows.map(f => item(f, !!found, avoid)).join('')}${q && !making ? straight(ic.pen, `«${esc(q)}» را خودم می‌نویسم`, act('custom')) : ''}</div>`,
+      <div class="list${q ? '' : ' two'}">${rows.map(f => item(f, !!found, avoid)).join('')}${q && !making ? straight(ic.pen, `«${esc(q)}» را خودم می‌نویسم`, act('custom')) : ''}</div>
+      ${strip('بسته‌ها', list.map(c => { const b = c.foods.map(f => f.id && avoid(f.id)).find(Boolean); return `<button class="chip" ${act('pack', { k: c.key })}>${ic.carton}${esc(c.name)}${b ? sick(TAG_SAYS[b]) : ''}</button>`; }))}
+      ${strip('هر وقت گرسنه شدی', free.map(f => `<button class="chip" ${act('straight', { f: f.id })}>${ic.leaf}${esc(shortName(f.name))}</button>`))}`,
     making ? cta('ذخیره‌ی بسته', act('make'), packable().length < 2) : n && !q ? cta(`ادامه${n > 1 ? `، ${fa(n)} غذا` : ''}`, act('plate')) : '',
     { sub: mealChip(D().meals[cur] || '') }));
+    body.querySelectorAll('.strip').forEach((x, k) => { x.scrollLeft = slid[k] || 0; });
   }
 
   /* ---------------- «چقدر؟» ---------------- */
