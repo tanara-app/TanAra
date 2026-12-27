@@ -1,206 +1,117 @@
 /*
-  «آزمایش خون» (a tile in «بیشتر», for everyone since 2026-11-17; LABS.md): the member types a sheet's
-  numbers into a ready list of tests by group (since 2026-12-24; before that Hooshvareh read a PDF), or an
-  assistant connected through the MCP adds the sheet. js/domain/labs.js checks the numbers. The tests are
-  tiles by group, each with its newest value and the change since the time before; a tile opens
-  the test's trend with the healthy range as a band. The original PDFs are behind the folder icon,
-  to download or delete. The numbers can point to a condition the profile does not have: one card
-  offers to add it.
+  «آزمایش خون» (in «بدن»; LABS.md): the member types a sheet's numbers into a ready list of tests by group (since 2026-12-24; before that
+  Hooshvareh read a PDF), or an assistant connected through the MCP adds the sheet. js/domain/labs.js checks the numbers. Each test has a row
+  with its newest value on its own scale and the change since the time before; a row opens the test's trend, with the healthy range
+  as a band. The sheets themselves and their PDFs are behind the folder key. The numbers can point to a condition the profile does not
+  have: one card offers to add it.
 */
 import * as store from '../data/store.js';
-import { sheet, icon, toast, confirmBox, choose } from './dom.js';
+import { sheet, toast, confirmBox, choose, frame } from './dom.js';
 import { fa, faDigits, esc } from '../lib/fa.js';
-import { today, faDMY, faDM, jParts, fromJalali } from '../lib/dates.js';
+import { today, diffDays, faDMY, faDM, jParts, fromJalali, J_MONTHS } from '../lib/dates.js';
+import { ic, act, acts, go, head, rk, cta, btn, fld, sel, err, empty, paint, onLeave, chart, band } from './kit.js';
 import { GROUPS, TESTS, TEXT_FA, typedRows, unitsOf, toSaved, sheetsOf, latest, series, rangeOf, status, suggestions } from '../domain/labs.js';
 import { CONDITIONS } from '../domain/targets.js';
-import { recalcTargets } from './profile.js';
-import { dateFields } from './motivation.js';
+import { recalcTargets } from './targets.js';
+import { back } from './nav.js';
 
 const MAX_PDF = 5 * 1024 * 1024;
-const FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-const UPLOAD = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>';
-const DOWN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-const DOC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4" stroke-linecap="round"/></svg>';
-const ARROW = up => `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="${up ? 'M6 2l4 6H2z' : 'M6 10l4-6H2z'}" fill="currentColor"/></svg>`;
-const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-const CAL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>';
-const CLIP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/></svg>';
-const closeBtn = '<button class="icon-btn" data-close aria-label="بستن">' + icon.close + '</button>';
 const sexOf = () => store.profile()?.sex;
+const sheets = () => sheetsOf(store.get().ai_notes);
+const redraw = () => window.dispatchEvent(new Event('tanara:redraw'));
 // up to the test's decimals, or 2 (a lab prints 88.32 or 0.95; whole numbers stay whole)
 const dec = k => TESTS[k]?.dec ?? 2;
 // a value as shown: Persian digits, the test's decimals, «<» kept, a qualitative word in Persian
 export function shown(k, x) {
   if (!x) return '';
-  if (x.v != null) return `${x.q === '<' ? '<' : x.q === '>' ? '>' : ''}${fa(x.v, dec(k, x.v))}`;
+  if (x.v != null) return `${x.q === '<' ? '<' : x.q === '>' ? '>' : ''}${fa(x.v, dec(k))}`;
   return esc(TEXT_FA[x.t] || x.t || '');
 }
-const unitOf = (k, u) => esc(TESTS[k] && !TESTS[k].text ? TESTS[k].u : u || '');
-function rangeText(r) {
-  const [lo, hi] = r;
-  if (lo != null && hi != null) return `${fa(lo, 2)} تا ${fa(hi, 2)}`;
-  if (lo != null) return `بالای ${fa(lo, 2)}`;
-  if (hi != null) return `زیر ${fa(hi, 2)}`;
-  return '';
+const unitOf = (k, u) => (TESTS[k]?.text ? '' : `<bdi dir="ltr">${esc(TESTS[k]?.u || u || '')}</bdi>`);
+const rangeText = ([lo, hi]) => (lo != null && hi != null ? `${fa(lo, 2)} تا ${fa(hi, 2)}` : lo != null ? `بالای ${fa(lo, 2)}` : hi != null ? `زیر ${fa(hi, 2)}` : '');
+const OUT = { high: '▲ بالا', low: '▼ پایین' };
+const rangeFor = l => rangeOf(l.k, sexOf(), l.last.row.lo != null || l.last.row.hi != null ? [l.last.row.lo, l.last.row.hi] : null)?.r;
+// from where to where a value's own scale runs: the healthy part in the middle, with room on the open side
+function scale([lo, hi], v) {
+  const a = lo ?? 0, b = hi ?? Math.max(lo * 2, v), w = (b - a) * 0.5 || 1;
+  return [Math.min(lo == null ? 0 : Math.max(0, a - w), v), Math.max(hi == null ? b : b + w, v)];
 }
-const sheets = () => sheetsOf(store.get().ai_notes);
+const bandOf = (r, v) => band(...scale(r, v), r[0], r[1], v);
 
-const open = new Set(); // groups whose in-range minor tests are shown
-let suggestionCard = null;
+/* ---------------- the tests, by group ---------------- */
 
-export function openLabs() {
-  sheet.open(body => {
-    const draw = () => {
-      const list = latest(sheets(), sexOf());
-      body.innerHTML = `
-        <div class="sheet-head"><button class="icon-btn" data-files aria-label="برگه‌ها">${FOLDER}</button><h2>آزمایش خون</h2>${closeBtn}</div>
-        <button class="btn primary block" data-add>${icon.plus}افزودن آزمایش</button>
-        ${suggest(list)}
-        ${GROUPS.map(([g, name]) => group(g, name, list.filter(l => l.g === g))).join('')}`;
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-files]').onclick = () => openFiles(draw);
-      body.querySelector('[data-add]').onclick = () => openEntry(draw);
-      body.querySelectorAll('[data-test]').forEach(b => b.onclick = () => openTest(b.dataset.test));
-      body.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { open.add(b.dataset.more); draw(); });
-      body.querySelector('[data-cond-yes]')?.addEventListener('click', () => {
-        const p = store.profile();
-        store.saveProfile({ ...p, conditions: [...new Set([...(p.conditions || []), suggestionCard.cond])] });
-        recalcTargets();
-        toast('به بیماری‌هایت اضافه شد');
-        draw();
-      });
-      body.querySelector('[data-cond-no]')?.addEventListener('click', () => {
-        const p = store.profile();
-        store.saveProfile({ ...p, labNo: { ...(p.labNo || {}), [suggestionCard.cond]: sheets()[0]?.key } });
-        draw();
-      });
-    };
-    draw();
-  }, { tall: true });
+let every = false; // the minor tests in their range are shown too
+
+function labRow(l) {
+  const r = rangeFor(l), v = l.last.v, had = l.before, d = had?.v != null && v != null ? Math.round((v - had.v) * 10 ** dec(l.k)) / 10 ** dec(l.k) : null;
+  const since = d ? `<bdi dir="ltr">${d > 0 ? '+' : '−'}${fa(Math.abs(d), dec(l.k))}</bdi>` : d === null && had ? `قبلاً ${shown(l.k, had)}` : '';
+  return `<button class="labr" ${go(`lab/${encodeURIComponent(l.id)}`)}><span class="row"><span class="grow">${esc(l.name)}${OUT[l.status] ? `<em>${v == null ? '▲' : OUT[l.status]}</em>` : ''}</span><span class="val"><b>${shown(l.k, l.last)}</b> ${unitOf(l.k, l.u)}</span><span class="go">${ic.l}</span></span>${r && v != null ? bandOf(r, v) : ''}<small>${faDM(l.last.day)}${since ? ` · ${since}` : ''}</small></button>`;
 }
-
 // One condition at a time; «نه» is remembered until a newer sheet.
-function suggest(list) {
-  const p = store.profile();
-  const newest = sheets()[0]?.key;
-  const s = suggestions(list, p).find(x => p?.labNo?.[x.cond] !== newest);
-  suggestionCard = s || null;
-  if (!s) return '';
-  const names = s.keys.map(k => TESTS[k].fa);
-  const label = CONDITIONS[s.cond].replace(/\s*\(.*\)$/, '');
-  return `<div class="lb-ask"><p>${esc(names.join(' و '))} بیرون از محدوده${names.length > 1 ? '‌اند' : ' است'}. «${esc(label)}» را به بیماری‌هایت اضافه کنم؟</p>
-    <div class="acts"><button class="btn sm primary" data-cond-yes>اضافه کن</button><button class="btn sm" data-cond-no>نه</button></div></div>`;
+function suggested(list) {
+  const p = store.profile(), newest = sheets()[0]?.key;
+  return suggestions(list, p).find(x => p?.labNo?.[x.cond] !== newest) || null;
 }
 
-// The group's main tests, and any out of range, as tiles; the rest behind «n آزمایش دیگر».
-function group(g, name, items) {
-  if (!items.length) return '';
-  const showAll = open.has(g) || g === 'other';
-  const shownItems = items.filter(l => showAll || TESTS[l.k]?.main || (l.status && l.status !== 'ok'));
-  const hidden = items.length - shownItems.length;
-  return `<div class="lb-sec">${name}</div>
-    <div class="lb-grid">${shownItems.map(tile).join('')}</div>
-    ${hidden ? `<button class="lb-more" data-more="${g}">${fa(hidden)} آزمایش دیگر ${CHEV}</button>` : ''}`;
+function labs(view, arg, fresh) {
+  if (fresh) every = false;
+  const list = latest(sheets(), sexOf()), s = suggested(list), names = s?.keys.map(k => TESTS[k].fa) || [];
+  const seen = list.filter(l => every || l.g === 'other' || TESTS[l.k]?.main || (l.status && l.status !== 'ok')), rest = list.length - seen.length;
+  const group = ([g, name]) => { const xs = seen.filter(l => l.g === g); return xs.length ? `<section class="stack"><h2 class="h">${name}</h2><div class="list rec">${xs.map(labRow).join('')}</div></section>` : ''; };
+  paint(view, `${head('آزمایش خون', { end: list.length ? rk(ic.folder, 'برگه‌ها', go('labfiles')) : '' })}<div class="stack">${!list.length ? empty(ic.tube, '', cta('افزودن آزمایش', act('add')))
+    : `${s ? `<section class="warn" role="group">${ic.warn}<div><p>${esc(names.join(' و '))} بیرون از محدوده${names.length > 1 ? '‌اند' : ' است'}. «${esc(CONDITIONS[s.cond].replace(/\s*\(.*\)$/, ''))}» را به بیماری‌هایت اضافه کنم؟</p></div><div class="acts"><button class="key txt" ${act('no')}>نه</button><button class="key txt" ${act('yes')}>اضافه کن</button></div></section>` : ''}
+    ${cta(`${ic.plus}آزمایش`, act('add'))}<div class="cols lab2">${GROUPS.map(group).join('')}</div>${rest ? btn(`${fa(rest)} آزمایش دیگر`, act('more'), 'full') : ''}`}</div>`);
+  acts(view, {
+    add: openEntry,
+    more: () => { every = true; labs(view); },
+    yes: () => {
+      const p = store.profile();
+      store.saveProfile({ ...p, conditions: [...new Set([...(p.conditions || []), s.cond])] });
+      recalcTargets();
+      toast('به بیماری‌هایت اضافه شد');
+    },
+    no: () => { const p = store.profile(); store.saveProfile({ ...p, labNo: { ...(p.labNo || {}), [s.cond]: sheets()[0]?.key } }); },
+  });
 }
 
-function tile(l) {
-  const off = l.status === 'high' || l.status === 'low';
-  let d = '';
-  if (l.before) {
-    if (l.last.v != null && l.before.v != null) {
-      const diff = Math.round((l.last.v - l.before.v) * 10 ** dec(l.k, l.last.v)) / 10 ** dec(l.k, l.last.v);
-      d = diff === 0 ? 'بدون تغییر' : `${ARROW(diff > 0)} ${fa(Math.abs(diff), dec(l.k, l.last.v))}`;
-    } else d = `قبلاً ${shown(l.k, l.before)}`;
+/* ---------------- one test over time ---------------- */
+
+function lab(view, id) {
+  const all = sheets(), item = latest(all, sexOf()).find(l => l.id === decodeURIComponent(id || ''));
+  if (!item) { back(); return; }
+  const pts = series(all, item.id), nums = pts.filter(p => p.v != null), last = item.last, r = rangeFor(item), out = OUT[item.status];
+  const gap = pts.some(p => !p.prev && all.find(x => x.key === p.sheet)?.file) ? '<span style="width:44px"></span>' : '';
+  const rows = pts.slice().reverse().map(p => {
+    const s = all.find(x => x.key === p.sheet), off = OUT[status({ ...p.row, v: p.v, t: p.t }, sexOf())];
+    return `<div class="lrow"><span class="grow">${faDMY(p.day)}<small>${p.prev ? `از برگه‌ی ${faDM(s.day)}` : esc(s?.lab || '')}</small></span><span class="val"><b class="${off ? 'amb' : ''}">${shown(item.k, p)}</b></span>${!p.prev && s?.file ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود برگه‌ی ${faDMY(p.day)}">${ic.down}</button>` : gap}</div>`;
+  }).join('');
+  let plot = '';
+  if (nums.length >= 2) {
+    // the band's edges are in view too, so a value below a «above 40» range shows how far it is
+    const vals = nums.map(p => p.v), edges = (r || []).filter(v => v != null), lo0 = Math.min(...vals, ...edges), hi0 = Math.max(...vals, ...edges), pad = (hi0 - lo0) * 0.12 || Math.abs(hi0) * 0.1 || 1;
+    const raw = (hi0 - lo0 + 2 * pad) / 3, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(x => x * unit).find(x => x >= raw), lo = Math.max(0, Math.floor((lo0 - pad) / step) * step), hi = lo + step * 3 >= hi0 ? lo + step * 3 : lo + step * 3 * 1.5;
+    const span = diffDays(nums.at(-1).day, nums[0].day) || 1, x = d => diffDays(d, nums[0].day) / span, ends = nums.length > 2 && x(nums[1].day) > 0.28 && x(nums[1].day) < 0.72 ? [0, 1, nums.length - 1] : [0, nums.length - 1];
+    plot = chart(nums.map(p => [x(p.day), p.v]), { lo, hi, band: r ? [Math.max(r[0] ?? lo, lo), Math.min(r[1] ?? hi, hi)] : null, xs: [...new Set(ends)].map(i => [Math.min(0.92, Math.max(0.08, x(nums[i].day))), faDM(nums[i].day)]), label: `روند ${item.name}، از ${fa(nums[0].v, dec(item.k))} به ${fa(last.v, dec(item.k))}${r ? `، محدوده‌ی سالم ${rangeText(r)}` : ''}` });
   }
-  return `<button class="lb-tile${off ? ' off' : ''}" data-test="${esc(l.id)}">
-    <span class="t">${esc(l.name)}</span>
-    <span class="v"><b>${shown(l.k, l.last)}</b><small>${unitOf(l.k, l.u)}</small></span>
-    <span class="d">${d || faDM(l.last.day)}</span>
-  </button>`;
+  paint(view, `${head(esc(item.name))}${last.v == null ? `<div class="list one-col">${rows}</div>` : `<div class="cols"><section class="glass"><div class="now-n"><b>${shown(item.k, last)}</b><span>${unitOf(item.k, item.u)}</span>${out ? `<span class="amb">${out}</span>` : ''}</div>${plot || (r ? `<div style="padding:18px 4px 14px">${bandOf(r, last.v)}</div>` : '')}${r && rangeText(r) ? `<p class="c sub2">محدوده‌ی سالم: ${rangeText(r)}</p>` : ''}</section><div class="list">${rows}</div></div>`}`);
+  acts(view, { down: d => download(all.find(x => x.key === d.k)) });
 }
 
-/* ---------- one test over time ---------- */
+/* ---------------- the sheets themselves ---------------- */
 
-function openTest(id) {
+function labfiles(view) {
   const all = sheets();
-  const item = latest(all, sexOf()).find(l => l.id === id);
-  if (!item) return;
-  const pts = series(all, id);
-  const last = item.last;
-  const range = rangeOf(item.k, sexOf(), last.row.lo != null || last.row.hi != null ? [last.row.lo, last.row.hi] : null);
-  const off = item.status === 'high' || item.status === 'low';
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><span></span><h2>${esc(item.name)}</h2>${closeBtn}</div>
-      <div class="lb-big${off ? ' off' : ''}"><div class="num"><b>${shown(item.k, last)}</b><small>${unitOf(item.k, item.u)}</small></div>
-        ${range && rangeText(range.r) ? `<div>محدوده‌ی سالم: ${rangeText(range.r)}</div>` : ''}</div>
-      ${pts.filter(p => p.v != null).length >= 2 ? `<div class="lb-chart">${chart(item.k, pts.filter(p => p.v != null), range?.r)}</div>` : ''}
-      <div class="lb-list">${pts.slice().reverse().map(p => {
-        const s = all.find(x => x.key === p.sheet);
-        const pOff = ['high', 'low'].includes(status({ ...p.row, v: p.v, t: p.t }, sexOf()));
-        return `<div class="lb-hrow"><div><b>${faDMY(p.day)}</b><span>${p.prev ? `از برگه‌ی ${faDMY(s.day)}` : esc(s?.lab || '')}</span></div>
-          <span class="lb-val${pOff ? ' off' : ''}"><b>${shown(item.k, p)}</b></span>
-          ${!p.prev && s?.file ? `<button class="icon-btn" data-dl="${esc(s.key)}" aria-label="دانلود برگه">${DOWN}</button>` : '<span></span>'}</div>`;
-      }).join('')}</div>`;
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => download(all.find(x => x.key === b.dataset.dl)));
-  }, { tall: true });
-}
-
-// Time runs left → right as in the weight chart; the healthy range is a band, a point out of it amber.
-function chart(k, pts, r) {
-  const W = 340, H = 170, L = 38, R = 18, T = 14, B = 26, IN = 14;
-  const vals = pts.map(p => p.v);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  // the band's edges are in view too, so a value below a «above 40» range shows how far it is
-  if (r) for (const b of r) if (b != null) { lo = Math.min(lo, b); hi = Math.max(hi, b); }
-  const pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.1 || 1;
-  lo -= pad; hi += pad;
-  const t0 = Date.parse(pts[0].day), t1 = Date.parse(pts[pts.length - 1].day), span = t1 - t0 || 1;
-  const x = d => L + IN + (Date.parse(d) - t0) / span * (W - L - R - 2 * IN);
-  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const band = r ? (() => { const top = y(r[1] ?? hi), bot = y(r[0] ?? lo); return `<rect x="${L}" y="${top}" width="${W - L - R}" height="${Math.max(0, bot - top)}" rx="4" class="lb-band"/>`; })() : '';
-  // labels where they mean something: the band's edges, the lowest and the highest value
-  const marks = [];
-  for (const v of [...(r || []), Math.min(...vals), Math.max(...vals)]) {
-    if (v != null && v >= lo && v <= hi && marks.every(m => Math.abs(y(m) - y(v)) >= 14)) marks.push(v);
-  }
-  const ticks = marks.map(v => `<text x="${L - 8}" y="${y(v) + 4}" class="ax" text-anchor="end">${fa(v, dec(k))}</text>`).join('');
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
-  const offAt = p => ['high', 'low'].includes(status({ ...p.row, v: p.v, t: p.t }, sexOf()));
-  const labels = (pts.length > 2 ? [pts[0], pts[pts.length - 1]] : pts).map(p => `<text x="${x(p.day)}" y="${H - 6}" class="ax" text-anchor="middle">${faDM(p.day)}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" dir="ltr" role="img" aria-label="روند">${band}${ticks}<path d="${line}" class="lb-line"/>${pts.map(p => `<circle cx="${x(p.day)}" cy="${y(p.v)}" r="5" class="lb-dot${offAt(p) ? ' off' : ''}"/>`).join('')}${labels}</svg>`;
-}
-
-/* ---------- the sheets themselves ---------- */
-
-function openFiles(redraw) {
-  sheet.open(body => {
-    const draw = () => {
-      const all = sheets();
-      body.innerHTML = `<div class="sheet-head"><span></span><h2>برگه‌ها</h2>${closeBtn}</div>
-        ${all.length ? `<div class="lb-list">${all.map(s => `<div class="lb-file"><i class="lb-doc">${DOC}</i>
-          <div><b>${faDMY(s.day)}</b><span>${esc([s.lab, `${fa(s.rows.length)} آزمایش`].filter(Boolean).join('، '))}</span></div>
-          ${s.file ? `<button class="icon-btn" data-dl="${esc(s.key)}" aria-label="دانلود">${DOWN}</button>` : `<button class="icon-btn" data-up="${esc(s.key)}" aria-label="افزودن فایل PDF">${UPLOAD}</button>`}
-          <button class="icon-btn" data-del="${esc(s.key)}" aria-label="پاک کردن">${icon.trash}</button></div>`).join('')}</div>` : '<p class="muted center">هنوز برگه‌ای نیست.</p>'}`;
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => download(all.find(x => x.key === b.dataset.dl)));
-      // a sheet added without its PDF can get it later
-      body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => choosePdf(async f => {
-        b.disabled = true;
-        try {
-          await store.addLabPdf(b.dataset.up, f);
-          toast('فایل کنار برگه ماند');
-        } catch (e) { toast(e.message); }
-        if (b.isConnected) draw();
-      }));
-      body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-        if (!await confirmBox('این برگه و عددهایش پاک شود؟', 'پاک کن')) return;
-        store.deleteLabSheet(b.dataset.del);
-        draw(); redraw();
-      });
-    };
-    draw();
+  paint(view, `${head('برگه‌ها')}${all.length ? `<div class="list one-col">${all.map(s => `<div class="lrow">${ic.file}<span class="grow">${faDMY(s.day)}<small>${esc([s.lab, `${fa(s.rows.length)} آزمایش`].filter(Boolean).join('، '))}</small></span>${s.file
+    ? `<button class="mini" ${act('down', { k: s.key })} aria-label="دانلود">${ic.down}</button>` : `<button class="mini" ${act('up', { k: s.key })} aria-label="افزودن فایل PDF">${ic.upl}</button>`}<button class="mini" ${act('del', { k: s.key })} aria-label="حذف برگه‌ی ${faDMY(s.day)}">${ic.trash}</button></div>`).join('')}</div>` : empty(ic.file, 'هنوز برگه‌ای نیست.')}`);
+  acts(view, {
+    down: d => download(all.find(x => x.key === d.k)),
+    // a sheet added without its PDF can get it later
+    up: (d, b) => choosePdf(async f => {
+      b.disabled = true;
+      try { await store.addLabPdf(d.k, f); toast('فایل کنار برگه ماند'); } catch (e) { toast(e.message); }
+      redraw();
+    }, toast),
+    del: async d => { if (await confirmBox('این برگه و عددهایش پاک شود؟', 'حذف')) { store.deleteLabSheet(d.k); toast('برگه حذف شد'); } },
   });
 }
 
@@ -215,17 +126,17 @@ async function download(s) {
   } catch { toast('دانلود نشد؛ اینترنت را بررسی کن.'); }
 }
 
-/* ---------- adding a sheet ---------- */
+/* ---------------- adding a sheet ---------------- */
 
-function choosePdf(use) {
+function choosePdf(use, no) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'application/pdf,.pdf';
   input.onchange = () => {
     const f = input.files?.[0];
     if (!f) return;
-    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return toast('این فایل PDF نیست.');
-    if (f.size > MAX_PDF) return toast('فایل بزرگ‌تر از ۵ مگابایت است.');
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return no('این فایل PDF نیست.');
+    if (f.size > MAX_PDF) return no('فایل بزرگ‌تر از ۵ مگابایت است.');
     use(f);
   };
   input.click();
@@ -233,145 +144,96 @@ function choosePdf(use) {
 
 // What is being typed survives the sheet closing by accident; «ثبت» clears it.
 let draft = null;
-const freshDraft = () => ({ day: today(), lab: '', file: null, vals: {}, units: {}, open: new Set() });
+const freshDraft = () => ({ day: today(), lab: '', file: null, vals: {}, units: {}, open: false });
+const WORDS = [{ value: '', label: '-' }, ...['neg', 'trace', '+', '++', '+++', '++++'].map(x => ({ value: x, label: TEXT_FA[x] || x }))];
 
 /*
-  A ready list of tests by group (design 1 of three, 2026-12-24): only the ones on the sheet get a
-  number; the less common ones are behind «n آزمایش دیگر». A unit in green can be tapped for the
-  other one labs print. The clip keeps the sheet's PDF beside the numbers.
+  A ready list of tests (design 1 of three, 2026-12-24): only the ones on the sheet get a number. The common ones first; «n آزمایش دیگر» opens
+  all of them, by group. A unit with a key around it can be tapped for the other one labs print. The key on top keeps the sheet's PDF beside
+  the numbers.
 */
-function openEntry(redraw) {
+function openEntry() {
   draft ||= freshDraft();
-  const d = draft;
+  const d = draft, wrong = new Set();
+  let saving = false, fileErr = '';
   const entry = k => ({ k, value: d.vals[k] || '', unit: d.units[k] ?? unitsOf(k)[0] });
   const filled = () => Object.keys(TESTS).filter(k => (d.vals[k] || '').trim());
-  let saving = false;
-  sheet.open(body => {
-    const row = k => {
-      const t = TESTS[k];
-      const u = unitsOf(k), hide = !t.main && !d.vals[k] && !d.open.has(t.g);
-      return `<label class="lb-erow" data-k="${k}"${hide ? ' hidden' : ''}><span class="n">${esc(t.fa)}<em hidden>این عدد ممکن نیست</em></span>
-        ${t.text ? `<button type="button" class="lb-in" data-text aria-label="${esc(t.fa)}">${esc(TEXT_FA[d.vals[k]] || d.vals[k] || '')}</button><span></span>`
-        : `<input class="lb-in" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(d.vals[k] || '')}">
-          ${u.length > 1 ? `<button type="button" class="lb-unit" data-unit>${esc(d.units[k] ?? u[0])}</button>` : `<small class="lb-unit">${esc(u[0])}</small>`}`}</label>`;
+  sheet.open(el => {
+    const line = k => {
+      const t = TESTS[k], u = unitsOf(k), unit = d.units[k] ?? u[0], [r] = (d.vals[k] || '').trim() ? typedRows([entry(k)]) : [];
+      const bad = r?.bad && wrong.has(k), out = r && !r.bad ? OUT[status(r, sexOf())] : '';
+      return `<div class="${bad ? 'bad' : ''}"><label for="lf-${k}">${esc(t.fa)}${out && !t.text ? `<em>${out}</em>` : ''}</label>${t.text
+        ? `<button type="button" class="sel wide2" id="lf-${k}" ${act('word', { k })}><span>${esc(TEXT_FA[d.vals[k]] || d.vals[k] || '-')}</span>${ic.d}</button>`
+        : `<input class="in" id="lf-${k}" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-in="val" data-k="${k}" value="${esc(d.vals[k] || '')}">${u.length > 1 ? `<button type="button" class="chip" ${act('unit', { k })} aria-label="واحد ${esc(t.fa)}، ${esc(unit)}"><bdi dir="ltr">${esc(unit)}</bdi></button>` : `<small><bdi dir="ltr">${esc(unit)}</bdi></small>`}`}${bad ? err('این عدد ممکن نیست') : ''}</div>`;
     };
-    body.innerHTML = `
-      <div class="sheet-head"><button class="icon-btn" data-clip>${CLIP}</button><h2>آزمایش تازه</h2>${closeBtn}</div>
-      <div class="lb-when"><button type="button" data-day></button><input data-lab placeholder="آزمایشگاه" aria-label="آزمایشگاه" maxlength="80" autocomplete="off" value="${esc(d.lab)}"></div>
-      ${GROUPS.filter(([g]) => g !== 'other').map(([g, name]) => {
-        const ks = Object.keys(TESTS).filter(k => TESTS[k].g === g);
-        const n = ks.filter(k => !TESTS[k].main && !d.vals[k]).length;
-        return `<div class="lb-sec">${name}</div><div class="lb-list">${ks.sort((a, b) => !!TESTS[b].main - !!TESTS[a].main).map(row).join('')}</div>
-          ${n && !d.open.has(g) ? `<button type="button" class="lb-more" data-more="${g}">${fa(n)} آزمایش دیگر ${CHEV}</button>` : ''}`;
-      }).join('')}
-      <div class="lb-foot"><button class="btn primary block big" data-save></button></div>`;
-    const rowEl = k => body.querySelector(`[data-k="${k}"]`);
-    const btn = body.querySelector('[data-save]');
-    const paint = () => {
-      const n = filled().length;
-      btn.textContent = saving ? 'در حال ثبت…' : n ? `ثبت ${fa(n)} آزمایش` : 'ثبت';
-      btn.disabled = !n || saving;
-      body.querySelector('[data-day]').innerHTML = `${CAL}<span>${faDMY(d.day)}</span>`;
-      const clip = body.querySelector('[data-clip]');
-      clip.classList.toggle('lb-has', !!d.file);
-      clip.setAttribute('aria-label', d.file ? 'فایل برگه: هست' : 'افزودن فایل PDF برگه');
+    const draw = () => {
+      const n = filled().length, keys = Object.keys(TESTS), first = keys.filter(k => TESTS[k].main || (d.vals[k] || '').trim());
+      paint(el, frame('آزمایش تازه', `<div class="two2">${sel('تاریخ', faDM(d.day), act('day'))}${fld('آزمایشگاه', 'lab', d.lab, { max: 80 })}</div>${err(fileErr)}
+        ${d.open ? GROUPS.filter(([g]) => g !== 'other').map(([g, name]) => `<h3 class="h">${name}</h3><div class="labf">${keys.filter(k => TESTS[k].g === g).sort((a, b) => !!TESTS[b].main - !!TESTS[a].main).map(line).join('')}</div>`).join('')
+          : `<div class="labf">${first.map(line).join('')}</div>${btn(`${fa(keys.length - first.length)} آزمایش دیگر`, act('more'), 'full')}`}`, cta(saving ? 'در حال ثبت…' : n ? `ثبت ${fa(n)} آزمایش` : 'ثبت', act('save'), !n || saving), { end: rk(d.file ? ic.file : ic.upl, d.file ? 'فایل برگه: هست' : 'افزودن فایل PDF برگه', act('pdf')) }));
     };
-    // amber when out of the healthy range, a word under the name when impossible
-    const judge = k => {
-      const [r] = typedRows([entry(k)]);
-      const el = rowEl(k);
-      el.classList.toggle('bad', !!r?.bad);
-      el.querySelector('em').hidden = !r?.bad;
-      el.classList.toggle('off', !!r && !r.bad && ['high', 'low'].includes(status(r, sexOf())));
-    };
-    filled().forEach(judge);
-    paint();
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    body.querySelector('[data-lab]').oninput = e => { d.lab = e.target.value; };
-    body.querySelector('[data-day]').onclick = async () => { const day = await pickDay(d.day); if (day) { d.day = day; paint(); } };
-    body.querySelector('[data-clip]').onclick = async () => {
-      if (d.file && await choose(d.file.name, [{ value: 'keep', label: 'بماند' }, { value: 'drop', label: 'برداشتن فایل' }], 'keep') !== 'drop') return;
-      if (d.file) { d.file = null; paint(); return; }
-      choosePdf(f => { d.file = f; paint(); });
-    };
-    body.querySelectorAll('[data-more]').forEach(b => b.onclick = () => {
-      d.open.add(b.dataset.more);
-      body.querySelectorAll('.lb-erow[hidden]').forEach(el => { if (TESTS[el.dataset.k].g === b.dataset.more) el.hidden = false; });
-      b.remove();
+    const toBad = k => { const x = el.querySelector(`#lf-${k}`); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
+    acts(el, {
+      day: async () => { const v = await pickDay(d.day); if (v) { d.day = v; draw(); } },
+      pdf: async () => {
+        fileErr = '';
+        if (!d.file) return choosePdf(f => { d.file = f; draw(); }, t => { fileErr = t; draw(); });
+        if (await confirmBox(`<bdi dir="ltr">${esc(d.file.name)}</bdi>`, 'برداشتن فایل', 'بماند')) { d.file = null; draw(); }
+      },
+      more: () => { d.open = true; draw(); },
+      unit: ({ k }) => { const u = unitsOf(k); d.units[k] = u[(u.indexOf(d.units[k] ?? u[0]) + 1) % u.length]; draw(); },
+      word: async ({ k }) => { const v = await choose(TESTS[k].fa, WORDS, d.vals[k] || ''); if (v !== null) { d.vals[k] = v; draw(); } },
+      save: async () => {
+        const rows = typedRows(filled().map(entry)), bad = rows.filter(r => r.bad), odd = rows.filter(r => r.why);
+        if (bad.length) { bad.forEach(r => wrong.add(r.k)); draw(); toBad(bad[0].k); return; }
+        if (odd.length && !await confirmBox(`${odd.map(r => esc(TESTS[r.k].fa)).join('، ')} با هم جور نیستند. درست نوشته‌ای؟`, 'بله، ثبت کن', 'نگاه می‌کنم')) return;
+        saving = true; draw();
+        const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), data = toSaved({ day: d.day, lab: d.lab.trim() }, rows);
+        try { if (d.file) data.file = await store.uploadLabPdf(id, d.file); } catch (e) { saving = false; if (el.isConnected) draw(); toast(e.message); return; }
+        store.saveNote({ key: `lab:${id}`, kind: 'lab', data });
+        draft = null;
+        if (el.isConnected) sheet.close();
+        toast('آزمایش ثبت شد');
+      },
+    }, { lab: v => { d.lab = v; }, val: (v, x) => { d.vals[x.dataset.k] = v; wrong.delete(x.dataset.k); draw(); } });
+    // the number as it is read back, once its field is left: Persian digits, «5/9» as 5.9
+    onLeave(el, x => {
+      const k = x.dataset.k;
+      if (x.dataset.in !== 'val' || !d.vals[k]) return;
+      d.vals[k] = faDigits(d.vals[k].trim()).replace(/^([۰-۹]+)\/([۰-۹]+)$/, '$1٫$2');
+      wrong.add(k);
+      draw();
     });
-    body.querySelectorAll('.lb-erow').forEach(el => {
-      const k = el.dataset.k;
-      const input = el.querySelector('input');
-      if (input) {
-        input.oninput = () => { d.vals[k] = input.value; el.classList.remove('bad', 'off'); el.querySelector('em').hidden = true; paint(); };
-        input.onchange = () => { input.value = d.vals[k] = faDigits(input.value.trim()).replace(/^([۰-۹]+)\/([۰-۹]+)$/, '$1٫$2'); judge(k); };
-        input.onkeydown = e => {
-          if (e.key !== 'Enter') return;
-          e.preventDefault();
-          const all = [...body.querySelectorAll('.lb-erow:not([hidden]) input')];
-          const next = all[all.indexOf(input) + 1];
-          next ? next.focus() : input.blur();
-        };
-      }
-      el.querySelector('[data-unit]')?.addEventListener('click', e => {
-        e.preventDefault();
-        const u = unitsOf(k);
-        d.units[k] = u[(u.indexOf(d.units[k] ?? u[0]) + 1) % u.length];
-        e.currentTarget.textContent = d.units[k];
-        judge(k);
-      });
-      el.querySelector('[data-text]')?.addEventListener('click', async e => {
-        e.preventDefault();
-        const b = e.currentTarget;
-        const v = await choose(TESTS[k].fa, [{ value: '', label: '-' }, ...['neg', 'trace', '+', '++', '+++', '++++'].map(x => ({ value: x, label: TEXT_FA[x] || x }))], d.vals[k] || '');
-        if (v === null) return;
-        d.vals[k] = v;
-        b.textContent = TEXT_FA[v] || v;
-        judge(k); paint();
-      });
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.target.dataset.in !== 'val') return;
+      e.preventDefault();
+      const all = [...el.querySelectorAll('[data-in=val]')], next = all[all.indexOf(e.target) + 1];
+      if (next) next.focus(); else e.target.blur();
     });
-    btn.onclick = async () => {
-      const rows = typedRows(filled().map(entry));
-      const bad = rows.filter(r => r.bad);
-      if (bad.length) {
-        bad.forEach(r => judge(r.k));
-        rowEl(bad[0].k).scrollIntoView({ block: 'center' });
-        return toast(`${TESTS[bad[0].k].fa}: این عدد ممکن نیست`);
-      }
-      const odd = rows.filter(r => r.why);
-      if (odd.length && !await confirmBox(`${odd.map(r => esc(TESTS[r.k].fa)).join('، ')} با هم جور نیستند. درست نوشته‌ای؟`, 'بله، ثبت کن', 'نگاه می‌کنم')) return;
-      saving = true; paint();
-      const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-      const data = toSaved({ day: d.day, lab: d.lab.trim() }, rows);
-      try {
-        if (d.file) data.file = await store.uploadLabPdf(id, d.file);
-      } catch (e) { saving = false; if (body.isConnected) paint(); return toast(e.message); }
-      store.saveNote({ key: `lab:${id}`, kind: 'lab', data });
-      draft = null;
-      if (body.isConnected) sheet.close();
-      toast('آزمایش ثبت شد');
-      redraw();
-    };
-  }, { tall: true });
+    draw();
+  }, { tall: true, form: true });
 }
 
 // The day the blood was taken; resolves to null when dismissed.
 function pickDay(day) {
   return new Promise(resolve => {
-    sheet.open(body => {
-      const y = jParts(today()).y;
-      body.innerHTML = `<div class="sheet-head"><span></span><h2>تاریخ آزمایش</h2>${closeBtn}</div>
-        <form class="stack">${dateFields(day, Array.from({ length: 10 }, (_, i) => y - 9 + i))}<button class="btn primary block">تأیید</button></form>`;
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('form').onsubmit = e => {
-        e.preventDefault();
-        const F = e.target.elements;
-        const v = fromJalali(Number(F.jy.value), Number(F.jm.value), Number(F.jd.value));
-        if (!v) return toast('این تاریخ در تقویم وجود ندارد.');
-        if (v > today()) return toast('این تاریخ هنوز نیامده.');
-        resolve(v);
-        sheet.close();
+    let got = null, { y, m, d } = jParts(day);
+    const y1 = jParts(today()).y, opts = (xs, on) => xs.map(([v, t]) => `<option value="${v}" ${v === on ? 'selected' : ''}>${t}</option>`).join(''), n = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    sheet.open(el => {
+      el.innerHTML = frame('تاریخ آزمایش', `<div class="two3"><label class="f"><span>روز</span><select name="d">${opts(n(1, 31).map(x => [x, fa(x)]), d)}</select></label><label class="f"><span>ماه</span><select name="m">${opts(J_MONTHS.map((x, i) => [i + 1, x]), m)}</select></label><label class="f"><span>سال</span><select name="y">${opts(n(y1 - 9, y1).reverse().map(x => [x, faDigits(x)]), y)}</select></label></div><div data-err></div>`, cta('تأیید', act('ok')));
+      const read = () => {
+        const v = n => Number(el.querySelector(`[name=${n}]`).value);
+        got = fromJalali(v('y'), v('m'), v('d'));
+        const bad = !got ? 'این تاریخ در تقویم وجود ندارد.' : got > today() ? 'این تاریخ هنوز نیامده.' : '';
+        el.querySelector('[data-err]').innerHTML = err(bad);
+        el.querySelector('.cta').disabled = !!bad;
+        if (bad) got = null;
+        return got;
       };
+      el.addEventListener('change', read);
+      acts(el, { ok: () => { if (read()) { const v = got; sheet.close(); resolve(v); } } });
     }, { onClose: () => resolve(null) });
   });
 }
+
+export const labPages = { labs, lab, labfiles };

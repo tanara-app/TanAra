@@ -97,12 +97,32 @@ export function same(root, data) {
   return [...root.querySelectorAll('[data-act], [data-in], [data-go]')].find(x => keys.every(k => x.dataset[k] === data[k])) || null;
 }
 
+/*
+  onLeave(el, fn): fn(field) once a field has been left by the person, to say what is wrong with it. A redraw takes the focused field out of the
+  page too: that is not leaving it (it would draw again for ever). While a finger or the mouse is down it waits, so the button they
+  left the field for is still there when the click comes.
+*/
+let painting = false, down = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { down = true; }, true);
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => setTimeout(() => { down = false; }, 0), true);
+}
+export function onLeave(el, fn) {
+  el.addEventListener('focusout', e => {
+    if (painting || !e.target.dataset?.in) return;
+    const field = e.target, say = () => { if (down) setTimeout(say, 40); else if (el.isConnected) fn(field); };
+    setTimeout(say, 0);
+  });
+}
+
 // Draws again without taking the finger's place away: the scroll of a sheet, the focused button or field and its cursor.
 export function paint(el, html) {
   const live = el.contains(document.activeElement) ? document.activeElement : null;
   const at = live && { data: { ...live.dataset }, sel: live.matches('input:not([type=time]):not([type=date]), textarea') ? [live.selectionStart, live.selectionEnd] : null };
   const y = el.querySelector('.sb')?.scrollTop || 0;
+  painting = true;
   el.innerHTML = html;
+  painting = false;
   const sb = el.querySelector('.sb');
   if (sb && y) sb.scrollTop = y;
   const next = at && same(el, at.data);
@@ -134,7 +154,8 @@ export const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span><
 
 /* ---------------- fields and messages ---------------- */
 
-export const err = t => (t ? `<p class="err" role="alert">${ic.warn}<span>${t}</span></p>` : '');
+// plain text only: a message can carry a unit or a name somebody typed
+export const err = t => (t ? `<p class="err" role="alert">${ic.warn}<span>${esc(t)}</span></p>` : '');
 export const fld = (label, name, value = '', { ph = '', mode = 'text', area = false, opt = '', bad = '', cls = '', max = '', a = '' } = {}) => `<label class="f ${bad ? 'bad' : ''} ${cls}"><span>${label}${opt ? ` · ${opt}` : ''}</span>${area
   ? `<textarea data-in="${name}" name="${name}" placeholder="${ph}"${max ? ` maxlength="${max}"` : ''}${attr(a)}>${esc(value)}</textarea>`
   : `<input data-in="${name}" name="${name}" inputmode="${mode}" autocomplete="off" placeholder="${ph}" value="${esc(value)}"${max ? ` maxlength="${max}"` : ''}${attr(a)}>`}${bad ? err(bad) : ''}</label>`;

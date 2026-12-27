@@ -102,7 +102,7 @@ export function bindEstimate(root, F, units, { keepUnit = false } = {}) {
       if (F.category && r.category) { F.category.value = r.category; F.category.dispatchEvent(new Event('change')); }
       F.veg.checked = !!r.is_veg;
       idle('', `برای هر ${esc(r.unit)}${r.grams && r.unit !== GRAM ? ` (حدود ${fa(Math.round(r.grams))} گرم)` : ''}: ${esc(r.note || '')}`);
-    } catch (x) { if (box.isConnected) idle(esc(x.message)); }
+    } catch (x) { if (box.isConnected) idle(x.message); }
   }
   idle();
 }

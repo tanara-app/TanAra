@@ -9,8 +9,12 @@
 */
 import * as store from '../data/store.js';
 import { esc, faDigits, fa } from '../lib/fa.js';
-import { iso, addDays, weekStart, range, jParts, fromJalali, J_MONTHS, faFull } from '../lib/dates.js';
-import { sheet, toast, icon, confirmBox } from './dom.js';
+import { iso, addDays, weekStart, range, jParts, fromJalali, J_MONTHS, faDM, faFull } from '../lib/dates.js';
+import { sheet, toast, frame, confirmBox } from './dom.js';
+import { ic, act, acts, go, paint, head, rk, row, empty, cta, btn, fld, err, check as tickRow, tog } from './kit.js';
+import { back } from './nav.js';
+import { pickTime } from './pickTime.js';
+import { days7 } from './rest.js';
 import { enable, pushHere } from './reminders.js';
 import {
   doseList, doseMarks, todayDoses, overdue, ringing, putDose, doseReport, firstDay, later, stamp, daysText,
@@ -22,9 +26,6 @@ const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone
 const list = () => doseList(store.profile());
 const marks = () => doseMarks(store.get().ai_notes);
 const saveList = l => store.saveProfile({ ...store.profile(), doses: { tz: tz(), list: l } });
-const bell = size => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/></svg>`;
-
-const CAL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></svg>';
 
 // today's doses in the order they matter: late, still to come, «این بار نه», taken
 export function dosesNow() {
@@ -77,50 +78,47 @@ function stopSound() { sound?.(); sound = null; }
 
 /* ---------------- the alarm ---------------- */
 
-let screen = null; // { el, sig }
-function closeRing() { stopSound(); screen?.el.remove(); screen = null; }
+let ring = null; // { el, sig, off }: off = the ones they took the tick from («همین ۲ را خوردم»)
+function closeRing() { stopSound(); ring?.el.remove(); ring = null; }
 
 function drawRing(items) {
   const sig = items.map(o => o.key).join();
-  if (screen?.sig === sig) return;
-  const fresh = !screen || items.some(o => !screen.sig.includes(o.key));
-  if (!screen) {
-    screen = { el: document.createElement('div') };
-    screen.el.className = 'dose-ring';
-    screen.el.setAttribute('role', 'alertdialog');
-    screen.el.setAttribute('aria-modal', 'true');
-    screen.el.setAttribute('aria-label', 'زنگ دارو و مکمل');
-    document.body.appendChild(screen.el);
+  if (ring?.sig === sig) return;
+  const fresh = !ring || items.some(o => !ring.sig.includes(o.key));
+  if (!ring) {
+    ring = { el: document.createElement('div'), on: new Set() };
+    ring.el.className = 'fullp alarm';
+    ring.el.setAttribute('role', 'alertdialog');
+    ring.el.setAttribute('aria-modal', 'true');
+    ring.el.setAttribute('aria-label', 'زنگ دارو و مکمل');
+    document.body.appendChild(ring.el);
   }
-  screen.sig = sig;
-  const many = items.length > 1;
-  screen.el.innerHTML = `
-    <div class="dr-top"><span class="dr-bell">${bell(44)}</span><b class="dr-time">${faDigits(items[0].at)}</b></div>
-    <div class="dr-items">${items.map((o, i) => `
-      <div class="dr-item"><div><b>${esc(o.name)}</b>${o.amount ? `<span>${esc(o.amount)}</span>` : ''}</div>
-        ${many ? `<button class="dose-tick" data-one="${i}" aria-label="${esc(o.name)} را خوردم">${icon.check}</button>` : ''}</div>`).join('')}</div>
-    <div class="dr-acts">
-      <button class="btn primary big block" data-took>${many ? 'همه را خوردم' : 'خوردم'}</button>
-      <button class="btn big block" data-snooze>${fa(SNOOZE_MIN)} دقیقه‌ی دیگر</button>
-      <button class="btn ghost block" data-skip>این بار نه</button>
-    </div>`;
-  const answer = (chosen, state, until) => {
-    chosen.forEach(o => mark(o.key, state, until));
-    check();
+  ring.sig = sig;
+  const el = ring.el, many = items.length > 1;
+  // several at once: all of them with one touch, or only the ones ticked
+  const draw = () => {
+    const n = items.filter(o => ring.on.has(o.key)).length;
+    paint(el, `<div class="fill"><b class="at">${faDigits(items[0].at)}</b>${many ? `<div class="list">${items.map(o => tickRow(ring.on.has(o.key), esc(o.name), act('one', { k: o.key }), { s: esc(o.amount || '') })).join('')}</div>` : `<h1>${esc(items[0].name)}</h1>${items[0].amount ? `<p class="mutd">${esc(items[0].amount)}</p>` : ''}`}
+      <div class="ring-w"><button class="take" ${act('took')}>${ic.check}${many ? (n && n < items.length ? `همین ${fa(n)} را خوردم` : 'همه را خوردم') : 'خوردم'}</button></div></div>
+      <div class="end-row">${btn('این بار نه', act('skip'))}${btn(`${fa(SNOOZE_MIN)} دقیقه‌ی دیگر`, act('snooze'))}</div>`);
   };
-  const q = s => screen.el.querySelector(s);
-  q('[data-took]').onclick = () => answer(items, 'took');
-  q('[data-snooze]').onclick = () => answer(items, 'snooze', stamp(later(now(), SNOOZE_MIN)));
-  q('[data-skip]').onclick = () => answer(items, 'skip');
-  screen.el.querySelectorAll('[data-one]').forEach(b => { b.onclick = () => answer([items[Number(b.dataset.one)]], 'took'); });
-  if (fresh) { startSound(); q('[data-took]').focus({ preventScroll: true }); }
+  const some = () => { const xs = items.filter(o => ring.on.has(o.key)); return xs.length ? xs : items; };
+  const answer = (chosen, state, until) => { chosen.forEach(o => mark(o.key, state, until)); check(); };
+  acts(el, {
+    one: d => { if (!ring.on.delete(d.k)) ring.on.add(d.k); draw(); },
+    took: () => answer(some(), 'took'),
+    snooze: () => answer(items, 'snooze', stamp(later(now(), SNOOZE_MIN))),
+    skip: () => answer(items, 'skip'),
+  });
+  draw();
+  if (fresh) { startSound(); el.querySelector('.take').focus({ preventScroll: true }); }
 }
 
 function check() {
   // behind another app or a locked screen the push rings, not this page
   if (document.visibilityState !== 'visible') { stopSound(); return; }
   const due = store.profile()?.onboarded ? ringing(list(), marks(), now()) : [];
-  if (due.length) drawRing(due); else if (screen) closeRing();
+  if (due.length) drawRing(due); else if (ring) closeRing();
 }
 
 let started = false;
@@ -148,162 +146,100 @@ export function takeFromPush(keys) {
   toast('ثبت شد');
 }
 
-/* ---------------- the sheet ---------------- */
+/* ---------------- «دارو و مکمل»: the list ---------------- */
 
-export function openDoses() {
-  let off = null;
-  sheet.open(body => {
-    let here = null; // whether this device gets pushes: null until known
-    const draw = () => {
-      if (!body.isConnected && off) return;
-      const l = list(), t = now(), today = todayDoses(l, marks(), t);
-      body.innerHTML = `
-        <div class="sheet-head"><button class="icon-btn" data-add aria-label="افزودن">${icon.plus}</button><h2>دارو و مکمل</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        ${l.length && here === false ? `<div class="note dose-off"><strong>زنگ روی این گوشی خاموش است</strong><button class="btn primary sm" data-push>روشن کن</button></div>` : ''}
-        ${!l.length ? `<div class="dose-empty">${bell(40)}<button class="btn primary" data-add>افزودن دارو یا مکمل</button></div>` : `
-          ${today.length ? `<h3 class="list-h">امروز</h3><div class="dose-list">${today.map(o => `
-            <div class="dose-row${o.state === 'took' ? ' done' : ''}">
-              <b class="dose-at">${faDigits(o.at)}</b>
-              <div class="dose-what"><b>${esc(o.name)}</b>${o.amount || o.state === 'skip' ? `<small>${o.state === 'skip' ? 'این بار نه' : esc(o.amount)}</small>` : ''}</div>
-              <button class="dose-tick${o.state === 'took' ? ' on' : ''}" data-key="${esc(o.key)}" aria-pressed="${o.state === 'took'}" aria-label="${esc(o.name)}، ${faDigits(o.at)}، خوردم">${icon.check}</button>
-            </div>`).join('')}</div>` : ''}
-          <h3 class="list-h">برنامه</h3><div class="dose-list">${l.map(d => `
-            <button class="dose-row dose-plan${d.on ? '' : ' off'}" data-edit="${esc(d.id)}">
-              <div class="dose-what"><b>${esc(d.name)}</b><small>${d.on ? `${daysText(d.days)} · ${d.times.map(x => faDigits(x.at)).join('، ')}` : 'خاموش'}</small></div>${icon.chevL}
-            </button>`).join('')}</div>
-          <button class="btn block" data-report>${CAL} گزارش</button>`}`;
-      body.querySelector('[data-report]')?.addEventListener('click', () => openReport());
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelectorAll('[data-add]').forEach(b => { b.onclick = () => openDoseForm(null, draw); });
-      body.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => openDoseForm(list().find(d => d.id === b.dataset.edit), draw); });
-      body.querySelectorAll('[data-key]').forEach(b => { b.onclick = () => (b.classList.contains('on') ? store.deleteNote(b.dataset.key) : mark(b.dataset.key, 'took')); });
-      body.querySelector('[data-push]')?.addEventListener('click', async e => {
-        e.currentTarget.disabled = true;
-        try { await enable(); here = true; toast('زنگ روی این گوشی روشن شد'); } catch (err) { toast(err.message); }
-        draw();
-      });
-    };
-    off = store.subscribe(draw);
-    draw();
-    if (store.canPush()) pushHere().then(v => { here = v; draw(); }).catch(() => {});
-  }, { tall: true, onClose: () => off?.() });
+let here = null; // whether this device gets pushes: null until known
+const redraw = () => window.dispatchEvent(new Event('tanara:redraw'));
+
+function meds(view, arg, fresh) {
+  const l = list(), when = d => (d.on ? `${daysText(d.days)} · ${d.times.map(x => faDigits(x.at)).join('، ')}` : 'خاموش');
+  if (fresh && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
+  paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.bell, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
+    ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این گوشی خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
+    ${cta(`${ic.plus}دارو`, act('edit'))}<div class="list">${l.map(d => row(d.on ? ic.pill : ic.pause, esc(d.name), { s: when(d), a: act('edit', { id: d.id }), cls: d.on ? '' : 'off' })).join('')}</div>`}</div>`);
+  acts(view, {
+    edit: d => openDoseForm(d.id ? list().find(x => x.id === d.id) : null),
+    push: async (d, b) => {
+      b.disabled = true;
+      try { await enable(); here = true; toast('زنگ روی این گوشی روشن شد'); } catch (e) { toast(e.message); }
+      redraw();
+    },
+  });
 }
+
+/* ---------------- one of them ---------------- */
 
 const ERR = { name: 'اسمش را بنویس', days: 'دست‌کم یک روز را انتخاب کن', times: 'یک ساعت اضافه کن', many_times: 'ساعت‌ها زیاد است', many: 'فهرست پر است' };
 
-function openDoseForm(d, done) {
-  let days = [...(d?.days || EVERY_DAY)], times = d ? d.times.map(t => t.at) : ['08:00'], on = d?.on ?? true;
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>${d ? esc(d.name) : 'داروی تازه'}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      <label class="field"><span>اسم</span><input name="name" maxlength="60" autocomplete="off" placeholder="مثلاً کراتین" value="${esc(d?.name || '')}"></label>
-      <label class="field"><span>مقدار</span><input name="amount" maxlength="40" autocomplete="off" placeholder="مثلاً ۵ گرم" value="${esc(d?.amount || '')}"></label>
-      <div class="field"><span>روزها</span><div class="dose-days">${WEEK_ORDER.map(n => `<button type="button" data-day="${n}" aria-label="${DAY_FA[n]}">${DAY_FA[n][0]}</button>`).join('')}</div></div>
-      <div class="field"><span>ساعت</span><div class="dose-times"></div></div>
-      ${d ? `<label class="check"><input type="checkbox" name="on" ${on ? 'checked' : ''}><span>روشن</span></label>` : ''}
-      <button class="btn primary block" data-save>ذخیره</button>
-      ${d ? '<button class="btn danger-ghost block" data-del>حذف</button>' : ''}`;
-    const q = s => body.querySelector(s);
-    const paintDays = () => body.querySelectorAll('[data-day]').forEach(b => {
-      const yes = days.includes(Number(b.dataset.day));
-      b.classList.toggle('on', yes);
-      b.setAttribute('aria-pressed', yes);
-    });
-    // the phone's own clock picker, under a chip with Persian digits
-    const paintTimes = () => {
-      const box = q('.dose-times');
-      box.innerHTML = times.map((t, i) => `<span class="dose-time"><label><b>${faDigits(t)}</b><input type="time" data-t="${i}" value="${t}" aria-label="ساعت ${fa(i + 1)}"></label>${times.length > 1 ? `<button type="button" data-rm="${i}" aria-label="حذف ساعت ${faDigits(t)}">${icon.close}</button>` : ''}</span>`).join('')
-        + (times.length < TIMES_MAX ? `<button type="button" class="dose-more" data-more aria-label="یک ساعت دیگر">${icon.plus}</button>` : '');
-      box.querySelectorAll('[data-t]').forEach(i => {
-        i.onclick = () => { try { i.showPicker?.(); } catch { /* the field itself opens */ } };
-        i.onchange = () => { if (i.value) times[Number(i.dataset.t)] = i.value.slice(0, 5); };
-        i.oninput = () => { if (i.value) i.previousElementSibling.textContent = faDigits(i.value.slice(0, 5)); };
-      });
-      box.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { times.splice(Number(b.dataset.rm), 1); paintTimes(); }; });
-      box.querySelector('[data-more]')?.addEventListener('click', () => {
+export function openDoseForm(d = null) {
+  let name = d?.name || '', amount = d?.amount || '', days = [...(d?.days || EVERY_DAY)], times = d ? d.times.map(t => t.at) : ['08:00'], on = d?.on ?? true, left = false;
+  sheet.open(el => {
+    const draw = () => paint(el, frame(d ? esc(d.name) : 'داروی تازه', `${fld('اسم', 'name', name, { ph: 'مثلاً کراتین', max: 60, bad: left && !name.trim() ? ERR.name : '' })}${fld('مقدار', 'amount', amount, { ph: 'مثلاً ۵ گرم', max: 40 })}
+      <div class="f"><span>روزها</span>${days7('day', days, false)}${err(days.length ? '' : ERR.days)}</div>
+      <div class="f"><span>ساعت</span><div class="chips">${times.map((t, i) => `<span class="chip two"><button type="button" ${act('time', { i })} aria-label="ساعت ${faDigits(t)}، تغییر">${faDigits(t)}</button>${times.length > 1 ? `<button type="button" class="xx" ${act('drop', { i })} aria-label="برداشتن ${faDigits(t)}">${ic.x}</button>` : ''}</span>`).join('')}${times.length < TIMES_MAX ? `<button type="button" class="chip" ${act('more')} aria-label="یک ساعت دیگر">${ic.plus}</button>` : ''}</div></div>
+      ${d ? `<div class="list">${tog(on, 'روشن', act('on'))}</div>` : ''}`, cta('ذخیره', act('save'), !name.trim() || !days.length), { end: d ? rk(ic.trash, 'حذف', act('del')) : '' }));
+    acts(el, {
+      day: x => { const n = Number(x.v); days = days.includes(n) ? days.filter(y => y !== n) : [...days, n]; draw(); },
+      time: async x => { const i = Number(x.i), t = await pickTime(times[i]); if (t) { times[i] = t; times = [...new Set(times)].sort(); draw(); } },
+      drop: x => { times.splice(Number(x.i), 1); draw(); },
+      more: () => {
         // eight hours after the last one, or the first free hour
         const h = Number(times[times.length - 1].slice(0, 2));
-        const next = [8, ...Array(24).keys()].map(k => `${String((h + k) % 24).padStart(2, '0')}:00`).find(x => !times.includes(x));
-        times.push(next);
-        paintTimes();
-      });
-    };
-    paintDays();
-    paintTimes();
-    q('[data-close]').onclick = () => sheet.close();
-    body.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => {
-      const n = Number(b.dataset.day);
-      days = days.includes(n) ? days.filter(x => x !== n) : [...days, n];
-      paintDays();
-    }; });
-    q('[name=on]')?.addEventListener('change', e => { on = e.target.checked; });
-    q('[data-save]').onclick = () => {
-      const id = d?.id || Math.random().toString(36).slice(2, 10);
-      try { saveList(putDose(list(), { id, name: q('[name=name]').value, amount: q('[name=amount]').value, days, times, on }, now())); }
-      catch (e) { toast(ERR[e.code] || 'ذخیره نشد'); return; }
-      sheet.close();
-      done();
-    };
-    q('[data-del]')?.addEventListener('click', async () => {
-      if (!await confirmBox(`«${esc(d.name)}» با گزارشش حذف شود؟`, 'حذف')) return;
-      saveList(list().filter(x => x.id !== d.id));
-      sheet.close();
-      done();
-    });
-  });
+        times.push([8, ...Array(24).keys()].map(k => `${String((h + k) % 24).padStart(2, '0')}:00`).find(x => !times.includes(x)));
+        draw();
+      },
+      on: () => { on = !on; draw(); },
+      save: () => {
+        const id = d?.id || Math.random().toString(36).slice(2, 10);
+        try { saveList(putDose(list(), { id, name, amount, days, times, on }, now())); } catch (e) { toast(ERR[e.code] || 'ذخیره نشد'); return; }
+        sheet.close();
+        toast('ذخیره شد');
+      },
+      del: async () => {
+        if (!await confirmBox(`«${esc(d.name)}» با گزارشش حذف شود؟`, 'حذف')) return;
+        saveList(list().filter(x => x.id !== d.id));
+        sheet.close();
+        toast('حذف شد');
+      },
+    }, { name: v => { name = v; left = left || !!v; draw(); }, amount: v => { amount = v; } });
+    draw();
+  }, { tall: true, form: true });
 }
 
 /* ---------------- the report ---------------- */
 
-// A month at a time: taken and missed, a calendar, and the doses of the day picked. Only to read: ticking is in the
-// list of «امروز» (the owner, 2026-12-25). One item of the list below opens as its own sheet, on the same month.
-function openReport(only = null, at = jParts(now().day)) {
-  let { y, m } = at, day = now().day, off = null;
-  const step = n => { m += n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } };
-  sheet.open(body => {
-    const draw = () => {
-      const t = now(), all = list(), one = all.find(d => d.id === only);
-      const l = one ? [one] : all, mk = marks();
-      const first = fromJalali(y, m, 1), next = m === 12 ? fromJalali(y + 1, 1, 1) : fromJalali(y, m + 1, 1);
-      const days = range(first, addDays(next, -1));
-      const r = doseReport(l, mk, days, t), start = firstDay(all) || t.day;
-      // how a day went, as the shape and the word of its cell
-      const cell = d => {
-        const x = r.days.get(d) || [], took = x.filter(o => o.is === 'took').length, missed = x.filter(o => o.is === 'missed').length;
-        // a full circle is «all taken»: a day with something still open waits
-        if (!missed && took < x.length) return ['', 'هنوز مانده'];
-        if (!x.length) return ['', 'بی‌برنامه'];
-        return !missed ? ['took', 'خوردم'] : !took ? ['missed', 'نخوردم'] : ['some', `${fa(took)} خورده، ${fa(missed)} نخورده`];
-      };
-      const picked = r.days.get(day);
-      const rows = !one && all.length > 1 ? all.map(d => ({ d, r: doseReport([d], mk, days, t) })).filter(x => x.r.took + x.r.missed) : [];
-      body.innerHTML = `
-        <div class="sheet-head"><h2>${one ? esc(one.name) : 'گزارش'}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <div class="dose-month"><button class="icon-btn" data-step="-1" aria-label="ماه قبل" ${first <= start ? 'disabled' : ''}>${icon.chevR}</button>
-          <b>${J_MONTHS[m - 1]} ${faDigits(y)}</b>
-          <button class="icon-btn" data-step="1" aria-label="ماه بعد" ${next > t.day ? 'disabled' : ''}>${icon.chevL}</button></div>
-        <div class="dose-sum"><div class="took"><i></i><b>${fa(r.took)}</b><span>خوردم</span></div><div class="missed"><i></i><b>${fa(r.missed)}</b><span>نخوردم</span></div></div>
-        <div class="dose-cal"><div class="dose-week" aria-hidden="true">${WEEK_ORDER.map(n => `<small>${DAY_FA[n][0]}</small>`).join('')}</div><div class="dose-dates">${range(weekStart(first), addDays(first, -1)).map(() => '<span></span>').join('')}${days.map(d => {
-          const [c, word] = cell(d);
-          return `<button class="${c}${d === day ? ' on' : ''}" data-d="${d}" ${d > t.day ? 'disabled' : ''} aria-label="${faFull(d)}، ${word}">${fa(jParts(d).d)}</button>`;
-        }).join('')}</div></div>
-        ${picked ? `<h3 class="list-h">${faFull(day)}</h3>${picked.length ? `<div class="dose-list">${picked.map(o => `
-          <div class="dose-row">
-            <b class="dose-at">${faDigits(o.at)}</b>
-            <div class="dose-what"><b>${esc(o.name)}</b></div>
-            <span class="dose-is ${o.is}">${o.is === 'took' ? 'خوردم' : o.is === 'missed' ? 'نخوردم' : 'هنوز مانده'}</span>
-          </div>`).join('')}</div>` : '<p class="muted small center">بی‌برنامه</p>'}` : ''}
-        ${rows.length ? `<h3 class="list-h">${J_MONTHS[m - 1]}، هر کدام</h3><div class="dose-list">${rows.map(({ d, r: x }) => `
-          <button class="dose-row dose-plan" data-only="${esc(d.id)}"><div class="dose-what"><b>${esc(d.name)}</b>
-            <small>${fa(x.took)} بار خوردم · ${fa(x.missed)} بار نخوردم</small>
-            <span class="dose-bar"><i style="width:${Math.round(x.took / (x.took + x.missed) * 100)}%"></i></span></div>${icon.chevL}</button>`).join('')}</div>` : ''}`;
-      const q = s => body.querySelectorAll(s);
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      q('[data-only]').forEach(b => { b.onclick = () => openReport(b.dataset.only, { y, m }); });
-      q('[data-step]').forEach(b => { b.onclick = () => { step(Number(b.dataset.step)); draw(); }; });
-      q('[data-d]').forEach(b => { b.onclick = () => { day = b.dataset.d; draw(); }; });
-    };
-    off = store.subscribe(draw);
-    draw();
-  }, { tall: true, onClose: () => off?.() });
+// A month at a time: a calendar with how each day went, taken and missed, and the doses of the day picked. Only to read: ticking is
+// on «امروز» (the owner, 2026-12-25). medreport/<id>: one of them alone, on the same month.
+let at = null, picked = null;
+function report(view, only, fresh) {
+  const t = now(), all = list(), one = all.find(d => d.id === only);
+  if (only && !one) { back(); return; }
+  // from the list of all to one of them and back, the month and the day stay
+  if (!at || (fresh && !one && !fromOne)) { at = jParts(t.day); picked = t.day; }
+  fromOne = !!one;
+  const { y, m } = at, l = one ? [one] : all, mk = marks(), first = fromJalali(y, m, 1), next = m === 12 ? fromJalali(y + 1, 1, 1) : fromJalali(y, m + 1, 1), days = range(first, addDays(next, -1));
+  const r = doseReport(l, mk, days, t), start = firstDay(all) || t.day;
+  // how a day went, as the shape and the word of its cell; a day with something still open waits
+  const cell = d => {
+    const x = r.days.get(d) || [], took = x.filter(o => o.is === 'took').length, missed = x.filter(o => o.is === 'missed').length;
+    if (!x.length) return ['fut', d > t.day ? '' : 'بی‌برنامه'];
+    if (!missed && took < x.length) return ['part', 'هنوز مانده'];
+    return !missed ? ['all', 'خوردم'] : !took ? ['miss', 'نخوردم'] : ['part', `${fa(took)} خورده، ${fa(missed)} نخورده`];
+  };
+  if (!r.days.get(picked)?.length) picked = days.filter(d => r.days.get(d)?.length).at(-1) || null;
+  const rows = picked ? r.days.get(picked) : [], each = !one && all.length > 1 ? all.map(d => ({ d, r: doseReport([d], mk, days, t) })).filter(x => x.r.took + x.r.missed) : [];
+  const SAY = { took: 'خوردم', missed: 'نخوردم', open: 'مانده' };
+  paint(view, `${head(one ? esc(one.name) : 'گزارش')}<div class="cols"><section class="stack">
+    <div class="monthn"><button class="key round flat" aria-label="ماه قبل" ${act('month', { by: -1 })} ${first <= start ? 'disabled' : ''}>${ic.r}</button><b>${J_MONTHS[m - 1]} ${faDigits(y)}</b><button class="key round flat" aria-label="ماه بعد" ${act('month', { by: 1 })} ${next > t.day ? 'disabled' : ''}>${ic.l}</button></div>
+    <div class="calg" role="group" aria-label="روزهای ماه">${WEEK_ORDER.map(n => `<span class="wd" aria-hidden="true">${DAY_FA[n][0]}</span>`).join('')}${range(weekStart(first), addDays(first, -1)).map(() => '<span></span>').join('')}${days.map(d => { const [c, word] = cell(d); return `<button class="${c}" ${c === 'fut' ? 'disabled' : ''} ${act('pick', { d })} aria-pressed="${d === picked}" aria-label="${faFull(d)}${word ? `، ${word}` : ''}">${fa(jParts(d).d)}</button>`; }).join('')}</div>
+    <div class="facts"><div><small>خوردم</small><b>${fa(r.took)}</b></div><div><small>نخوردم</small><b>${fa(r.missed)}</b></div></div></section>
+    <section class="stack">${picked ? `<h2 class="h">${faDM(picked)}</h2><div class="list">${rows.map(o => `<div class="lrow ${o.is === 'took' ? 'on' : ''}"><span class="ck ${o.is === 'missed' ? 'no' : ''}">${o.is === 'missed' ? ic.x : ic.check}</span><span class="grow">${esc(o.name)}<small>${faDigits(o.at)}</small></span><span class="val">${SAY[o.is]}</span></div>`).join('')}</div>` : ''}
+    ${each.length ? `<h2 class="h">هر کدام در این ماه</h2><div class="list rec">${each.map(({ d, r: x }) => `<button class="lrow" ${go(`medreport/${d.id}`)}><span class="grow"><span class="kv"><span>${esc(d.name)}</span><span><b>${fa(x.took)}</b> از ${fa(x.took + x.missed)}</span></span><span class="track"><i style="width:${x.took / (x.took + x.missed) * 100}%"></i></span></span><span class="go">${ic.l}</span></button>`).join('')}</div>` : ''}</section></div>`);
+  acts(view, {
+    month: d => { let { y, m } = at; m += Number(d.by); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } at = { y, m }; report(view, only); },
+    pick: d => { picked = d.d; report(view, only); },
+  });
 }
+let fromOne = false;
+
+export const medPages = { meds, medreport: report };

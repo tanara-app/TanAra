@@ -549,3 +549,5 @@ i[data-fin=shab], .poster[data-fin=shab] { background: radial-gradient(circle at
 .f > span > span { font: inherit; color: inherit; padding: 0; }
 .busy { gap: 12px; min-height: 52px; justify-content: center; } .busy .dots { padding: 0; }
 .share .up { display: inline-block; }
+.labf .wide2 { grid-column: 2 / -1; } .labf > div > small { text-align: center; }
+.fullp.alarm { z-index: 50; } .alarm .at { font-size: 54px; font-weight: 400; line-height: 1.1; } .alarm .list { width: 100%; text-align: start; }

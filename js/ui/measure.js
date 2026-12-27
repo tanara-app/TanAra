@@ -8,7 +8,7 @@ import { fa, esc, parseNum } from '../lib/fa.js';
 import { weighOnlyChosen, weighDue, nextWeigh } from '../domain/weighOnly.js';
 import { today, addDays, diffDays, relLabel } from '../lib/dates.js';
 import { toast, confirmBox, sheet, frame } from './dom.js';
-import { ic, act, acts, cta, chip, err, rk, paint } from './kit.js';
+import { ic, act, acts, cta, chip, err, rk, paint, onLeave } from './kit.js';
 import { cheer } from './mascot.js';
 
 const KG = [35, 350], CM = [40, 250];
@@ -173,7 +173,7 @@ export function openMeasure(on = today()) {
       save,
     }, { kg: v => { kg = v; follow(); draw(); }, cm: v => { cm = v; draw(); } });
     el.addEventListener('focusin', e => { if (e.target.matches('[data-in]') && !e.target.dataset.sel) { e.target.dataset.sel = '1'; e.target.select(); } });
-    el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected && (bad(kg, KG) || bad(cm, CM))) draw(); }, 0));
+    onLeave(el, () => { if (bad(kg, KG) || bad(cm, CM)) draw(); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-in]')) { e.preventDefault(); save(); } });
     load();
     draw();
