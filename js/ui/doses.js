@@ -163,7 +163,7 @@ function meds(view, arg, fresh) {
   const l = list(), when = d => (d.on ? `${daysText(d.days)} · ${d.times.map(x => esc(faDigits(x.at))).join('، ')}` : 'خاموش');
   // asked again until known: the first medicine is added after the page has opened
   if ((fresh || here === null) && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
-  paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.bell, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
+  paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.pill, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
     ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این گوشی خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
     ${cta(`${ic.plus}دارو`, act('edit'))}<div class="list">${l.map(d => row(d.on ? ic.pill : ic.pause, esc(d.name), { s: when(d), a: act('edit', { id: d.id }), cls: d.on ? '' : 'off' })).join('')}</div>`}</div>`);
   acts(view, {

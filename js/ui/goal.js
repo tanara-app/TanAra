@@ -46,7 +46,7 @@ function keepPart(p, t) {
 function losePart(p, t) {
   const w = sorted(), g = goalProgress(p, w, t), brk = phaseOn(p, t) === 'break';
   const rest = brk ? `<p class="txt c">روز ${fa(diffDays(t, p.breakFrom) + 1)} از ${fa(diffDays(p.breakUntil, p.breakFrom) + 1)} استراحت، تا ${faDM(p.breakUntil)}</p>` : '';
-  if (!(Number(p.goalKg) > 0)) return `${empty(ic.goal)}${cta('تعیین وزن هدف', act('goal'))}${rest}`;
+  if (!(Number(p.goalKg) > 0)) return `${empty(ic.goal, '', cta('تعیین وزن هدف', act('goal')))}${rest}`;
   if (!g) return rest;
   const all = Math.max(0, Number(w[0].kg) - p.goalKg);
   return `<div class="ringbox">${ringDial(g.done, g.left > 0 ? `<b>${fa(g.left, 1)}</b><span>کیلو مانده</span>` : `<b>${fa(p.goalKg, 1)}</b><span>رسیده‌ای</span>`, 'mid2', all * 2)}</div>${rest}`;

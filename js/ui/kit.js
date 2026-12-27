@@ -200,7 +200,7 @@ export const sel = (label, value, a = '') => `<div class="f"><span>${label}</spa
 export const cta = (t, a = '', off = false) => `<button class="cta"${attr(a)}${off ? ' disabled' : ''}>${t}</button>`;
 export const btn = (t, a = '', cls = '') => `<button class="btn ${cls}"${attr(a)}>${t}</button>`;
 export const safe = (title, text) => `<section class="warn" role="note">${ic.warn}<div>${title ? `<strong>${title}</strong>` : ''}<p>${text}</p></div></section>`;
-export const empty = (icon, text = '', button = '') => `<div class="empty"><span class="mark plate">${icon}</span>${text ? `<p>${text}</p>` : ''}${button ? `<div class="wide1">${button}</div>` : ''}</div>`;
+export const empty = (icon, text = '', button = '') => `<div class="empty"><span class="mark">${icon}</span>${text ? `<p>${text}</p>` : ''}${button}</div>`;
 export const sick = says => `<i class="sick" role="img" aria-label="${esc(says)}">${ic.warn2}</i>`;
 export const up = '<svg class="up" width="11" height="10" viewBox="0 0 11 10" role="img" aria-label="بیشتر از سهم"><path d="M5.5 1 10 9H1z" fill="currentColor"/></svg>';
 
