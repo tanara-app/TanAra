@@ -84,6 +84,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   moves to another one; use the address it reports. On `127.0.0.1` the service worker runs and the app reloads itself a moment
   after an edit; `localhost` has no worker and always shows the files as they are. A new app file goes in `SHELL` in `sw.js`
   with a new `CACHE` name. After a push, GitHub's network may give old files for a few minutes; `sw.js` guards against it (`oneDeploy`).
+- **A new CSS class:** first `git grep` its name in `js` and `css/app.css`; `css/app.css` is one global file. On 2026-12-27 a new `.strip` for «چه خوردی؟» hit
+  the rows of the whole app (`lrow strip`) and pushed them 18 px aside. After a CSS change look at the other pages too, not only the changed one.
 - **Local mode:** open with `?local`. To skip the questionnaire set `localStorage['tanara:local:state']` to
   `{"profile":{"user_id":"local","data":{"onboarded":true}}}` and reload.
 - **Tests:** `node tests/run.js` (also `tests/index.html`, live at https://tanara-app.github.io/TanAra/tests/index.html).

@@ -330,7 +330,7 @@ h1:focus { outline: 0; }
 /* ---------- food: what, then how much ---------- */
 .pickl { width: 100%; min-height: 54px; padding: 4px 12px; display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.4; border-radius: 18px; }
 .list.two { grid-template-columns: repeat(auto-fit, minmax(max(8.4rem, 34%), 1fr)); column-gap: 6px; } .list.two .wide { grid-column: 1 / -1; } .list.two .pickl { padding-inline: 8px 4px; }
-.strip { display: flex; gap: 10px; margin-inline: -18px; padding: 4px 18px 10px; overflow-x: auto; scrollbar-width: none; } .strip::-webkit-scrollbar { display: none; } .strip .chip { flex: none; } .strip .chip > svg { width: 20px; height: 20px; color: var(--mu); }
+.sidel { display: flex; gap: 10px; margin-inline: -18px; padding: 4px 18px 10px; overflow-x: auto; scrollbar-width: none; } .sidel::-webkit-scrollbar { display: none; } .sidel .chip { flex: none; } .sidel .chip > svg { width: 20px; height: 20px; color: var(--mu); }
 .pickl small { display: block; font-size: 14px; color: var(--mu); }
 .pickl .ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--mu); }
 .plate .pickl { border-radius: 0; } .plate > .pickl:first-child { border-radius: 18px 18px 0 0; } .plate > .pickl:only-child { border-radius: 18px; }
@@ -405,7 +405,7 @@ h1:focus { outline: 0; }
   .kitchen { grid-template-columns: repeat(4, 1fr); } .one-col { max-width: 520px; margin-inline: auto; width: 100%; }
 }
 @media (max-width: 350px) {
-  .tiles.t3 { gap: 9px; } .t3 .tile { font-size: 14px; } .sb, .sf { padding-inline: 14px; } .landv { margin-inline: -14px; } .strip { margin-inline: -14px; padding-inline: 14px; }
+  .tiles.t3 { gap: 9px; } .t3 .tile { font-size: 14px; } .sb, .sf { padding-inline: 14px; } .landv { margin-inline: -14px; } .sidel { margin-inline: -14px; padding-inline: 14px; }
   .qed { grid-template-columns: 44px minmax(48px, 1fr) 44px 1.5fr; gap: 6px; } .qed .step { width: 44px; height: 44px; } .qed .seg { font-size: 13px; }
   .fullp { padding-inline: 18px; } .two3 { gap: 8px; } .rew { gap: 10px; } .chips { gap: 9px; } .chip { padding-inline: 11px; } .chips.eq { gap: 6px; }
 }

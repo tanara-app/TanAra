@@ -133,7 +133,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       ${opened ? `<div class="alt"><p>${esc(shortName(f.name))} ${TAG_SAYS[bad]}. به‌جایش:</p><div class="chips">${instead(f).map(a => `<button class="chip" ${act('swap', { f: f.id, v: a.id })}>${esc(shortName(a.name))}</button>`).join('')}</div></div>` : ''}</div>`;
   }
   // one line of small keys that slides sideways: the packs, and the foods free to eat
-  const strip = (label, keys) => (keys.length ? `<div class="strip" role="group" aria-label="${label}">${keys.join('')}</div>` : '');
+  const sidel = (label, keys) => (keys.length ? `<div class="sidel" role="group" aria-label="${label}">${keys.join('')}</div>` : '');
   // what they usually have comes first, two to a line (the owner, 2026-12-27)
   function drawPick() {
     view_ = 'pick';
@@ -142,15 +142,15 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const free = q || making || st.eaten < st.share ? [] : freeFoods(s.foods, s.entries, day, cur, { avoid: planAvoid() }).filter(f => !isPicked(f));
     const list = q || making ? [] : packsFor(day, cur), us = q ? [] : usuals();
     const rows = found || [...picked.filter(p => !us.some(f => f === p || f.id === p.id)), ...us].filter(f => !free.includes(f));
-    const n = picked.length, slid = [...body.querySelectorAll('.strip')].map(x => x.scrollLeft);
+    const n = picked.length, slid = [...body.querySelectorAll('.sidel')].map(x => x.scrollLeft);
     paint(body, frame(making ? 'بسته‌ی تازه' : 'چه خوردی؟', `<div class="srch">${ic.search}<input type="search" data-in="q" autocomplete="off" enterkeyhint="search" aria-label="جست‌وجوی غذا" placeholder="جست‌وجو" value="${esc(query)}">${query
         ? `<button class="mini" ${act('clearq')} aria-label="پاک کردن">${ic.x}</button>` : making ? '' : `<button class="mini" ${act('scan')} aria-label="بارکد">${ic.bar}</button>`}</div>
       <div class="list${q ? '' : ' two'}">${rows.map(f => item(f, !!found, avoid)).join('')}${q && !making ? straight(ic.pen, `«${esc(q)}» را خودم می‌نویسم`, act('custom')) : ''}</div>
-      ${strip('بسته‌ها', list.map(c => { const b = c.foods.map(f => f.id && avoid(f.id)).find(Boolean); return `<button class="chip" ${act('pack', { k: c.key })}>${ic.carton}${esc(c.name)}${b ? sick(TAG_SAYS[b]) : ''}</button>`; }))}
-      ${strip('هر وقت گرسنه شدی', free.map(f => `<button class="chip" ${act('straight', { f: f.id })}>${ic.leaf}${esc(shortName(f.name))}</button>`))}`,
+      ${sidel('بسته‌ها', list.map(c => { const b = c.foods.map(f => f.id && avoid(f.id)).find(Boolean); return `<button class="chip" ${act('pack', { k: c.key })}>${ic.carton}${esc(c.name)}${b ? sick(TAG_SAYS[b]) : ''}</button>`; }))}
+      ${sidel('هر وقت گرسنه شدی', free.map(f => `<button class="chip" ${act('straight', { f: f.id })}>${ic.leaf}${esc(shortName(f.name))}</button>`))}`,
     making ? cta('ذخیره‌ی بسته', act('make'), packable().length < 2) : n && !q ? cta(`ادامه${n > 1 ? `، ${fa(n)} غذا` : ''}`, act('plate')) : '',
     { sub: mealChip(D().meals[cur] || '') }));
-    body.querySelectorAll('.strip').forEach((x, k) => { x.scrollLeft = slid[k] || 0; });
+    body.querySelectorAll('.sidel').forEach((x, k) => { x.scrollLeft = slid[k] || 0; });
   }
 
   /* ---------------- «چقدر؟» ---------------- */
