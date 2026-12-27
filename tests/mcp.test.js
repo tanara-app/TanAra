@@ -534,6 +534,7 @@ suite('mcp account', () => {
     eq(tables.profile[0].data.targets.manualKcal, undefined);
     eq(tables.profile[0].data.targets.baseWeight, 78.6);
     ok(r.tell_the_member === undefined || /doctor/.test(r.tell_the_member));
+    ok((await call('update_profile', { medications: 'x' }, ctx)).error, 'the free text of medicines is gone (2026-12-27)');
     ok(/women only/.test((await call('update_profile', { sex: 'male', pregnancy: 'pregnant' }, ctx)).error));
     eq(tables.profile[0].data.sex, 'female', 'a refused change writes nothing');
   });
@@ -766,6 +767,7 @@ suite('mcp doses', () => {
     const id = (await call('save_dose', { name: 'کراتین', amount: '۵ گرم', times: ['08:00', '21:30'], days: ['tuesday', 'saturday'] }, ctx)).result.added.id;
     const g = (await call('get_doses', {}, ctx)).result;
     eq(g.items[0].days.sort(), ['saturday', 'tuesday']);
+    eq((await call('get_overview', {}, ctx)).result.profile.medicines_and_supplements, [{ name: 'کراتین', amount: '۵ گرم' }]);
     eq(g.today.map(o => [o.at, o.state]), [['21:30', 'open']], '08:00 had passed when it was added');
     const key = g.today[0].key;
     eq((await call('mark_dose', { key }, ctx)).result.state, 'took');
@@ -777,6 +779,7 @@ suite('mcp doses', () => {
     eq(tables.ai_notes.length, 0);
     ok((await call('mark_dose', { key: key.replace('21:30', '22:30') }, ctx)).error, 'not one of theirs');
     eq((await call('save_dose', { id, alarm: false }, ctx)).result.changed.alarm, false);
+    eq((await call('get_overview', {}, ctx)).result.profile.medicines_and_supplements, undefined, 'one turned off is not told');
     ok((await call('save_dose', { id: 'nope', name: 'x' }, ctx)).error);
     eq((await call('delete_dose', { id }, ctx)).result.deleted.name, 'کراتین');
     eq(tables.profile[0].data.doses.list, []);

@@ -56,7 +56,7 @@ export const ACCOUNT = [
   {
     name: 'update_profile',
     title: 'Change the member\'s details',
-    description: `Changes the member's details as «اطلاعات من» and «وزن هدف» in the app do: goal weight, activity level, height, age, sex, medical conditions, medicines, insulin or a sugar-lowering pill, pregnancy or breastfeeding, and a history of eating disorder. Only what the member asked to change, after they confirm. As in the app, a change to their body, activity, conditions or pregnancy works the daily targets out again (from the latest weigh-in), which clears targets set by hand. A goal weight cannot be in the underweight range for their height, nor above their weight while losing. Conditions (keys): ${Object.entries(CONDITIONS).map(([k, l]) => `${k} (${l})`).join(', ')}. «stones» is kidney stones; «kidney» is reduced kidney function without dialysis, diagnosed by a doctor.`,
+    description: `Changes the member's details as «اطلاعات من» and «وزن هدف» in the app do: goal weight, activity level, height, age, sex, medical conditions, insulin or a sugar-lowering pill, pregnancy or breastfeeding, and a history of eating disorder. Only what the member asked to change, after they confirm. As in the app, a change to their body, activity, conditions or pregnancy works the daily targets out again (from the latest weigh-in), which clears targets set by hand. A goal weight cannot be in the underweight range for their height, nor above their weight while losing. Conditions (keys): ${Object.entries(CONDITIONS).map(([k, l]) => `${k} (${l})`).join(', ')}. «stones» is kidney stones; «kidney» is reduced kidney function without dialysis, diagnosed by a doctor. Other medicines are not kept here but in «دارو و مکمل» (save_dose).`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -68,7 +68,6 @@ export const ACCOUNT = [
         sex: { type: 'string', enum: ['male', 'female'] },
         add_conditions: { type: 'array', maxItems: 20, items: { type: 'string', enum: Object.keys(CONDITIONS) } },
         remove_conditions: { type: 'array', maxItems: 20, items: { type: 'string', enum: Object.keys(CONDITIONS) } },
-        medications: { type: 'string', maxLength: 300, description: 'The medicines they take, as they say them (the whole list; empty clears it).' },
         glucose_lowering_medication: { type: 'boolean', description: 'Insulin or a sugar-lowering pill (e.g. glibenclamide, gliclazide).' },
         pregnancy: { type: 'string', enum: ['no', 'pregnant', 'breastfeeding'], description: 'Women only.' },
         eating_disorder_history: { type: 'string', enum: ['no', 'yes', 'unsure'] },
@@ -105,7 +104,6 @@ export const ACCOUNT = [
           p.conditions = Object.keys(CONDITIONS).filter(c => set.has(c));
           p.kidneyAsked = true;
         }
-        if (a.medications !== undefined) p.medications = a.medications.trim();
         if (a.glucose_lowering_medication !== undefined) { p.glucoseMeds = a.glucose_lowering_medication; p.glucoseMedsAsked = true; }
         if (a.pregnancy !== undefined) {
           if (p.sex !== 'female' && a.pregnancy !== 'no') fail('Pregnancy and breastfeeding are asked of women only.');
@@ -129,7 +127,7 @@ export const ACCOUNT = [
         changed,
         targets: targetsNow(done, day),
         ...(recalc ? { targets_worked_out_again: true, ...(measured ? { from_measured_energy_use: measured } : {}), ...(before?.targets?.manualKcal || before?.targets?.manualProtein ? { targets_set_by_hand_cleared: true } : {}) } : {}),
-        ...(hasMedicalFlag(done) && !hasMedicalFlag(before || {}) ? { tell_the_member: 'With a medical condition, medicines, pregnancy or breastfeeding, the targets are a start: they should check them with their doctor.' } : {}),
+        ...(hasMedicalFlag(done) && !hasMedicalFlag(before || {}) ? { tell_the_member: 'With a medical condition, a sugar-lowering medicine, pregnancy or breastfeeding, the targets are a start: they should check them with their doctor.' } : {}),
       };
     },
   },

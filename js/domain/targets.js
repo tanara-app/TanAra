@@ -237,7 +237,7 @@ export function effectiveTargets(p, day = today()) {
 export const clampKcal = (p, kcal) => Math.max(floorFor(p), Math.round(kcal));
 
 export function hasMedicalFlag(p) {
-  return (p.conditions?.length > 0) || !!(p.medications || '').trim() || p.edHistory === 'yes' || p.edHistory === 'unsure'
+  return (p.conditions?.length > 0) || p.edHistory === 'yes' || p.edHistory === 'unsure'
     || !!p.glucoseMeds || p.pregnancy === 'pregnant' || p.pregnancy === 'breastfeeding';
 }
 

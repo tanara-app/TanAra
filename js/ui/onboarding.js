@@ -45,13 +45,12 @@ const STEPS = [
   },
   {
     title: 'سلامت', sub: 'این‌ها فقط برای این است که اگر لازم بود، پیشنهاد مشورت با پزشک بدهیم.',
-    html: (d, is, text) => {
+    html: (d, is) => {
       const box = k => check(d.conditions.includes(k), CONDITIONS[k], act('cond', { v: k }));
       return `${d.sex === 'female' ? group('بارداری و شیردهی', seg('pregnancy', PREGNANCY, d.pregnancy, 'بارداری و شیردهی'), is('pregnancy')) : ''}
         <p class="txt">اگر هر کدام را داری تیک بزن.</p>
         <div class="list">${Object.keys(CONDITIONS).filter(k => !FOR_KIDNEY.includes(k)).map(k => box(k) + (k === 'kidney' && d.conditions.includes(k) ? `<div class="sublist">${FOR_KIDNEY.map(box).join('')}</div>` : '')).join('')}</div>
-        <div class="list">${check(d.glucoseMeds, 'انسولین یا قرص پایین‌آورنده‌ی قند (مثل گلی‌بنکلامید یا گلیکلازید)', act('gluco'))}</div>
-        ${fld('داروهایی که مصرف می‌کنی', 'medications', text('medications'), { ph: 'مثلاً متفورمین، لوزارتان…', opt: 'اختیاری', area: true })}`;
+        <div class="list">${check(d.glucoseMeds, 'انسولین یا قرص پایین‌آورنده‌ی قند (مثل گلی‌بنکلامید یا گلیکلازید)', act('gluco'))}</div>`;
     },
     check: d => (d.sex === 'female' && !d.pregnancy ? ['pregnancy', 'بارداری و شیردهی را انتخاب کن.'] : null),
   },
@@ -82,7 +81,7 @@ function result(d, t, open) {
 }
 
 export function renderOnboarding(root, onDone) {
-  const d = { conditions: [], medications: '', glucoseMeds: false };
+  const d = { conditions: [], glucoseMeds: false };
   const typed = {}; // the fields as they were typed, also what is not a number
   let step = 0, bad = null, open = false;
 
@@ -102,7 +101,6 @@ export function renderOnboarding(root, onDone) {
   const move = to => { step = to; bad = null; root.innerHTML = ''; draw(false); toTop(root); };
   function next() {
     for (const k of ['age', 'heightCm', 'weightKg', 'waistCm']) { const n = parseNum(typed[k]); d[k] = Number.isNaN(n) ? null : n; }
-    d.medications = (typed.medications || '').trim();
     bad = STEPS[step].check(d);
     if (!bad) { move(step + 1); return; }
     draw();
@@ -114,7 +112,7 @@ export function renderOnboarding(root, onDone) {
     const t = computeTargets(d), day = today();
     store.saveProfile({
       sex: d.sex, age: d.age, heightCm: d.heightCm, waistCm: d.waistCm || null,
-      activity: d.activity, conditions: d.conditions, medications: d.medications, edHistory: d.edHistory,
+      activity: d.activity, conditions: d.conditions, edHistory: d.edHistory,
       glucoseMeds: !!d.glucoseMeds, glucoseMedsAsked: true, pregnancy: d.sex === 'female' ? d.pregnancy || 'no' : null,
       startDate: day, onboarded: true, kidneyAsked: true,
       targets: { kcal: t.kcal, protein: t.protein, baseWeight: d.weightKg, computedAt: day, tdee: t.tdee, source: 'formula' },
@@ -141,6 +139,6 @@ export function renderOnboarding(root, onDone) {
     how: () => { open = !open; draw(); },
     back: () => move(step - 1),
     start,
-  }, { age: type('age'), heightCm: type('heightCm'), weightKg: type('weightKg'), waistCm: type('waistCm'), medications: type('medications') });
+  }, { age: type('age'), heightCm: type('heightCm'), weightKg: type('weightKg'), waistCm: type('waistCm') });
   draw(false);
 }

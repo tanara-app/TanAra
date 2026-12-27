@@ -126,9 +126,9 @@ suite('targets', () => {
   });
 
   test('medical flag', () => {
-    ok(!hasMedicalFlag({ conditions: [], medications: '  ', edHistory: 'no' }));
+    ok(!hasMedicalFlag({ conditions: [], edHistory: 'no' }));
     ok(hasMedicalFlag({ conditions: ['diabetes'] }));
-    ok(hasMedicalFlag({ conditions: [], medications: 'متفورمین' }));
+    ok(hasMedicalFlag({ conditions: [], glucoseMeds: true }));
     ok(hasMedicalFlag({ edHistory: 'unsure' }));
   });
 

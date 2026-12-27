@@ -215,7 +215,7 @@ const manualGoes = p => (p.targets?.manualKcal || p.targets?.manualProtein ? '<p
 
 function infoPage(root) {
   const p = store.profile(), preg = p.sex === 'female' && PREG.find(x => x[0] === p.pregnancy && x[0] !== 'no');
-  const ill = [...(p.conditions || []).map(c => CONDITIONS[c]), p.glucoseMeds ? 'داروی قند' : null, (p.medications || '').trim() || null].filter(Boolean);
+  const ill = [...(p.conditions || []).map(c => CONDITIONS[c]), p.glucoseMeds ? 'داروی قند' : null].filter(Boolean);
   paint(root, `${head('اطلاعات من')}<div class="list one-col info">${row(ic.me, 'سن، جنس، قد', { s: [`${fa(p.age)} ساله`, SEX[p.sex], `${fa(p.heightCm, 1)} سانتی‌متر`, preg?.[1]].filter(Boolean).join(' · '), a: act('about') })}
     ${row(ic.run, 'فعالیت', { s: ACTIVITY[p.activity]?.label || '', a: act('level') })}
     ${row(ic.heart, 'بیماری و دارو', { s: ill.length ? esc(ill.join('، ')) : 'هیچ‌کدام', a: act('health') })}
@@ -270,18 +270,18 @@ function openLevel() {
 }
 
 function openHealth() {
-  const p = store.profile(), d = { c: new Set(p.conditions || []), glu: !!p.glucoseMeds, med: p.medications || '' };
+  const p = store.profile(), d = { c: new Set(p.conditions || []), glu: !!p.glucoseMeds };
   const flip = k => { if (d.c.has(k)) d.c.delete(k); else d.c.add(k); if (!d.c.has('kidney')) WITH_KIDNEY.forEach(x => d.c.delete(x)); };
   sheet.open(el => {
     const one = k => check(d.c.has(k), CONDITIONS[k], act('c', { v: k }));
     const draw = () => paint(el, frame('بیماری و دارو', `<div class="list">${Object.keys(CONDITIONS).filter(k => !WITH_KIDNEY.includes(k)).map(k => one(k) + (k === 'kidney' && d.c.has(k) ? `<div class="sublist">${WITH_KIDNEY.map(one).join('')}</div>` : '')).join('')}</div>
-      <div class="list">${check(d.glu, 'انسولین یا قرص پایین‌آورنده‌ی قند (مثل گلی‌بنکلامید یا گلیکلازید)', act('glu'))}</div>${fld('داروهایی که مصرف می‌کنید', 'med', d.med, { area: true, opt: 'اختیاری', ph: 'مثلاً متفورمین، لوزارتان…' })}${manualGoes(p)}`, cta(PROFILE_CTA, act('save'))));
+      <div class="list">${check(d.glu, 'انسولین یا قرص پایین‌آورنده‌ی قند (مثل گلی‌بنکلامید یا گلیکلازید)', act('glu'))}</div>${manualGoes(p)}`, cta(PROFILE_CTA, act('save'))));
     acts(el, {
       c: b => { flip(b.v); draw(); },
       glu: () => { d.glu = !d.glu; draw(); },
       // the list they just saw has «سنگ کلیه» apart from reduced kidney function, and asks about the medicines for sugar
-      save: () => saved(p, { conditions: Object.keys(CONDITIONS).filter(k => d.c.has(k)), glucoseMeds: d.glu, medications: d.med.trim(), kidneyAsked: true, glucoseMedsAsked: true }),
-    }, { med: x => { d.med = x; } });
+      save: () => saved(p, { conditions: Object.keys(CONDITIONS).filter(k => d.c.has(k)), glucoseMeds: d.glu, kidneyAsked: true, glucoseMedsAsked: true }),
+    });
     draw();
   }, { tall: true, form: true });
 }

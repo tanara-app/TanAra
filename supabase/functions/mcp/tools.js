@@ -21,6 +21,7 @@ import { photoItems } from '../../../js/domain/photo.js';
 import { perUnit } from '../../../js/domain/recipe.js';
 import { pauseOn } from '../../../js/domain/pause.js';
 import { weighOnlyChosen, weighOnlyOn, weighDue, nextWeigh } from '../../../js/domain/weighOnly.js';
+import { doseList } from '../../../js/domain/doses.js';
 import { activeKey, rewardOf } from '../../../js/domain/rewards.js';
 import { tipOfDay } from '../../../js/domain/tips.js';
 import { TAGS, TAG_KEYS, TAGS_KEY, tagSig } from '../../../js/domain/health.js';
@@ -46,7 +47,7 @@ const CORE = [
   {
     name: 'get_overview',
     title: 'Overview of the member',
-    description: 'Start here. The member\'s profile (sex, age, height, activity, medical conditions, goal weight), their phase and today\'s calorie and protein targets with the safe calorie floor, what they have eaten today and what is left, the weight trend, activity this week, any pause, the reward they are working on, their settings and today\'s tip from the app. Read this before giving advice.',
+    description: 'Start here. The member\'s profile (sex, age, height, activity, medical conditions, what is on their «دارو و مکمل», goal weight), their phase and today\'s calorie and protein targets with the safe calorie floor, what they have eaten today and what is left, the weight trend, activity this week, any pause, the reward they are working on, their settings and today\'s tip from the app. Read this before giving advice.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ,
     async run(r) {
@@ -60,14 +61,15 @@ const CORE = [
       const ws = weekStart(day);
       const reward = rewardOf(activeKey(p.rewardPlan));
       const rem = p.reminders;
+      const taking = doseList(p).filter(d => d.on).map(d => ({ name: d.name, ...(d.amount ? { amount: d.amount } : {}) }));
       return {
         now: { day, day_fa: view.day_fa, local_time: now.time, time_zone: await r.tz(), meal_now: mealAt(now, p) },
         profile: {
           sex: p.sex, age: ageOn(p, day), height_cm: Number(p.heightCm) || null,
           activity_level: ACTIVITY[p.activity]?.label || p.activity || null,
           conditions: (p.conditions || []).map(k => ({ key: k, label: CONDITIONS[k] || k })),
-          ...(String(p.medications || '').trim() ? { medications: String(p.medications).trim() } : {}),
           ...(p.glucoseMeds ? { glucose_lowering_medication: true } : {}),
+          ...(taking.length ? { medicines_and_supplements: taking } : {}),
           ...(p.pregnancy && p.pregnancy !== 'no' ? { pregnancy: p.pregnancy } : {}),
           eating_disorder_history: p.edHistory === 'yes' || p.edHistory === 'unsure',
           goal_weight_kg: Number(p.goalKg) > 0 ? Number(p.goalKg) : null,
