@@ -1,6 +1,7 @@
 // Loads every test file, runs them, and reports: on the page in a browser, on the console
 // (with a failing exit code) in Node.
 import { run } from './harness.js';
+import './fa.test.js';
 import './targets.test.js';
 import './energy.test.js';
 import './phase.test.js';
@@ -34,6 +35,7 @@ import './clinical.test.js';
 import './store.test.js';
 import './mcp.test.js';
 import './mcpProxy.test.js';
+import './shell.test.js';
 
 const results = await run();
 const failed = results.filter(r => !r.ok);

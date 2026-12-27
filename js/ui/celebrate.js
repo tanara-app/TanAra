@@ -10,14 +10,21 @@ import { celebrationDue } from '../domain/phase.js';
 import { sortedWeights } from '../domain/stats.js';
 import { today, diffDays } from '../lib/dates.js';
 import { fa } from '../lib/fa.js';
+import { sheet } from './dom.js';
+import { act, acts, btn, cta, ringDial } from './kit.js';
 import { face, mascotOn, celebrateSound } from './mascot.js';
 import { toMaintenance } from './phase.js';
 
-const COLORS = ['#7fd1ae', '#f4c867', '#f08a7a', '#a99cf0', '#7cc4ee', '#fff3d6'];
-
-// Falling paper, for a few seconds. Plain canvas, so it needs nothing from outside.
+// Silver paper and the light of the colour they use. Lying still for whoever asked their phone for less motion …
+const PAPER = ['#e4e8eb', 'var(--glow1)', '#8b939c', 'var(--ico)'];
+const still = () => `<svg class="conf" viewBox="0 0 375 420" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${Array.from({ length: 34 }, (_, i) => {
+  const x = 8 + (i * 73) % 352, y = 12 + (i * 131) % 286;
+  return `<rect x="${x}" y="${y}" width="${5 + i % 3 * 2}" height="${9 + i % 4}" rx="2" transform="rotate(${i * 47} ${x} ${y})" fill="${PAPER[i % 4]}" opacity="${0.45 + i % 3 * 0.2}"/>`;
+}).join('')}</svg>`;
+// … and falling for a few seconds for the rest. Plain canvas, so it needs nothing from outside.
 function confetti(canvas) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d'), css = getComputedStyle(document.documentElement);
+  const COLORS = PAPER.map(c => (c.startsWith('var') ? css.getPropertyValue(c.slice(4, -1)).trim() || '#e4e8eb' : c));
   const size = () => {
     const r = window.devicePixelRatio || 1;
     canvas.width = innerWidth * r; canvas.height = innerHeight * r;
@@ -58,33 +65,19 @@ function show(p, reached) {
   const lost = Number(first.kg) - reached.avg;
   const days = diffDays(t, first.day);
   const logged = new Set(s.entries.map(e => e.day)).size;
-  const el = document.createElement('div');
-  el.className = 'party';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
-  const still = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
-  el.innerHTML = `
-    ${still ? '' : '<canvas class="party-paper" aria-hidden="true"></canvas>'}
-    <div class="party-body">
-      ${mascotOn() ? `<img class="party-face" src="${face('party')}" alt="" width="200" height="200">` : ''}
-      <h1>رسیدی!</h1>
-      <p class="party-line">وزن هدفت ${fa(p.goalKg, 1)} کیلو بود و الان میانگین وزنت ${fa(reached.avg, 1)} کیلو است.</p>
-      <div class="party-stats">
-        ${lost > 0 ? `<div><b>${fa(lost, 1)}</b><span>کیلو کمتر</span></div>` : ''}
-        ${days > 0 ? `<div><b>${fa(days)}</b><span>روز راه</span></div>` : ''}
-        ${logged > 0 ? `<div><b>${fa(logged)}</b><span>روز ثبت</span></div>` : ''}
-      </div>
-      <p class="muted">این کار خودت بود؛ روز به روز و وعده به وعده. حالا مرحله‌ی بعد نگه داشتن همین وزن است.</p>
-      <button class="btn primary block big" data-party-go>برویم سراغ نگه داشتنش</button>
-      <button class="btn ghost block" data-party-close>فعلاً فقط جشن بگیریم</button>
-    </div>`;
-  const close = () => { window.removeEventListener('hashchange', close); el.remove(); };
-  el.querySelector('[data-party-close]').onclick = close;
-  el.querySelector('[data-party-go]').onclick = () => { close(); toMaintenance(); };
-  window.addEventListener('hashchange', close);
-  document.body.appendChild(el);
-  const paper = el.querySelector('.party-paper');
-  if (paper) confetti(paper);
+  const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
+  const fact = (n, d, t) => (n > 0 ? `<div><b>${fa(n, d)}</b><small>${t}</small></div>` : '');
+  sheet.open(el => {
+    el.innerHTML = `<div class="fill">${calm ? still() : '<canvas class="conf falls" aria-hidden="true"></canvas>'}
+        <div>${ringDial(0.9999, mascotOn() ? `<img src="${face('party')}" alt="" width="150" height="150">` : `<b>${fa(p.goalKg, 1)}</b><span>کیلو</span>`, 'mid2 pt', 60)}</div>
+        <h1>رسیدی!</h1>
+        <p class="txt">وزن هدفت ${fa(p.goalKg, 1)} کیلو بود و الان میانگین وزنت ${fa(reached.avg, 1)} کیلو است.</p>
+        <div class="facts wide1">${fact(lost, 1, 'کیلو کمتر')}${fact(days, 0, 'روز راه')}${fact(logged, 0, 'روز ثبت')}</div>
+        <p class="sub2">این کار خودت بود؛ روز به روز و وعده به وعده. حالا مرحله‌ی بعد نگه داشتن همین وزن است.</p></div>
+      <div class="stack">${cta('برویم سراغ نگه داشتنش', act('keep'))}${btn('فعلاً فقط جشن بگیریم', 'data-close', 'flat')}</div>`;
+    acts(el, { keep: () => sheet.closeThen(toMaintenance) });
+    if (!calm) confetti(el.querySelector('canvas'));
+  }, { full: 'party' });
   celebrateSound();
 }
 
@@ -96,8 +89,7 @@ export function maybeCelebrate() {
   timer = setTimeout(() => {
     const p = store.profile();
     const reached = p && celebrationDue(p, sortedWeights(store.get().weights), today());
-    if (!reached || document.querySelector('.party')) return;
-    if (document.querySelector('.sheet-wrap') || document.body.classList.contains('kb')) return;
+    if (!reached || sheet.isOpen || document.body.classList.contains('kb')) return;
     store.saveProfile({ ...p, goalCelebrated: Number(p.goalKg) });
     show(p, reached);
   }, 1000);

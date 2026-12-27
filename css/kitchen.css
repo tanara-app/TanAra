@@ -1,0 +1,18 @@
+/* «آشپزخانه»: only what app.css does not have (REDESIGN-2.md, section 14) */
+.none { padding: 18px; }
+.now-n.mid1 { justify-content: center; }
+.h.flat { margin: 0 14px; }
+/* a long name of an ingredient wraps, its weight does not */
+.items .kv { font-size: 16px; padding: 6px 14px; margin: 0; white-space: normal; } .items .kv > span:last-child { white-space: nowrap; }
+.list.items { gap: 2px; }
+.steps li > span { min-width: 0; overflow-wrap: anywhere; }
+/* the category beside the second unit while there is none, under it otherwise */
+.two2 > [data-other2] { grid-column: 1 / -1; }
+.two2 > [data-g2f]:not([hidden]) ~ [data-cat] { grid-column: 1 / -1; }
+/* one ingredient: its name and two small keys, three numbers under it */
+[data-rows] .row { gap: 2px; } [data-rows] .mini:disabled { opacity: .4; }
+/* a new member: the name, and the key that gives them the family's bank */
+.newm { display: flex; flex-wrap: wrap; align-items: center; padding-block: 6px; padding-inline: 0 14px; } .newm .lrow { flex: 1 1 180px; width: auto; }
+/* a label that takes two lines: the boxes still stand in one line, unless one has a message under it */
+form:has([data-cat]) .two2:not(:has(> .bad)) { align-items: end; }
+.newm .chip { margin-inline-start: auto; }

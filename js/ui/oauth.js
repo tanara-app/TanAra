@@ -4,7 +4,7 @@
   they sign in if they have to, see which app is asking and what it will be able to do, and allow it or not.
   The answer goes back to Supabase Auth, which sends them on to the app with a code (or a refusal).
 
-  The look is the user's choice of 2026-12-01 (mockup 2 of its three). Before signing in the app's
+  The look is the redesign's (REDESIGN-2.md); the words and the order are the owner's choice of 2026-12-01. Before signing in the app's
   name can't be shown (Supabase gives it only to a signed-in member), so sign-in comes first and the consent
   screen after it, never an approval without seeing the app's name.
 
@@ -14,16 +14,12 @@
 */
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { esc } from '../lib/fa.js';
+import { ic, full, brand, dots, cta, btn, err, act, acts } from './kit.js';
 
 const AUTH = `${SUPABASE_URL}/auth/v1`;
 const root = document.getElementById('view');
 const id = new URLSearchParams(location.search).get('authorization_id');
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
-
-const SPARK = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>';
-const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const PEN = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
-const BIN = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
 
 const OFFLINE = 'اتصال برقرار نشد. اینترنت را بررسی کن.';
 
@@ -54,97 +50,59 @@ async function api(method, path, body) {
   return data;
 }
 
+const OLD = 'این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.';
+const big = icon => `<div class="mark plate">${icon.replaceAll('"22"', '"44"').replaceAll('"20"', '"44"')}</div>`;
+const denied = () => showMessage('وصل نشد. می‌توانی این صفحه را ببندی.');
+
 // A short message instead of the page, with a button to try again when that can help.
-export function showMessage(text, retry = null) {
-  root.innerHTML = `
-    <div class="consent">
-      <div class="brand center consent-brand">تن‌آرا</div>
-      <p class="consent-title">${esc(text)}</p>
-      ${retry ? '<button class="btn primary block big" data-retry>دوباره</button>' : ''}
-    </div>`;
-  if (retry) root.querySelector('[data-retry]').onclick = retry;
+function showMessage(text, retry = null) {
+  root.innerHTML = full(`<div class="fill">${big(retry ? ic.wifi : ic.x)}<p class="txt">${esc(text)}</p>${retry ? `<div class="stack">${cta('دوباره', act('retry'))}</div>` : ''}</div>`);
+  acts(root, { retry });
 }
 
 // Not signed in on this browser: the app's own sign-in (accounts are made in the dashboard; no sign-up).
-export function showLogin() {
-  root.innerHTML = `
-    <div class="consent">
-      <div class="brand center consent-brand">تن‌آرا</div>
-      <p class="consent-title">یک برنامه می‌خواهد به حساب تن‌آرایت وصل شود</p>
-      <form class="consent-form" novalidate>
-        <label class="field"><span>ایمیل</span><input name="email" type="email" autocomplete="username" dir="ltr"></label>
-        <label class="field"><span>رمز</span><input name="password" type="password" autocomplete="current-password" dir="ltr"></label>
-        <p class="err" hidden></p>
-        <div class="grow"></div>
-        <div class="consent-actions">
-          <button class="btn primary block big">ورود</button>
-          <button type="button" class="btn ghost block" data-no>نه</button>
-        </div>
-      </form>
-    </div>`;
-  const form = root.querySelector('form');
-  const err = form.querySelector('.err');
-  form.querySelector('[data-no]').onclick = () => showMessage('وصل نشد. می‌توانی این صفحه را ببندی.');
+function showLogin() {
+  root.innerHTML = full(`<div class="fill">${brand}<p>یک برنامه می‌خواهد به حساب تن‌آرایت وصل شود</p>
+    <form class="stack" novalidate>
+      <label class="f"><span>ایمیل</span><input name="email" type="email" autocomplete="username" dir="ltr"></label>
+      <label class="f"><span>رمز</span><input name="password" type="password" autocomplete="current-password" dir="ltr"></label>
+      <div class="says"></div>${cta('ورود')}
+    </form>${btn('نه', act('no'), 'flat')}</div>`, 'login');
+  acts(root, { no: denied });
+  const form = root.querySelector('form'), key = form.querySelector('button'), says = form.querySelector('.says');
   form.onsubmit = async e => {
     e.preventDefault();
-    const F = form.elements;
-    const btn = form.querySelector('button:not([type=button])');
-    btn.disabled = true; err.hidden = true;
-    const { error } = await sb.auth.signInWithPassword({ email: F.email.value.trim(), password: F.password.value });
-    btn.disabled = false;
-    if (error) {
-      err.textContent = /invalid/i.test(error.message) ? 'ایمیل یا رمز درست نیست.' : OFFLINE;
-      err.hidden = false;
-      return;
-    }
-    start();
+    key.disabled = true; says.innerHTML = '';
+    const { error } = await sb.auth.signInWithPassword({ email: form.elements.email.value.trim(), password: form.elements.password.value });
+    key.disabled = false;
+    if (error) says.innerHTML = err(/invalid/i.test(error.message) ? 'ایمیل یا رمز درست نیست.' : OFFLINE);
+    else start();
   };
 }
 
 // Signed in: which app asks, what it will be able to do, and the answer.
-export function showConsent(details) {
-  const name = String(details.client?.name || '').trim() || 'یک برنامه';
-  root.innerHTML = `
-    <div class="consent">
-      <div class="consent-pair">
-        <img src="icon-192-v2.png" alt="تن‌آرا">
-        <span class="dots"></span>
-        <span class="ai">${SPARK}</span>
-      </div>
-      <div>
-        <h1 class="consent-title">اتصال <bdi>${esc(name)}</bdi> به تن‌آرا</h1>
-        ${hostOf(details.redirect_uri) ? `<p class="consent-host" dir="ltr">${esc(hostOf(details.redirect_uri))}</p>` : ''}
-      </div>
-      <div class="card consent-list">
-        <div class="li">${EYE}<span>ثبت‌ها، هدف‌ها و وزنت را می‌بیند</span></div>
-        <div class="li">${PEN}<span>غذا، وزن و لیست خرید را ثبت می‌کند</span></div>
-        <div class="li">${BIN}<span>با اجازه‌ی تو ثبت اشتباه را پاک می‌کند</span></div>
-      </div>
-      <div class="grow"></div>
-      ${details.user?.email ? `<p class="consent-who">حساب <bdi dir="ltr">${esc(details.user.email)}</bdi></p>` : ''}
-      <p class="err center" hidden></p>
-      <div class="consent-actions">
-        <button class="btn primary block big" data-yes>اجازه بده</button>
-        <button class="btn ghost block" data-no>نه</button>
-      </div>
-    </div>`;
-  const err = root.querySelector('.err');
-  const buttons = root.querySelectorAll('[data-yes], [data-no]');
+function showConsent(details) {
+  const name = String(details.client?.name || '').trim() || 'یک برنامه', host = hostOf(details.redirect_uri);
+  const can = [[ic.search, 'ثبت‌ها، هدف‌ها و وزنت را می‌بیند'], [ic.pen, 'غذا، وزن و لیست خرید را ثبت می‌کند'], [ic.trash, 'با اجازه‌ی تو ثبت اشتباه را پاک می‌کند']];
+  root.innerHTML = full(`<div class="fill"><div class="link2"><span class="plate">${ic.spark}</span><i></i><i></i><i></i><span class="plate"><b>تن‌آرا</b></span></div>
+      <h1 class="who">اتصال <bdi>${esc(name)}</bdi> به تن‌آرا</h1>${host ? `<p class="mutd who"><bdi dir="ltr">${esc(host)}</bdi></p>` : ''}
+      <div class="list can">${can.map(([icon, t]) => `<div class="lrow">${icon}<span class="grow">${t}</span></div>`).join('')}</div>
+      ${details.user?.email ? `<p class="sub2 who">حساب <bdi dir="ltr">${esc(details.user.email)}</bdi></p>` : ''}<div class="says"></div></div>
+    <div class="end-row">${btn('نه', act('no'))}${cta('اجازه بده', act('yes'))}</div>`);
+  const says = root.querySelector('.says'), buttons = root.querySelectorAll('[data-act]');
   const decide = async action => {
     buttons.forEach(b => { b.disabled = true; });
-    err.hidden = true;
+    says.innerHTML = '';
     try {
       const r = await api('POST', `/oauth/authorizations/${encodeURIComponent(id)}/consent`, { action });
       if (!r.redirect_url) throw Object.assign(new Error('no redirect'), { status: 500 });
       go(r.redirect_url);
     } catch (e) {
       buttons.forEach(b => { b.disabled = false; });
-      err.textContent = e.status === 0 ? OFFLINE : 'این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.';
-      err.hidden = false;
+      says.innerHTML = err(e.status === 0 ? OFFLINE : OLD);
     }
   };
-  root.querySelector('[data-yes]').onclick = () => decide('approve');
-  root.querySelector('[data-no]').onclick = () => decide('deny');
+  acts(root, { yes: () => decide('approve'), no: () => decide('deny') });
 }
 
 async function start() {
@@ -152,6 +110,7 @@ async function start() {
   // can't send X-Frame-Options and a <meta> frame-ancestors is ignored, so the page refuses here instead.
   if (window.top !== window.self) { showMessage('این صفحه را جدا باز کن.'); return; }
   if (!id) { showMessage('این پیوند کامل نیست.'); return; }
+  root.innerHTML = full(`<div class="fill">${brand}${dots}</div>`, 'loading');
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showLogin(); return; }
   let d;
@@ -160,12 +119,12 @@ async function start() {
   } catch (e) {
     if (e.status === 0) showMessage(OFFLINE, start);
     else if (e.status === 401) { await sb.auth.signOut({ scope: 'local' }); showLogin(); }
-    else showMessage('این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.');
+    else showMessage(OLD);
     return;
   }
   // allowed before for the same access: Supabase answers with where to go on, no question needed
   if (!d.authorization_id && d.redirect_url) {
-    try { go(d.redirect_url); } catch { showMessage('این درخواست دیگر معتبر نیست. از خود برنامه دوباره وصل شو.'); }
+    try { go(d.redirect_url); } catch { showMessage(OLD); }
     return;
   }
   showConsent(d);

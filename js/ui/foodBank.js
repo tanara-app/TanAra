@@ -1,118 +1,107 @@
-// Food bank management: search, add, edit, delete. «رسپی‌ها» is a page of its own (openRecipes; recipes.js).
+/*
+  «بانک غذا», the third room of the kitchen: search, add, correct and delete the foods they log from. Above the list, until something is
+  searched, the way to «بسته‌ها» and, for the app's owner, to «غذاهای تازه‌ی خانواده» (foodShare.js).
+*/
 import * as store from '../data/store.js';
-import { CATEGORIES } from '../data/seedFoods.js';
-import { norm, esc, faDigits } from '../lib/fa.js';
-import { sheet, toast, confirmBox, icon } from './dom.js';
-import { bindEstimate } from './logFood.js';
-import { foodMeta, unitFields, bindUnitFields } from './units.js';
-import { aiAvailable, sparkle } from '../ai/hooshvareh.js';
-import { recipesPanel, recipes } from './recipes.js';
-import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
+import { GRAM } from '../data/seedFoods.js';
+import { norm, esc, fa, faDigits } from '../lib/fa.js';
+import { sheet, toast, confirmBox, frame, say } from './dom.js';
+import { ic, act, acts, paint, rk, row, go, cta, check, fld, err } from './kit.js';
+import { bindEstimate, estimateBtn } from './logFood.js';
+import { unitFields, bindUnitFields } from './units.js';
+import { recipes, categoryField, flag } from './recipes.js';
+import { packs } from './packs.js';
+import { scanBarcode, barcodeBox, fillFromBarcode } from './barcode.js';
+import { shareAdmin, checkShare, waiting } from './foodShare.js';
 
-// «رسپی‌ها»: its own page, from its own tile in «بیشتر».
-export function openRecipes(onChange) {
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>رسپی‌ها</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      <div class="stack" data-pane></div>`;
-    body.querySelector('[data-close]').onclick = () => { sheet.close(); onChange?.(); };
-    recipesPanel(body.querySelector('[data-pane]'), onChange);
-  }, { tall: true });
+let query = '';
+
+const line = (f, cooked) => {
+  const k = f.unit === GRAM ? 100 : 1;
+  return row('', esc(f.name), {
+    s: `هر ${f.unit === GRAM ? '۱۰۰ گرم' : esc(f.unit)} ${fa(Math.round(f.kcal * k))} کالری · ${fa(f.protein * k, 1)} گرم پروتئین${cooked.has(f.id) ? ' · از رسپی' : ''}`,
+    a: act('food', { id: f.id }),
+  });
+};
+
+export function bankPage(root, { header, fresh }) {
+  if (fresh) query = '';
+  if (fresh || !root.querySelector('[data-bank]')) {
+    root.innerHTML = `${header()}<div class="one-col stack" data-bank><div class="srch">${ic.search}<input type="search" data-in="q" autocomplete="off" enterkeyhint="search" aria-label="جست‌وجو در بانک غذا" placeholder="جست‌وجو"><button class="mini" ${act('clear')} aria-label="پاک کردن" hidden>${ic.x}</button></div>${cta(`${ic.plus}غذا`, act('new'))}<div class="stack" data-list></div></div>`;
+  }
+  const input = root.querySelector('[data-in=q]');
+  const list = () => {
+    const q = norm(query), cooked = new Set(recipes().map(r => r.food_id)), n = waiting();
+    const foods = store.get().foods.filter(f => !q || norm(f.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    root.querySelector('[data-act=clear]').hidden = !query;
+    paint(root.querySelector('[data-list]'), `${q ? '' : `<div class="list">${row(ic.carton, 'بسته‌ها', { v: packs().length ? `<b>${fa(packs().length)}</b>` : '', a: go('packs') })}${
+      shareAdmin() ? row(ic.fam, 'غذاهای تازه‌ی خانواده', { v: n ? `<b>${fa(n)}</b>` : '', a: go('newfoods') }) : ''}</div>`}${
+      foods.length ? `<div class="list rec">${foods.map(f => line(f, cooked)).join('')}</div>` : '<p class="txt c mutd none">چیزی پیدا نشد.</p>'}`);
+  };
+  list();
+  acts(root, {
+    clear: () => { query = input.value = ''; list(); input.focus({ preventScroll: true }); },
+    new: () => openFoodForm(),
+    food: d => { const f = store.get().foods.find(x => x.id === d.id); if (f) openFoodForm(f); },
+  }, { q: v => { query = v; list(); if (v.trim()) say(`${fa(root.querySelectorAll('[data-list] [data-act=food]').length)} غذا`); } });
+  checkShare(() => dispatchEvent(new Event('tanara:redraw')));
 }
 
-export function openFoodBank(onChange) {
-  let query = '';
-  sheet.open(body => {
-    function draw() {
-      body.innerHTML = `
-        <div class="sheet-head"><h2>بانک غذا</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-        <div class="stack" data-pane></div>`;
-      body.querySelector('[data-close]').onclick = () => { sheet.close(); onChange?.(); };
-      const pane = body.querySelector('[data-pane]');
-      pane.innerHTML = `
-        <div class="search">${icon.search}<input type="search" placeholder="جست‌وجو" value="${esc(query)}"></div>
-        <button class="btn block" data-new>${icon.plus} غذای جدید</button>
-        <div class="food-list bank"></div>`;
-      const input = body.querySelector('input');
-      const list = body.querySelector('.food-list');
-      const paint = () => {
-        const q = norm(query);
-        const cooked = new Set(recipes().map(r => r.food_id));
-        const foods = store.get().foods.filter(f => !q || norm(f.name).includes(q))
-          .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-        list.innerHTML = foods.map(f => `
-          <button class="food-row" data-id="${f.id}">
-            <span class="fname">${esc(f.name)}</span>
-            <span class="fmeta">${foodMeta(f)} · ${CATEGORIES[f.category] || 'سایر'}${cooked.has(f.id) ? ' · از رسپی' : ''}</span>
-          </button>`).join('') || '<div class="empty">چیزی پیدا نشد.</div>';
-      };
-      paint();
-      input.addEventListener('input', () => { query = input.value; paint(); });
-      body.querySelector('[data-new]').onclick = () => openFoodForm(null, () => { paint(); onChange?.(); });
-      list.addEventListener('click', e => {
-        const b = e.target.closest('[data-id]');
-        if (b) openFoodForm(store.get().foods.find(f => f.id === b.dataset.id), () => { paint(); onChange?.(); });
-      });
-    }
-    draw();
-  }, { tall: true });
-}
+/* ---------------- a new food, or a correction ---------------- */
 
-export function openFoodForm(food, onSaved) {
+export function openFoodForm(food = null) {
   const f = food || { name: '', unit: 'کفگیر', grams: 120, kcal: '', protein: '', category: 'other', is_veg: false };
-  let barcode = f.barcode || null;
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>${food ? 'ویرایش غذا' : 'غذای جدید'}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      <form class="stack" novalidate>
-        <label class="field"><span>اسم</span><input name="name" value="${esc(f.name)}"></label>
-        <div data-bc-slot>${barcode ? `<p class="small muted">${barcodeIcon} بارکد <bdi>${faDigits(barcode)}</bdi></p>` : ''}</div>
-        <button type="button" class="btn" data-scan>${barcodeIcon} ${barcode ? 'عوض کردن بارکد' : food ? 'وصل کردن بارکد بسته' : 'پر کردن با بارکد بسته'}</button>
-        ${aiAvailable() ? `<button type="button" class="btn ai-btn" data-ai-est>${sparkle()} تخمین کالری با هوشواره</button><p class="muted small ai-est-note" hidden></p>` : ''}
-        ${unitFields(f)}
-        <label class="field"><span>دسته</span><select name="category">${Object.entries(CATEGORIES).map(([k, l]) => `<option value="${k}" ${k === f.category ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="check"><input type="checkbox" name="veg" ${f.is_veg ? 'checked' : ''}><span>جزو وعده‌ی سبزی حساب شود</span></label>
-        <p class="err" hidden></p>
-        <button class="btn primary block big">ذخیره</button>
-        ${food ? '<button type="button" class="btn danger-ghost block" data-del>حذف از بانک غذا</button>' : ''}
-      </form>`;
-    const form = body.querySelector('form');
-    const F = form.elements;
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    const units = bindUnitFields(form, F);
-    bindEstimate(body, F, units, { keepUnit: !!food });
+  let barcode = f.barcode || null, veg = !!f.is_veg;
+  sheet.open(el => {
+    el.innerHTML = frame(food ? 'ویرایش غذا' : 'غذای تازه', `<form class="stack" novalidate>${fld('اسم', 'name', f.name)}
+        <button type="button" class="btn full" ${act('scan')}>${ic.bar}<span data-sl></span></button><div data-slot ${barcode ? '' : 'hidden'}>${barcode ? `<p class="sub2">بارکد <bdi>${esc(faDigits(barcode))}</bdi></p>` : ''}</div>${estimateBtn()}
+        ${unitFields(f, { second: true })}${categoryField(f.category)}<button hidden></button></form><div data-err></div>
+        <div class="list">${check(veg, 'جزو وعده‌ی سبزی حساب شود', act('veg'))}</div>`,
+      cta('ذخیره', act('save')), { end: food ? rk(ic.trash, 'حذف از بانک غذا', act('del')) : '' });
+    const form = el.querySelector('form'), F = form.elements, slot = el.querySelector('[data-slot]');
+    // the category stands beside the second unit while there is none, and under it (and its name) otherwise
+    F.unit2.closest('.two2').append(form.querySelector('[data-other2]'), form.querySelector('[data-cat]'));
+    const label = on => { el.querySelector('[data-sl]').textContent = on ? 'عوض کردن بارکد' : food ? 'وصل کردن بارکد بسته' : 'پر کردن با بارکد بسته'; };
+    label(!!barcode);
+    const says = t => { const e = el.querySelector('[data-err]'); e.innerHTML = err(t); if (t) e.scrollIntoView({ block: 'center' }); };
+    // the estimate and the barcode read the tick from the form; here it is a row of its own
+    const veg_ = { get checked() { return veg; }, set checked(v) { veg = v; const b = el.querySelector('[data-act=veg]'); b.classList.toggle('on', v); b.setAttribute('aria-checked', v); } };
+    const G = new Proxy(F, { get: (t, k) => (k === 'veg' ? veg_ : t[k]) });
+    const units = bindUnitFields(form, F, () => says(''));
+    bindEstimate(el, G, units, { keepUnit: !!food });
     // A new food is filled in from the product; an existing one only gets the barcode, so
     // numbers already corrected by hand stay as they are.
-    body.querySelector('[data-scan]').onclick = async () => {
+    const scan = async () => {
       const code = await scanBarcode();
       if (!code || !form.isConnected) return;
       const other = store.get().foods.find(x => x.barcode === code && x.id !== food?.id);
-      if (other) return toast(`این بارکد مال «${other.name}» است`);
+      slot.hidden = false;
+      label(true);
+      if (other) { slot.innerHTML = `<p class="sub2">این بارکد مال «${esc(other.name)}» است</p>`; return; }
       barcode = code;
-      const slot = body.querySelector('[data-bc-slot]');
-      if (food) { slot.innerHTML = `<p class="small muted">${barcodeIcon} بارکد <bdi>${faDigits(code)}</bdi> وصل شد؛ با «ذخیره» می‌ماند.</p>`; return; }
+      if (food) { slot.innerHTML = `<p class="sub2">بارکد <bdi>${esc(faDigits(code))}</bdi></p>`; return; }
       slot.innerHTML = barcodeBox(code);
-      fillFromBarcode(body, F, units, code);
+      fillFromBarcode(el, G, units, code);
     };
-    form.onsubmit = e => {
-      e.preventDefault();
-      const name = F.name.value.trim();
-      const r = units.read();
-      const err = form.querySelector('.err');
-      if (!name) { err.textContent = 'اسم را بنویسید.'; err.hidden = false; return; }
-      if (r.error) { err.textContent = r.error; err.hidden = false; return; }
-      store.upsertFood({ ...(food || {}), name, ...r, category: F.category.value, is_veg: F.veg.checked, barcode });
+    const save = () => {
+      const name = F.name.value.trim(), r = units.read();
+      if (!name) { flag(F.name, 'اسم را بنویسید.'); return; }
+      if (r.error) { says(r.error); return; }
+      const was = food && { ...food }, made = store.upsertFood({ ...(food || {}), name, ...r, category: F.category.value, is_veg: veg, barcode });
       sheet.close();
-      toast('ذخیره شد');
-      onSaved?.();
+      toast('ذخیره شد', () => (was ? store.upsertFood(was) : store.deleteFood(made.id)));
     };
-    body.querySelector('[data-del]')?.addEventListener('click', async () => {
-      if (await confirmBox(`«${esc(food.name)}» از بانک غذا حذف شود؟ ثبت‌های قبلی دست نمی‌خورند.`, 'حذف')) {
+    form.onsubmit = e => { e.preventDefault(); save(); };
+    acts(el, {
+      scan, save,
+      veg: () => { veg_.checked = !veg; },
+      del: async () => {
+        if (!await confirmBox(`«${esc(food.name)}» از بانک غذا حذف شود؟ ثبت‌های قبلی دست نمی‌خورند.`, 'حذف')) return;
         store.deleteFood(food.id);
         sheet.close();
-        toast('حذف شد');
-        onSaved?.();
-      }
+        toast('از بانک غذا حذف شد');
+      },
     });
-  });
+    if (!food) setTimeout(() => F.name.focus({ preventScroll: true }), 60);
+  }, { tall: true, form: true });
 }

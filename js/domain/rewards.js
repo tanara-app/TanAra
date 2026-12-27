@@ -22,13 +22,13 @@
   all the same, PHOENIX_DAYS full days in a row right after it bring it back, once in a run.
 
   Kinds: 'finish' — a look laid over any colour theme (css/app.css [data-finish]), worn from «ظاهر»;
-  'game' — a game (games/<key>/), a tile in «بیشتر» once earned; 'buddy' — a companion (ui/buddies.js)
+  'game' — a game (games/<key>/), played from its page in «جوایز» once earned; 'buddy' — a companion (ui/buddies.js)
   who can take Heimerdinger's place, picked in «تنظیمات» ← «همراه» once earned.
   Goals: 'fullRun' — `of` full days in a row (stats.js fullDay: what they said about the day, else two
   meals or more); 'fullDays' — `of` full days in all, in a row or not; 'vegDays' — `of` days, in a row
   or not, with the day's vegetables and fruit at VEG_FRUIT_GOAL servings or more (quality.js);
   'recipeDays' — `of` days, in a row or not, with something logged from one of their own recipes
-  («رسپی‌ها» in «بیشتر», ui/recipes.js): its bank food, or for a recipe not in the bank its name.
+  («رسپی‌ها» in «آشپزخانه», ui/recipes.js): its bank food, or for a recipe not in the bank its name.
 
   Each reward's page (ui/rewards.js) explains its goal in plain words: goalRules.
 */
@@ -64,11 +64,11 @@ export function goalText(r, fa = String) {
   used once earned. They follow progress() exactly; change both together.
 */
 const FULL_DAY = 'هر روزی که دست‌کم دو وعده‌اش را ثبت کنی، یک «روز کامل» است.';
-const MARK_DAY = 'اگر روزی کمتر خوردی و همه‌اش را ثبت کردی، در «امروز» روی «ثبت ناقص» بزن تا «ثبت کامل» شود.';
+const MARK_DAY = 'اگر روزی کمتر خوردی و همه‌اش را ثبت کردی، پایین «امروز»، «کامل» را بزن.';
 const USE = {
   finish: 'در «تنظیمات» ← «ظاهر» ← «پوسته» روشنش کن',
-  game: 'کاشی‌اش در «بیشتر» می‌آید',
-  buddy: 'در «تنظیمات» ← «همراه» ← «شخصیت» انتخابش کن',
+  game: 'از صفحه‌ی همین جایزه بازی‌اش کن',
+  buddy: 'در «تنظیمات» ← «همراه» انتخابش کن',
 };
 export function goalRules(r, fa = String) {
   const of = fa(r.goal.of);
@@ -87,7 +87,7 @@ export function goalRules(r, fa = String) {
       'خرما و کشمش حساب نیستند؛ جزو «آجیل و خرما» هستند.',
       'لازم نیست پشت‌سرهم باشد.'],
     recipeDays: ['روزی حساب می‌شود که دست‌کم یک غذا از رسپی‌های خودت ثبت کنی.',
-      'رسپی را در «بیشتر» ← «رسپی‌ها» بساز یا ذخیره کن؛ بعد در همان رسپی «پختم» را بزن و سهمت را ثبت کن.',
+      'رسپی را در «آشپزخانه» ← «رسپی‌ها» بساز یا ذخیره کن؛ بعد در همان رسپی «پختم» را بزن و سهمت را ثبت کن.',
       'رسپی‌ای که در بانک غذا هم گذاشته‌ای، از جست‌وجوی غذا هم ثبت کنی حساب است.',
       'چند غذا در یک روز، یک روز حساب می‌شود؛ لازم نیست پشت‌سرهم باشد.'],
   }[r.goal.type] || [];

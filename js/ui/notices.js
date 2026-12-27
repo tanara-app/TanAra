@@ -14,4 +14,5 @@ export function dismiss(key, mark) {
   const d = read();
   d[key] = mark;
   try { localStorage.setItem(K(), JSON.stringify(d)); } catch { /* ignore */ }
+  dispatchEvent(new Event('tanara:redraw')); // the page is drawn again without it (app.js)
 }

@@ -102,7 +102,7 @@
 | نمایه («اطلاعات من»، وزن هدف، بیماری‌ها) | بله | `update_profile` |
 | بانک غذا | بله | `search_foods`، `save_food`، `delete_food` |
 | بارکد | نه | دوربین گوشی لازم دارد؛ دستیار غذای بسته را با `save_food` و عددهای برچسب اضافه می‌کند |
-| وزن، دور کمر، «پیشرفت» | بله | `get_body`، `log_weight`، `log_waist`، `delete_measurement` |
+| وزن، دور کمر، «بدن» | بله | `get_body`، `log_weight`، `log_waist`، `delete_measurement` |
 | تحرک | بله | `log_activity`، در `get_body` و `get_overview` |
 | ثبت کامل / ناقص | بله | `set_day_complete`، در `get_day` |
 | کیفیت بشقاب (سبزی و میوه) | خواندن | در `get_day` و `get_days`؛ `food_tags` در `search_foods` و `save_food` |

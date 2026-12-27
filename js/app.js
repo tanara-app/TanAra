@@ -1,23 +1,25 @@
-// Entry point: auth → store → router.
+// Entry point: auth → store → pages.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import * as store from './data/store.js';
 import { createSupabaseRemote } from './data/supabaseRemote.js';
-import { $, icon, sheet } from './ui/dom.js';
+import { $, sheet } from './ui/dom.js';
+import { ic, brand, dots, full, cta, act, toTop } from './ui/kit.js';
+import { startNav, route, tabOf, tab, go, back } from './ui/nav.js';
 import { today, setFastingDay } from './lib/dates.js';
 import { dayFromMidnight } from './domain/plan.js';
 import { renderOnboarding } from './ui/onboarding.js';
-import { renderToday, setDay } from './ui/today.js';
-import { renderProgress, resetProgress } from './ui/progress.js';
-import { renderProfile, setSession } from './ui/profile.js';
+import { pages as todayPages, setDay, viewedDay, logFood } from './ui/today.js';
+import { pages as bodyPages } from './ui/body.js';
+import { pages as kitchenPages } from './ui/kitchen.js';
+import { pages as mePages, meNews } from './ui/me.js';
+import { setSession } from './ui/account.js';
 import { renderLogin } from './ui/login.js';
-import { renderMagazine } from './ui/magazine.js';
-import { renderTools } from './ui/tools.js';
 import { configureAI } from './ai/hooshvareh.js';
 import { disable as disableReminders, resyncPush } from './ui/reminders.js';
 import { applyTheme } from './ui/theme.js';
-import { guardFinish, unseenRewards, openRewards } from './ui/rewards.js';
+import { guardFinish } from './ui/rewards.js';
 import { maybeCelebrate } from './ui/celebrate.js';
-import { startDoses, syncDoseZone, takeFromPush, openDoses } from './ui/doses.js';
+import { startDoses, syncDoseZone, takeFromPush } from './ui/doses.js';
 import { startFamily } from './ui/family.js';
 import * as shop from './data/shop.js';
 
@@ -26,59 +28,41 @@ applyTheme();
 const view = $('#view');
 const nav = $('#nav');
 
-const ROUTES = {
-  today: { label: 'امروز', icon: icon.today, render: renderToday },
-  progress: { label: 'پیشرفت', icon: icon.chart, render: renderProgress },
-  tools: { label: 'بیشتر', icon: icon.tools, render: renderTools },
-  profile: { label: 'نمایه', icon: icon.user, render: renderProfile },
-  // not in the bottom bar: opened from «بیشتر» (and the new-articles card on «امروز»)
-  mag: { label: 'مجله', render: renderMagazine, under: 'tools' },
-};
+// every page by its name in the address (nav.js): (root, what, fresh) draws it; fresh = just opened, not a redraw
+const PAGES = { ...todayPages, ...bodyPages, ...kitchenPages, ...mePages };
 
-nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.under).map(([k, r]) => `<a href="#/${k}" data-route="${k}" aria-label="${r.label}">${r.icon}<span>${r.label}</span></a>`).join('');
-
-// «مرور هفته» used to be a tab (removed 2026-12-23); old links land on «پیشرفت».
-if (location.hash === '#/review') history.replaceState(history.state, '', '#/progress');
-// The new-reward notification links to «#/rewards»: «بیشتر», with «جوایز» open over it.
-const takeRewardsLink = () => location.hash === '#/rewards' && (history.replaceState(history.state, '', '#/tools'), true);
-let openRewardsNext = takeRewardsLink();
-// The alarm of «دارو و مکمل» links to «#/doses» («بیشتر», with its sheet open), and its «خوردم» to «#/doses/<keys>».
-const takeDosesLink = () => {
-  const m = /^#\/doses(?:\/(.+))?$/.exec(location.hash);
-  if (!m) return null;
-  history.replaceState(history.state, '', m[1] ? '#/today' : '#/tools');
-  try { return m[1] ? decodeURIComponent(m[1]).split(',') : []; } catch { return []; }
-};
-let dosesNext = takeDosesLink();
-
-// While history.back() is still on its way to امروز, the hash says the old tab.
-let going = null;
-const route = () => going || (location.hash.replace('#/', '') in ROUTES ? location.hash.replace('#/', '') : 'today');
+const PLUS = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+nav.innerHTML = [['today', 'امروز', ic.home], ['body', 'بدن', ic.line], null, ['kitchen', 'آشپزخانه', ic.pot], ['me', 'من', ic.me]]
+  .map(n => (n ? `<button data-tab="${n[0]}"><span class="ni">${n[2]}</span>${n[1]}</button>` : `<button class="plus" data-plus aria-label="ثبت غذا"><span>${PLUS}</span></button>`)).join('');
+nav.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if ('plus' in b.dataset) { logFood(route().name === 'today' ? viewedDay() : today()); return; }
+  // on «امروز» already, looking at another day: back to today
+  if (b.dataset.tab === 'today' && route().name === 'today' && viewedDay() !== today()) { setDay(today()); render(true); scrollTo(0, 0); return; }
+  if (b.dataset.tab === 'today') setDay(today());
+  tab(b.dataset.tab);
+});
+// the keys that open a page and the ones that go back, wherever they are drawn
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go], [data-up]');
+  if (!b || b.disabled) return;
+  if ('up' in b.dataset) back(); else go(b.dataset.go);
+});
+document.addEventListener('touchstart', () => {}, { passive: true }); // without a touch listener iPhones show no pressed state
+// the header gets its ground, and «امروز» what is left of the day, once the page is scrolled
+addEventListener('scroll', () => document.body.classList.toggle('moved', scrollY > 4), { passive: true });
 
 /*
-  Back button: tabs don't pile up in history. From «امروز» a tab is pushed (back returns to
-  امروز); between other tabs it's replaced; back on امروز leaves the app. Sheets add their
-  own entries on top (see sheet in dom.js), so back closes a sheet first.
+  The alarm of «دارو» links to «#/doses» (its page), and its «خوردم» to «#/doses/<keys>»: those are marked, and the app opens on «امروز».
 */
-nav.addEventListener('click', e => {
-  const a = e.target.closest('a[data-route]');
-  if (!a) return;
-  e.preventDefault();
-  const to = a.dataset.route, from = route();
-  if (to === from) return;
-  if (from === 'today') { location.hash = `#/${to}`; history.replaceState({ tab: true }, ''); }
-  else if (to === 'today' && history.state?.tab) { going = 'today'; history.back(); }
-  else location.replace(`#/${to}`);
-  // Draw now, not on the hashchange: that comes a beat later (history.back() goes through the
-  // browser first), and on a phone that beat was the wait between the tap and the page.
-  show();
-});
-// Opened straight on a tab (reload, shortcut): put امروز underneath so back goes there first.
-if (route() !== 'today' && !history.state) {
-  const h = location.hash;
-  history.replaceState(null, '', '#/today');
-  history.pushState({ tab: true }, '', h);
-}
+const takeDoses = () => {
+  const m = /^#\/doses\/(.+)$/.exec(location.hash);
+  if (!m) return null;
+  history.replaceState(history.state, '', '#/today');
+  try { return decodeURIComponent(m[1]).split(','); } catch { return null; }
+};
+let taken = takeDoses();
 
 /*
   Keyboard: --app-h / --app-top follow the visible area (above the on-screen keyboard), and
@@ -103,27 +87,38 @@ document.addEventListener('focusin', () => setTimeout(trackViewport, 50));
 document.addEventListener('focusout', () => setTimeout(trackViewport, 50));
 trackViewport();
 
+// one moment of motion: when a page opens the light runs along its dial and grooves to today's numbers
+let wakeTimer = 0;
+function wake() {
+  document.body.classList.add('wake');
+  clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(() => document.body.classList.remove('wake'), 1300);
+}
+
 let started = false;
-let shown = null; // tab on screen, so the hashchange after a tap doesn't draw it a second time
-function render() {
+let entered = false; // past the first questions
+function render(fresh = false) {
   if (!started) return;
-  const p = store.profile();
-  if (!p?.onboarded) {
-    shown = null;
+  if (!store.profile()?.onboarded) {
+    entered = false;
     nav.hidden = true;
-    renderOnboarding(view, () => { location.hash = '#/today'; render(); });
+    renderOnboarding(view, () => { render(true); scrollTo(0, 0); });
     return;
   }
+  if (!entered) { entered = true; fresh = true; view.innerHTML = ''; }
   nav.hidden = false;
   guardFinish();
-  const r = route();
-  nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.route === (ROUTES[r].under || r)));
-  // a reward they have not seen yet: a dot on «بیشتر», where «جوایز» is
-  nav.querySelector('a[data-route="tools"]')?.classList.toggle('news', unseenRewards().length > 0);
-  shown = r;
-  ROUTES[r].render(view);
-  if (openRewardsNext) { openRewardsNext = false; openRewards(); }
-  if (dosesNext) { const keys = dosesNext; dosesNext = null; if (keys.length) takeFromPush(keys); else openDoses(); }
+  const { name, arg } = route(), on = tabOf(name);
+  nav.querySelectorAll('[data-tab]').forEach(b => (b.dataset.tab === on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  // a new reward or piece of the land, or a run that can still come back: a dot on «من», where they are
+  const me = nav.querySelector('[data-tab=me] .ni'), news = meNews();
+  if (news !== !!me.querySelector('.dot')) {
+    me.innerHTML = `${ic.me}${news ? '<i class="dot"></i>' : ''}`;
+    if (news) me.parentNode.setAttribute('aria-label', 'من، چیز تازه‌ای هست'); else me.parentNode.removeAttribute('aria-label');
+  }
+  if (fresh) { view.onclick = view.oninput = null; wake(); }
+  PAGES[name](view, arg, fresh);
+  if (taken) { const keys = taken; taken = null; takeFromPush(keys); }
   maybeCelebrate();
 }
 
@@ -131,7 +126,8 @@ function render() {
 let pending = false;
 const isField = el => el && view.contains(el) && el.matches('input, textarea, select');
 function requestRender() {
-  if (!store.profile()?.onboarded && view.querySelector('.onb')) return; // questionnaire keeps its own state
+  newDay();
+  if (!store.profile()?.onboarded && view.querySelector('.onb')) return; // the questions keep their own state
   if (isField(document.activeElement)) { pending = true; return; }
   render();
 }
@@ -139,15 +135,20 @@ view.addEventListener('focusout', e => {
   if (pending && !isField(e.relatedTarget)) { pending = false; setTimeout(render, 0); }
 });
 
-function show() { sheet.closeAll({ history: false }); resetProgress(); render(); window.scrollTo(0, 0); }
-window.addEventListener('hashchange', () => {
-  going = null;
-  if (takeRewardsLink()) { openRewardsNext = true; if (route() === shown) render(); }
-  const doses = takeDosesLink();
-  if (doses) { dosesNext = doses; if (route() === shown) render(); }
-  if (route() !== shown) show();
+startNav((r, y) => {
+  if (!started) return;
+  sheet.closeAll({ history: false });
+  render(true);
+  scrollTo(0, y);
+  // a screen reader starts at the name of the new page
+  toTop(view);
+  document.title = [view.querySelector('h1')?.textContent, 'تن‌آرا'].filter(Boolean).join(' · ');
+  document.body.classList.toggle('moved', scrollY > 4);
 });
+// the notification of an open app only changes the address
+addEventListener('hashchange', () => { const keys = takeDoses(); if (keys && started) { taken = keys; render(); } });
 store.subscribe(requestRender);
+addEventListener('tanara:redraw', requestRender);
 shop.onChange(requestRender);
 
 async function start(ns, remote) {
@@ -156,11 +157,11 @@ async function start(ns, remote) {
   lastDay = today(); setDay(lastDay);
   if (remote && !store.profile()) {
     // nothing cached on this device yet — fetch first so we don't show the questionnaire by mistake
-    view.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+    view.innerHTML = full(`<div class="fill">${brand}${dots}</div>`, 'loading');
     await store.pull();
   }
   started = true;
-  render();
+  render(true);
   startDoses();
   if (remote) {
     store.pull().then(() => { syncDoseZone(); return resyncPush(); }).catch(() => {});
@@ -174,12 +175,18 @@ async function start(ns, remote) {
 // The app's day starts at 5 am, or at midnight on a fasting day (lib/dates.js).
 setFastingDay(day => dayFromMidnight(store.get().ai_notes, day));
 
-// Day rollover: if the app stays open past the start of a new day, "today" moves on.
+// Day rollover: if the app stays open past the start of a new day, "today" moves on; also the moment it is come back to.
 let lastDay = today();
-setInterval(() => {
+function newDay() {
   const d = today();
-  if (d !== lastDay) { lastDay = d; setDay(d); requestRender(); }
-}, 60000);
+  if (d === lastDay) return false;
+  lastDay = d; setDay(d);
+  return true;
+}
+const rollOver = () => { if (started && newDay()) requestRender(); };
+setInterval(rollOver, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rollOver(); });
+addEventListener('focus', rollOver);
 
 /*
   ?local in the URL runs the whole app against this browser only, with no server —
@@ -190,7 +197,8 @@ if (params.has('local')) {
   setSession({ local: true });
   start('local', null);
 } else if (!window.supabase) {
-  view.innerHTML = '<div class="onb"><h1>اتصال برقرار نشد</h1><p class="muted">اینترنت را بررسی کنید و صفحه را دوباره باز کنید.</p><button class="btn primary block" onclick="location.reload()">دوباره</button></div>';
+  view.innerHTML = full(`<div class="fill"><div class="mark plate">${ic.wifi.replaceAll('"22"', '"44"')}</div><h1>اتصال برقرار نشد</h1><p class="mutd">اینترنت را بررسی کن و دوباره امتحان کن.</p><div class="stack">${cta('دوباره', act('again'))}</div></div>`);
+  view.querySelector('[data-act=again]').onclick = () => location.reload();
 } else {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   let currentId; // undefined until the first auth event, then a user id or null
@@ -243,9 +251,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const touch = () => { touched = true; };
   addEventListener('pointerdown', touch, { capture: true, once: true });
   addEventListener('keydown', touch, { capture: true, once: true });
-  const busy = () => document.querySelector('.sheet-wrap, .party')
+  const busy = () => document.querySelector('.sheet-wrap, .party, .scan, .alarm')
     || document.activeElement?.matches?.('input, textarea, select')
-    || [...view.querySelectorAll('input, textarea')].some(x => x.value && x.value !== x.defaultValue);
+    || [...view.querySelectorAll('input, textarea')].some(x => x.value && (x.matches('textarea') || x.value !== x.defaultValue));
   const putOn = () => { if (updated && !busy()) location.reload(); };
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data !== 'updated') return;

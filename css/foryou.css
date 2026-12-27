@@ -1,0 +1,44 @@
+/*
+  «برای تو» in «من» (rewards, the family's land, motivations, the magazine) and what lies outside the bar (the first questions, signing
+  in, letting an app in, the goal reached): only what app.css does not have.
+*/
+
+/* ---------- rewards ---------- */
+.left { padding: 4px 0 6px; }
+.poster .buddy { padding: 0; background: none; border: 0; border-radius: 50%; } .poster .talk { animation: hop .45s ease-out; }
+@keyframes hop { 40% { transform: translateY(-10px) scale(1.04); } }
+.fullp.game { padding: calc(8px + var(--st)) 0 0; gap: 8px; overflow: hidden; } .gamebar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; padding-inline: 14px; text-align: center; } .gamebar h1 { font-size: 20px; } .gamebar b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.fullp.game iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #ffea7e; }
+@media (prefers-reduced-motion: reduce) { .poster .talk { animation: none; } }
+
+/* ---------- the family's land ---------- */
+.land { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
+.landv .piece { inset: auto; height: auto; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .16)); }
+.landv .piece.new { animation: piece-in .6s .3s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes piece-in { from { transform: translate(-50%, -100%) scale(0); } }
+.under-piece { position: absolute; transform: translate(-50%, -62%); border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 10, .3), transparent); pointer-events: none; }
+.landv .plot { z-index: 2000; } .whose { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .land { transition: none; } .landv .piece.new { animation: none; } }
+
+/* ---------- motivations ---------- */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.memo .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .memo .bg ~ * { z-index: 2; }
+.memo:has(.bg)::before { z-index: 1; background: linear-gradient(0deg, rgba(10, 11, 13, .9), rgba(10, 11, 13, .55) 58%, rgba(10, 11, 13, .1)); } .memo .bg ~ * { text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.memo b, .memo small { overflow-wrap: anywhere; } .memo.plate small { color: var(--mu); }
+.mot-full { display: block; max-width: 100%; max-height: 56dvh; margin-inline: auto; border-radius: 22px; } .now-n.mid-n { justify-content: center; flex-wrap: wrap; text-align: center; } .now-n.mid-n span { overflow-wrap: anywhere; }
+.photo-in { gap: 14px; } label.shotp { position: relative; overflow: hidden; cursor: pointer; } .shotp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .shotp:focus-within { outline: 2px solid var(--tx); outline-offset: 2px; }
+
+/* ---------- the magazine ---------- */
+.gist { margin-top: 22px; } .gist h3 { margin-top: 0; } .by { margin-top: 18px; }
+.memo .bg { object-position: 50% 25%; } .memo small b { font-size: inherit; }
+
+/* ---------- outside the bar ---------- */
+.fullp .once { max-width: 280px; } .fullp form.stack { width: 100%; } .says:empty { display: none; } .says { text-align: start; }
+.fullp input[dir=ltr] { text-align: left; }
+.who { max-width: 100%; overflow-wrap: anywhere; } .list.can { width: 100%; text-align: start; }
+.ask-h { display: grid; gap: 8px; } .sublist.how { gap: 8px; } .fullp.start > .end-row { margin-top: auto; }
+.conf.falls { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; pointer-events: none; } .pt .knob b + span { font-size: 15px; }
+/* the mark of an unread article: ::before is the hairline between the rows of a long list */
+.art.unread::before { inset: 0 14px auto; margin: 0; width: auto; height: 1px; border-radius: 0; background: var(--grid); } .art.unread:first-child::before { content: none; }
+.art.unread::after { content: ''; position: absolute; inset-inline-start: 1px; top: 50%; width: 9px; height: 9px; margin-top: -4px; border-radius: 50%; background: var(--acc); }
+.read ol, .src { list-style-type: persian; }
+.date3 { grid-template-columns: 1fr 1.5fr 1.2fr; } .date3 .sel { padding-inline: 12px 8px; gap: 2px; } .date3 .sel span { white-space: nowrap; }

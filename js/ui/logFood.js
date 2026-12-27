@@ -1,248 +1,97 @@
-// The food-logging sheet: frequents → search → quantity → save. Built for 2–3 taps.
-// Or a packaged food's barcode: from the bank if scanned before, else looked up (barcode.js).
+/*
+  «غذای دلخواه»: a food that is not in the bank. One unit of it, how much was eaten, and whether the bank keeps it. From a barcode it
+  comes filled in and is kept by default, with its barcode. Also «تخمین کالری با هوشواره», which the bank's own form shares.
+*/
 import * as store from '../data/store.js';
-import { MEALS5, mealLabel, frequentFoods, lastAmountFor } from '../domain/stats.js';
-import { mealToLog, mealHoursOf } from '../domain/meals.js';
-import { CATEGORIES, GRAM } from '../data/seedFoods.js';
-import { norm, esc, fa } from '../lib/fa.js';
-import { today } from '../lib/dates.js';
-import { sheet, toast, confirmBox, icon } from './dom.js';
-import { openFoodBank, openFoodForm } from './foodBank.js';
-import { foodMeta, amountLabel, unitFields, bindUnitFields, mountAmount } from './units.js';
+import { GRAM } from '../data/seedFoods.js';
+import { esc, fa } from '../lib/fa.js';
+import { sheet, toast, frame } from './dom.js';
+import { act, acts, cta, check, err, dots, fld } from './kit.js';
+import { unitFields, bindUnitFields, mountAmount, amountText } from './units.js';
 import { ask, aiAvailable, sparkle } from '../ai/hooshvareh.js';
 import { cheer } from './mascot.js';
-import { scanBarcode, barcodeBox, fillFromBarcode, barcodeIcon } from './barcode.js';
+import { scanBarcode, barcodeBox, fillFromBarcode } from './barcode.js';
+import { mealChip, pickMeal } from './meal.js';
 
-// the rebuilt «امروز» (REDESIGN.md; on for everyone from 2026-11-17) has five meals: two snacks
-export const mealSeg = meal => `<div class="seg meal-seg five" data-meal>
-  ${Object.entries(MEALS5).map(([k, l]) => `<button type="button" data-v="${k}" class="${k === meal ? 'on' : ''}">${l}</button>`).join('')}
-</div>`;
+export const estimateBtn = () => (aiAvailable() ? '<div data-ai></div>' : '');
 
-export function bindMeal(root, set) {
-  root.querySelector('[data-meal]').addEventListener('click', e => {
-    const b = e.target.closest('button[data-v]');
-    if (!b) return;
-    set(b.dataset.v);
-    root.querySelectorAll('[data-meal] button').forEach(x => x.classList.toggle('on', x === b));
-  });
-}
-
-const foodRow = (f, extra = '') => `
-  <button class="food-row" data-food="${f.id}">
-    <span class="fname">${esc(f.name)}</span>
-    <span class="fmeta">${foodMeta(f)}${extra}</span>
-  </button>`;
-
-const aiEstBtn = () => (aiAvailable() ? `<button type="button" class="btn ai-btn" data-ai-est>${sparkle()} تخمین کالری با هوشواره</button><p class="muted small ai-est-note" hidden></p>` : '');
-
-// `onSaved` is called with every entry the sheet logs.
-// `onPick(food)` (the single meal screen): a food chosen here (from the list, a barcode or typed in)
-// is handed back instead of asking an amount, and the sheet closes. `via`: 'scan' or
-// 'custom' starts there; a scan given up closes the sheet.
-export function openLogSheet({ day = today(), meal = null, onSaved = null, onPick = null, via = null, query: q0 = '' } = {}) {
-  let curMeal = meal || (day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
-  let query = q0; // a name typed in the meal screen's search, for «غذای دلخواه»
-  const save = e => { const row = store.saveEntry(e); onSaved?.(row); cheer('entry'); return row; };
-  const seg = () => mealSeg(curMeal);
-  const onMeal = (root, set) => bindMeal(root, set);
-
-  sheet.open(body => {
-    function drawList() {
-      body.innerHTML = `
-        <div class="sheet-head">
-          <h2>ثبت غذا</h2>
-          <button class="icon-btn" data-close aria-label="بستن">${icon.close}</button>
-        </div>
-        ${seg()}
-        <div class="search">${icon.search}<input type="search" placeholder="جست‌وجو در بانک غذا" value="${esc(query)}" autocomplete="off"></div>
-        <div class="food-list"></div>
-        <div class="sheet-foot">
-          <div class="row gap">
-            <button class="btn grow" data-scan>${barcodeIcon} بارکد</button>
-            <button class="btn grow" data-custom>غذای دلخواه</button>
-            <button class="btn grow" data-bank>بانک غذا</button>
-          </div>
-        </div>`;
-      const list = body.querySelector('.food-list');
-      const input = body.querySelector('input[type=search]');
-
-      function drawResults() {
-        const s = store.get();
-        const foods = s.foods;
-        if (query) {
-          const q = norm(query);
-          const hits = foods.filter(f => norm(f.name).includes(q))
-            .sort((a, b) => norm(a.name).indexOf(q) - norm(b.name).indexOf(q));
-          list.innerHTML = hits.length
-            ? hits.map(f => foodRow(f)).join('')
-            : `<div class="empty">پیدا نشد. <button class="link" data-custom>«${esc(query)}» را دستی ثبت کنید</button></div>`;
-          return;
-        }
-        // frequents are per meal, so breakfast regulars don't crowd dinner
-        const freq = frequentFoods(s.entries, foods, day, curMeal);
-        const groups = {};
-        foods.forEach(f => (groups[f.category] ||= []).push(f));
-        list.innerHTML = `
-          ${freq.length ? `<h3 class="list-h">پرتکرارهای من در ${mealLabel(curMeal)}</h3>${freq.map(x => foodRow(x.food, ` · معمولاً ${amountLabel(x.last.qty, x.last.grams ? GRAM : x.food.unit)}`)).join('')}` : ''}
-          ${Object.keys(CATEGORIES).filter(c => groups[c]).map(c => `
-            <h3 class="list-h">${CATEGORIES[c]}</h3>
-            ${groups[c].sort((a, b) => a.name.localeCompare(b.name, 'fa')).map(f => foodRow(f)).join('')}`).join('')}
-          ${!foods.length ? '<div class="empty">بانک غذا خالی است. از «بانک غذا» غذا اضافه کنید.</div>' : ''}`;
-      }
-      drawResults();
-      onMeal(body, v => { curMeal = v; drawResults(); });
-
-      input.addEventListener('input', () => { query = input.value; drawResults(); });
-      body.querySelector('[data-close]').onclick = () => sheet.close();
-      body.querySelector('[data-bank]').onclick = () => openFoodBank(() => drawResults());
-      list.addEventListener('click', e => {
-        const f = e.target.closest('[data-food]');
-        if (f) return drawQty(store.get().foods.find(x => x.id === f.dataset.food));
-        if (e.target.closest('[data-custom]')) drawCustom();
-      });
-      body.querySelector('.sheet-foot [data-custom]').onclick = () => drawCustom();
-      body.querySelector('[data-scan]').onclick = () => scan();
-    }
-
-    // A barcode seen before opens its bank food; a new one opens «غذای دلخواه», filled in.
-    async function scan(closeIfNone = false) {
-      const code = await scanBarcode();
-      if (!code && closeIfNone && body.isConnected) return sheet.close();
-      if (!code || !body.isConnected) return;
-      const food = store.get().foods.find(f => f.barcode === code);
-      if (food) return drawQty(food);
-      drawCustom(code);
-    }
-
-    function drawQty(food) {
-      if (onPick) { sheet.close(); onPick(food); return; }
-      body.innerHTML = `
-        <div class="sheet-head">
-          <button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button>
-          <h2>${esc(food.name)}</h2>
-          <button class="icon-btn" data-edit aria-label="ویرایش غذا">${icon.edit}</button>
-        </div>
-        ${seg()}
-        <div class="qty-box"><div class="stack" data-amount></div>
-          <button class="link small" data-edit>کالری، واحد یا وزنش دقیق نیست؟ ویرایش</button>
-        </div>
-        <button class="btn primary block big" data-save>ثبت</button>`;
-      onMeal(body, v => { curMeal = v; });
-      // Every bank food — seeded ones included — can be corrected right here; the fix sticks for next time.
-      const edit = () => openFoodForm(food, () => {
-        const fresh = store.get().foods.find(x => x.id === food.id);
-        if (!fresh) return drawList();
-        food = fresh;
-        body.querySelector('.sheet-head h2').textContent = food.name;
-        amount.refresh();
-      });
-      const amount = mountAmount(body.querySelector('[data-amount]'), () => food,
-        lastAmountFor(store.get().entries, food, curMeal), { onEditFood: edit });
-      body.querySelector('[data-back]').onclick = drawList;
-      body.querySelectorAll('[data-edit]').forEach(b => b.onclick = edit);
-      body.querySelector('[data-save]').onclick = () => {
-        const a = amount.get();
-        save({ day, meal: curMeal, food_id: food.id, name: food.name, ...a, is_veg: food.is_veg });
-        sheet.close();
-        toast(`${food.name} ثبت شد`);
-      };
-    }
-
-    /*
-      A food that isn't in the bank: describe one unit, say how much was eaten, optionally keep it.
-      From a barcode it is filled in from the product and kept by default, with its barcode.
-      With `onPick` there is no amount: the food is handed back.
-    */
-    function drawCustom(code = null) {
-      body.innerHTML = `
-        <div class="sheet-head">
-          <button class="icon-btn" data-back aria-label="برگشت">${icon.chevR}</button>
-          <h2>غذای دلخواه</h2><span></span>
-        </div>
-        ${seg()}
-        <form class="stack" novalidate>
-          <label class="field"><span>اسم غذا</span><input name="name" value="${code ? '' : esc(query)}" placeholder="مثلاً ساندویچ مرغ"></label>
-          ${code ? barcodeBox(code) : ''}
-          ${aiEstBtn()}
-          ${unitFields({ unit: 'پرس', grams: 300, kcal: '', protein: '' })}
-          ${onPick ? '' : '<div class="qty-box"><div class="stack" data-amount></div></div>'}
-          <label class="check"><input type="checkbox" name="veg"><span>جزو وعده‌ی سبزی حساب شود</span></label>
-          <label class="check"><input type="checkbox" name="save" ${code ? 'checked' : ''}><span>به بانک غذا هم اضافه شود${code ? ' (دفعه‌ی بعد با همین بارکد مستقیم می‌آید)' : ''}</span></label>
-          <p class="err" hidden></p>
-          <button class="btn primary block big">${onPick ? 'بگو چقدر بخورم' : 'ثبت'}</button>
-        </form>`;
-      onMeal(body, v => { curMeal = v; });
-      const form = body.querySelector('form');
-      const F = form.elements;
-      let amount = null;
-      const units = bindUnitFields(form, F, () => amount?.refresh());
-      const base = () => {
-        const r = units.read();
-        return r.error ? { unit: F.unit.value === GRAM ? GRAM : 'پرس', grams: null, kcal: 0, protein: 0 } : r;
-      };
-      if (!onPick) amount = mountAmount(body.querySelector('[data-amount]'), base, { qty: 1, grams: false });
-      bindEstimate(body, F, units);
-      // the form has no category field; a product's category still reaches the bank
-      let category = null;
-      if (code) fillFromBarcode(body, F, units, code, f => { category = f.category; });
-      body.querySelector('[data-back]').onclick = drawList;
-      form.onsubmit = e => {
-        e.preventDefault();
-        const name = F.name.value.trim();
-        const err = form.querySelector('.err');
-        const r = units.read();
-        if (!name) { err.textContent = 'اسم غذا را بنویسید.'; err.hidden = false; return; }
-        if (r.error) { err.textContent = r.error; err.hidden = false; return; }
-        let food_id = null;
-        if (F.save.checked) {
-          food_id = store.upsertFood({ name, ...r, is_veg: F.veg.checked, category: category || (F.veg.checked ? 'veg' : 'other'), barcode: code }).id;
-        }
-        if (onPick) {
-          sheet.close();
-          onPick({ id: food_id, name, ...r, is_veg: F.veg.checked });
-          return;
-        }
-        save({ day, meal: curMeal, food_id, name, ...amount.get(), is_veg: F.veg.checked });
-        sheet.close();
-        toast(`${name} ثبت شد`);
-      };
-      if (!code) F.name.focus();
-    }
-
-    if (via === 'custom') drawCustom();
-    else {
-      drawList();
-      if (via === 'scan') scan(true);
-    }
-  }, { tall: true });
+/*
+  done: given when other foods wait on the plate: done(food, { qty, unit }) puts this one beside them instead of logging it.
+*/
+export function openCustom({ day, meal, meals, query = '', code = null, done = null, onSaved = null }) {
+  let cur = meal, veg = false, keep = !!code, category = null, amount = null;
+  sheet.open((el, ctx) => {
+    el.innerHTML = frame('غذای دلخواه', `<form class="stack" novalidate>${fld('اسم غذا', 'name', code ? '' : query)}${code ? barcodeBox(code) : ''}${estimateBtn()}
+        ${unitFields({ unit: 'پرس', grams: 300, kcal: '', protein: '' })}</form><div data-amount></div><div data-err></div>
+        <div class="list">${check(veg, 'جزو وعده‌ی سبزی حساب شود', act('veg'))}${check(keep, 'به بانک غذا هم اضافه شود', act('keep'), { s: code ? 'دفعه‌ی بعد با همین بارکد می‌آید' : '' })}</div>`,
+      cta(done ? 'ادامه' : 'ثبت', act('save')), { sub: mealChip(meals[cur]) });
+    const form = el.querySelector('form'), F = form.elements, says = t => { el.querySelector('[data-err]').innerHTML = err(t); };
+    const tick = (name, on) => { const b = el.querySelector(`[data-act=${name}]`); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); };
+    // the forms of the bank read the tick from the form; here it is a row of its own
+    const veg_ = { get checked() { return veg; }, set checked(v) { veg = v; tick('veg', v); } };
+    const G = new Proxy(F, { get: (t, k) => (k === 'veg' ? veg_ : k === 'category' ? undefined : t[k]) });
+    const units = bindUnitFields(form, F, () => { says(''); amount?.refresh(); });
+    const base = () => { const r = units.read(); return r.error || !F.kcal.value.trim() ? { unit: F.unit.value === GRAM ? GRAM : units.picked().unit, grams: units.picked().grams || null, kcal: 0, protein: 0, unknown: true } : r; };
+    amount = mountAmount(el.querySelector('[data-amount]'), base, { qty: 1, grams: false });
+    bindEstimate(el, G, units);
+    if (code) fillFromBarcode(el, G, units, code, f => { category = f.category; });
+    const save = () => {
+      const name = F.name.value.trim(), r = units.read(), a = amount.get();
+      if (!name) { says('اسم غذا را بنویسید.'); F.name.focus(); return; }
+      if (r.error) { says(r.error); return; }
+      if (!a.qty) { says('بنویس چقدر خوردی.'); return; }
+      const food_id = keep ? store.upsertFood({ name, ...r, is_veg: veg, category: category || (veg ? 'veg' : 'other'), barcode: code }).id : null;
+      if (done) { sheet.close(); done({ id: food_id, name, ...r, is_veg: veg }, a); return; }
+      const row = store.saveEntry({ day, meal: cur, food_id, name, ...a, is_veg: veg });
+      cheer('entry');
+      sheet.closeAll();
+      onSaved?.();
+      toast(`${name}، ${amountText(a.qty, a.unit)} ثبت شد`, () => store.deleteEntry(row.id));
+    };
+    form.onsubmit = e => { e.preventDefault(); save(); };
+    acts(el, {
+      veg: () => { veg_.checked = !veg; },
+      keep: () => { keep = !keep; tick('keep', keep); },
+      pickmeal: async () => { const v = await pickMeal(meals, cur); if (v) { cur = v; ctx.dirty = true; el.querySelector('.mealb').outerHTML = mealChip(meals[cur]); } },
+      save,
+    }, { name: () => says('') });
+    if (!code) setTimeout(() => (query ? F.grams : F.name).focus({ preventScroll: true }), 60);
+  }, { tall: true, form: true });
 }
 
 /*
-  «تخمین با هوشواره»: fills unit, weight, calories, protein (and category / veg where the
-  form has them) from the food's name. Shared with the food bank form. The chosen unit and
-  its weight are sent along, and kept, when they were set on purpose (an existing food, a
-  barcode, or changed by hand); numbers read off the pack stay, the estimate then only
-  gives the weight of a unit when it is missing, and the category.
+  The barcode of a pack. One seen before gives its food of the bank (known); a new one opens «غذای دلخواه», filled in.
+*/
+export async function scanFood({ known, ...rest }) {
+  const code = await scanBarcode();
+  if (!code) return;
+  const food = store.get().foods.find(f => f.barcode === code);
+  if (food) known(food); else openCustom({ ...rest, code });
+}
+
+/*
+  «تخمین با هوشواره»: fills unit, weight, calories, protein (and category / veg where the form has them) from the food's name.
+  The chosen unit and its weight are sent along, and kept, when they were set on purpose (an existing food, a barcode, or changed
+  by hand); numbers read off the pack stay, the estimate then only gives the weight of a unit when it is missing, and the category.
 */
 export function bindEstimate(root, F, units, { keepUnit = false } = {}) {
-  const btn = root.querySelector('[data-ai-est]');
-  if (!btn) return;
-  const label = btn.innerHTML;
+  const box = root.querySelector('[data-ai]');
+  if (!box) return;
   const unit0 = F.unit.value;
-  btn.onclick = async () => {
+  const idle = (bad = '', note = '') => { box.innerHTML = `<button type="button" class="btn full" data-est>${sparkle(22)}تخمین کالری با هوشواره</button>${err(bad)}${note ? `<p class="sub2">${note}</p>` : ''}`; box.querySelector('button').onclick = run; };
+  async function run() {
     const name = F.name.value.trim();
-    if (!name) { toast('اول اسم غذا را بنویس'); F.name.focus(); return; }
+    if (!name) { idle('اول اسم غذا را بنویس'); F.name.focus(); return; }
     const cur = units.picked();
     const chosen = keepUnit || F.unit.value !== unit0;
     const unit = chosen ? cur.unit : '';
     const grams = chosen && cur.unit !== GRAM && cur.grams > 0 ? cur.grams : 0;
     const ex = units.exact();
-    btn.disabled = true;
-    btn.innerHTML = `${sparkle()} هوشواره دارد حساب می‌کند…`;
+    box.innerHTML = `<div class="row txt busy" role="status">${dots}هوشواره دارد حساب می‌کند…</div>`;
     try {
       const per100 = ex && { kcal: Math.round(ex.kcal * 100), protein: Math.round(ex.protein * 1000) / 10 };
       const r = await ask('estimate', { name, unit, grams, per100 });
-      if (!btn.isConnected) return;
+      if (!box.isConnected) return;
       r.unit = unit || r.unit;
       const w = r.unit === GRAM ? 1 : r.grams;
       // the estimate's density, or the pack's, on the weight that was chosen
@@ -252,67 +101,8 @@ export function bindEstimate(root, F, units, { keepUnit = false } = {}) {
       units.set({ unit: r.unit, grams: r.grams, kcal: r.kcal, protein: r.protein }, { exact: !!ex });
       if (F.category && r.category) { F.category.value = r.category; F.category.dispatchEvent(new Event('change')); }
       F.veg.checked = !!r.is_veg;
-      const note = root.querySelector('.ai-est-note');
-      if (note) { note.textContent = `برای هر ${r.unit}${r.grams && r.unit !== GRAM ? ` (حدود ${Math.round(r.grams)} گرم)` : ''}: ${r.note}`; note.hidden = false; }
-    } catch (x) { toast(x.message); }
-    btn.disabled = false;
-    btn.innerHTML = label;
-  };
-}
-
-/*
-  Edit or delete an existing entry: amount (in units or grams), meal, and the per-unit
-  values. When the entry came from the bank, the correction can also be written back to it.
-*/
-export function openEntrySheet(entry) {
-  const food = entry.food_id ? store.get().foods.find(f => f.id === entry.food_id) : null;
-  const q0 = Number(entry.qty) || 1;
-  // per-unit values: from the food if still linked, else derived from the entry itself
-  const per = food
-    ? { unit: food.unit, grams: food.grams, kcal: food.kcal, protein: food.protein, unit2: food.unit2, grams2: food.grams2 }
-    : { unit: entry.unit || 'پرس', grams: entry.unit === GRAM ? 1 : null, kcal: entry.kcal / q0, protein: entry.protein / q0 };
-  let meal = entry.meal;
-
-  sheet.open(body => {
-    body.innerHTML = `
-      <div class="sheet-head"><h2>${esc(entry.name)}</h2><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button></div>
-      ${mealSeg(meal)}
-      <div class="qty-box"><div class="stack" data-amount></div></div>
-      <form class="stack" novalidate>
-        ${unitFields(per)}
-        ${food ? '<label class="check"><input type="checkbox" name="fix" checked><span>اصلاح در بانک غذا هم ذخیره شود</span></label>' : ''}
-        <p class="err" hidden></p>
-      </form>
-      <button class="btn primary block big" data-save>ذخیره</button>
-      <button class="btn danger-ghost block" data-del>حذف این مورد</button>`;
-    bindMeal(body, v => { meal = v; });
-    const form = body.querySelector('form');
-    const F = form.elements;
-    let amount = null;
-    const units = bindUnitFields(form, F, () => amount?.refresh());
-    const base = () => { const r = units.read(); return r.error ? per : r; };
-    const start = entry.unit === GRAM && per.unit !== GRAM ? { qty: q0, grams: true }
-      : { qty: q0, grams: false, unit2: !!per.unit2 && entry.unit === per.unit2 };
-    amount = mountAmount(body.querySelector('[data-amount]'), base, start);
-    const changed = r => food && ['unit', 'grams', 'kcal', 'protein', 'unit2', 'grams2'].some(k =>
-      typeof r[k] === 'number' ? Math.abs(r[k] - (Number(food[k]) || 0)) > 1e-6 : (r[k] ?? null) !== (food[k] ?? null));
-    body.querySelector('[data-close]').onclick = () => sheet.close();
-    body.querySelector('[data-save]').onclick = () => {
-      const r = units.read();
-      const err = form.querySelector('.err');
-      if (r.error) { err.textContent = r.error; err.hidden = false; return; }
-      const fix = food && F.fix.checked && changed(r);
-      if (fix) store.upsertFood({ ...food, ...r });
-      store.saveEntry({ ...entry, meal, ...amount.get() });
-      sheet.close();
-      toast(fix ? 'ذخیره شد؛ بانک غذا هم اصلاح شد' : 'ذخیره شد');
-    };
-    body.querySelector('[data-del]').onclick = async () => {
-      if (await confirmBox(`«${esc(entry.name)}» حذف شود؟`, 'حذف')) {
-        store.deleteEntry(entry.id);
-        sheet.close();
-        toast('حذف شد');
-      }
-    };
-  });
+      idle('', `برای هر ${esc(r.unit)}${r.grams && r.unit !== GRAM ? ` (حدود ${fa(Math.round(r.grams))} گرم)` : ''}: ${esc(r.note || '')}`);
+    } catch (x) { if (box.isConnected) idle(x.message); }
+  }
+  idle();
 }

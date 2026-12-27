@@ -10,7 +10,7 @@
   nothing about the scale.
 
   Quiet most of the time: a line at most every 90 seconds (the big moments excepted), six a day;
-  tapping the companion gets an answer on top of those (poke). One setting in «نمایه» picks, on this
+  tapping the companion gets an answer on top of those (poke). One setting in «من» picks, on this
   device, whether it is off, only writes, or also speaks (recorded with ElevenLabs, see VOICE.md and
   PFEFFERDINGER.md); it starts on «فقط نوشته».
 */
@@ -60,7 +60,7 @@ const STREAKS = [3, 7, 14, 21, 30, 60, 100, 200, 365];
 /*
   The voice: one recording per line in the companion's audio folder, named <moment>-<n> after the
   line's place in its list (care-<moment>-<n> for the caring lines, streak-<days>, greet-<part of day>-<n>),
-  and a short sound effect under it. Off unless switched on in «نمایه». Recordings are fetched
+  and a short sound effect under it. Off unless switched on in «من». Recordings are fetched
   whole (not streamed), so the service worker keeps a copy and they play offline too.
 */
 const SOUND = 'tanara:mascot:sound';
@@ -71,7 +71,7 @@ export function setSound(on) {
   try { on ? localStorage.setItem(SOUND, 'on') : localStorage.removeItem(SOUND); } catch { /* private mode */ }
   if (on) speak('greet-back-1'); // a sample, right on the tap that turned it on
 }
-// The one setting in «نمایه» ← «تنظیمات»: 'off', 'text' or 'voice'.
+// The one setting in «من» ← «تنظیمات»: 'off', 'text' or 'voice'.
 export const MODES = [
   { value: 'off', label: 'خاموش' },
   { value: 'text', label: 'فقط نوشته' },
@@ -258,10 +258,7 @@ export function greetCard() {
   keep();
   const seed = [...`${t}${key}`].reduce((a, c) => a + c.charCodeAt(0), 0);
   const i = seed % g.lines.length;
-  return `<div class="greet" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}">
-    <button type="button" class="greet-face" data-greet-face aria-label="${b.name}"><img src="${face(g.mood)}" alt="" width="60" height="60"></button>
-    <p class="greet-say" data-greet-say><span>${esc(g.lines[i])}</span></p>
-  </div>`;
+  return `<button type="button" class="linkrow quiet talk" data-greet data-voice="greet-${key}-${i + 1}" data-once="${t}-${key}"><img class="face sm" src="${face(g.mood)}" alt="${b.name}" width="42" height="42"><span class="grow" data-greet-say>${esc(g.lines[i])}</span></button>`;
 }
 
 /*
@@ -281,12 +278,12 @@ function poke(g) {
   const POKES = cur().pokes;
   const i = stage.length > 1 ? pick(stage.filter(n => n !== lastPoke)) : stage[0];
   lastPoke = i;
-  const img = g.querySelector('img'), say = g.querySelector('[data-greet-say] span');
+  const img = g.querySelector('img'), say = g.querySelector('[data-greet-say]');
   g.dataset.mood ??= plainSrc(img);
   g.dataset.line ??= say.textContent;
   img.src = face(POKES[i].mood);
   say.textContent = POKES[i].text;
-  const btn = g.querySelector('[data-greet-face]');
+  const btn = img;
   btn.classList.remove('poked');
   void btn.offsetWidth; // restart the hop
   btn.classList.add('poked');
@@ -322,7 +319,7 @@ let waiting = false;
 export function bindGreet(root) {
   const g = root.querySelector('[data-greet]');
   if (!g) return;
-  g.querySelector('[data-greet-face]').addEventListener('click', () => poke(g));
+  g.onclick = () => poke(g);
   const greet = async () => {
     const now = document.querySelector('[data-greet]');
     if (!now || !soundOn()) return true;
@@ -355,7 +352,7 @@ function keep() {
 }
 
 function blinkOnce() {
-  for (const img of document.querySelectorAll('.greet img, .buddy.show .buddy-img')) {
+  for (const img of document.querySelectorAll('[data-greet] img, .buddy.show .buddy-img')) {
     const src = img.getAttribute('src') || '';
     const mood = src.match(/\/([a-z]+)\.webp$/)?.[1];
     if (!BLINKS.has(mood)) continue;

@@ -9,13 +9,12 @@
 */
 import { validBarcode, offFood } from '../domain/barcode.js';
 import { GRAM } from '../data/seedFoods.js';
-import { fa, faDigits } from '../lib/fa.js';
-import { toast, icon } from './dom.js';
+import { esc, fa, faDigits } from '../lib/fa.js';
+import { sheet } from './dom.js';
+import { ic, err } from './kit.js';
 
 const POLYFILL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.0.8/dist/es/ponyfill.js';
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-
-export const barcodeIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 7V5a1 1 0 0 1 1-1h2M18 4h2a1 1 0 0 1 1 1v2M21 17v2a1 1 0 0 1-1 1h-2M6 20H4a1 1 0 0 1-1-1v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
 
 let detector = null;
 async function getDetector() {
@@ -26,43 +25,28 @@ async function getDetector() {
 }
 
 /*
-  Full-screen camera view. Resolves to the barcode's digits, or null when closed.
+  The camera over the whole screen. Resolves to the barcode's digits, or null when closed.
   The digits can also be typed (no camera, permission refused, a worn label).
 */
 export function scanBarcode() {
   return new Promise(resolve => {
-    const box = document.createElement('div');
-    box.className = 'scan';
-    box.innerHTML = `
-      <video playsinline muted autoplay></video>
-      <div class="scan-frame"></div>
-      <div class="scan-top"><button class="icon-btn" data-close aria-label="بستن">${icon.close}</button><span>بارکد را داخل کادر بگیر</span></div>
-      <form class="scan-type" novalidate>
-        <input name="code" inputmode="numeric" placeholder="یا عددهای زیر بارکد را بنویس" autocomplete="off">
-        <button class="btn">برو</button>
-      </form>`;
-    document.body.append(box);
+    let stream = null, done = false, timer = 0, code = null, box = null;
+    const stop = () => { done = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); resolve(code); };
+    const finish = c => { if (done) return; code = c; sheet.close(); };
+    sheet.open(el => {
+      box = el;
+      el.innerHTML = `<div class="cam"><video playsinline muted autoplay></video></div><div class="scanh"><button type="button" class="key round" data-close aria-label="بستن">${ic.x}</button></div>
+        <form class="scanf stack" novalidate><p class="txt c" data-say>بارکد را داخل کادر بگیر</p>
+          <div class="row" style="gap:10px"><input class="in grow" name="code" inputmode="numeric" dir="ltr" autocomplete="off" aria-label="عددهای زیر بارکد" placeholder="عددهای زیر بارکد"><button class="cta" style="width:76px;min-height:52px">برو</button></div><div data-err></div></form>`;
+      el.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        // Persian / Arabic digits too; kept as text, since a leading zero matters
+        const c = e.target.elements.code.value.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+        if (validBarcode(c)) finish(c); else el.querySelector('[data-err]').innerHTML = err('این عدد بارکد درستی نیست');
+      };
+      el.querySelector('form').oninput = () => { el.querySelector('[data-err]').innerHTML = ''; };
+    }, { full: 'scan', onClose: stop });
     const video = box.querySelector('video');
-    let stream = null, done = false, timer = 0;
-
-    const finish = code => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      stream?.getTracks().forEach(t => t.stop());
-      removeEventListener('popstate', close);
-      box.remove();
-      resolve(code);
-    };
-    const close = () => finish(null);
-    box.querySelector('[data-close]').onclick = close;
-    addEventListener('popstate', close);
-    box.querySelector('form').onsubmit = e => {
-      e.preventDefault();
-      // Persian / Arabic digits too; kept as text, since a leading zero matters
-      const code = e.target.elements.code.value.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
-      validBarcode(code) ? finish(code) : toast('این عدد بارکد درستی نیست');
-    };
 
     (async () => {
       try {
@@ -84,8 +68,8 @@ export function scanBarcode() {
         tick();
       } catch (e) {
         if (done) return;
-        box.classList.add('no-cam');
-        box.querySelector('.scan-top span').textContent = e?.name === 'NotAllowedError'
+        box.querySelector('.cam').remove();
+        box.querySelector('[data-say]').textContent = e?.name === 'NotAllowedError'
           ? 'اجازه‌ی دوربین داده نشد؛ عددهای زیر بارکد را بنویس'
           : 'دوربین باز نشد؛ عددهای زیر بارکد را بنویس';
         box.querySelector('input').focus();
@@ -107,7 +91,7 @@ export async function lookupBarcode(code) {
 }
 
 // A note box under the name field of a food form that came from a barcode.
-export const barcodeBox = code => `<div class="bc-box" data-bc><p class="small muted">${barcodeIcon} بارکد <bdi>${faDigits(code)}</bdi> <span data-bc-msg>· دارم دنبالش می‌گردم…</span></p></div>`;
+export const barcodeBox = code => `<div data-bc><p class="sub2">بارکد <bdi>${esc(faDigits(code))}</bdi> <span data-bc-msg>· دارم دنبالش می‌گردم…</span></p></div>`;
 
 /*
   Looks the code up and fills the form (name if empty, unit, weight, kcal, protein, and
