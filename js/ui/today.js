@@ -15,7 +15,7 @@ import { planAvoid, ensureTags } from '../ai/foodTags.js';
 import { fa, esc, faDigits, qtyLabel } from '../lib/fa.js';
 import { today, addDays, diffDays, relLabel, faDM, weekStart } from '../lib/dates.js';
 import { toast, confirmBox } from './dom.js';
-import { ic, acts, act, go, paint, up, sick, track, dial, cta } from './kit.js';
+import { ic, acts, act, go, paint, overSaid, sick, track, dial, cta } from './kit.js';
 import { dayState } from './day.js';
 import { amountLabel } from './units.js';
 import { openEat } from './eat.js';
@@ -135,9 +135,9 @@ const eatLine = (xs, avoid) => `<small class="eat">${xs.map(e => esc(shortName(e
 const eatList = (xs, avoid) => `<span class="eats">${xs.map(e => `<span class="kv"><span>${esc(shortName(e.name))}${badMark(e, avoid)} <small>${amountLabel(Number(e.qty), e.unit)}</small></span><span>${fa(Math.round(e.kcal))}</span></span>`).join('')}</span>`;
 function mealRow(D, k, avoid) {
   const xs = D.itemsOf(k), st = D.standing(k), now = D.isToday && k === D.now;
-  const kc = xs.length ? `<b>${fa(st.eaten)}</b>${D.left <= 0 && !st.over ? '' : ` <small>از ${fa(st.share)}</small>`}<i class="sr"> کالری</i>${st.over ? up : ''}`
+  const kc = xs.length ? `<b>${fa(st.eaten)}</b>${D.left <= 0 && !st.over ? '' : ` <small>از ${fa(st.share)}</small>`}<i class="sr"> کالری</i>${st.much ? overSaid : ''}`
     : st.passed || (!D.isToday && !xs.length) ? '' : st.share > 0 ? `<small>سهم ${fa(st.share)}<i class="sr"> کالری</i></small>` : `<small class="fr">${ic.leaf}سبک</small>`;
-  return `<button class="mrow ${now ? 'now' : ''}" ${act('meal', { m: k })}><span class="grow">${D.meals[k]}</span><span class="kc">${kc}</span>${now && !xs.length ? '<span class="doit">ثبت</span>' : `<span class="go">${ic.l}</span>`}${!xs.length ? '' : D.isToday ? eatLine(xs, avoid) : eatList(xs, avoid)}</button>`;
+  return `<button class="mrow ${now ? 'now' : ''} ${st.much ? 'much' : ''}" ${st.much ? `style="--k:${st.much}"` : ''} ${act('meal', { m: k })}><span class="grow">${D.meals[k]}</span><span class="kc">${kc}</span>${now && !xs.length ? '<span class="doit">ثبت</span>' : `<span class="go">${ic.l}</span>`}${!xs.length ? '' : D.isToday ? eatLine(xs, avoid) : eatList(xs, avoid)}</button>`;
 }
 function fullRow(D) {
   if (!D.list.length) return '';

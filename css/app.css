@@ -63,7 +63,7 @@ h1:focus { outline: 0; }
   --fill: linear-gradient(270deg, #767d86, #dfe3e6); --stripe: #d5d9dd; --stripe2: #4a4f56;
   --ball-dk: 0, 0, 0; --grid: rgba(255, 255, 255, .09); --tick: rgba(255, 255, 255, .17); --deep: rgba(0, 0, 0, .6); --deep-in: rgba(0, 0, 0, .28);
   --ck: #e4e7ea; --ck-ink: #17181b;
-  --warn: #f6c251; --warn-bg: #2b2820;
+  --warn: #f6c251; --warn-bg: #2b2820; --red: #e0263f;
   --navbg: linear-gradient(180deg, #212327, #141518); --navdrop: rgba(0, 0, 0, .42);
 }
 :root[data-theme=light] {
@@ -75,7 +75,7 @@ h1:focus { outline: 0; }
   --glow1: #b3152f; --glow2: #7a0a22; --ball-dk: 58, 70, 92; --grid: rgba(40, 50, 70, .13); --tick: rgba(40, 50, 70, .3); --deep: rgba(58, 70, 92, .3); --deep-in: rgba(58, 70, 92, .13);
   --fill: linear-gradient(270deg, #7b8593, #444d59); --stripe: #444d59; --stripe2: #dfe5eb;
   --ck: #3c4551; --ck-ink: #fff;
-  --warn: #6f4600; --warn-bg: #f7e6bd;
+  --warn: #6f4600; --warn-bg: #f7e6bd; --red: #c8183a;
   --navbg: linear-gradient(180deg, #dde3ea, #c4ccd6); --navdrop: rgba(58, 70, 92, .14);
 }
 :root[data-theme=light][data-palette=nana] { --acc: #05573e; --glow1: #0d7d5a; --glow2: #06523a; }
@@ -168,7 +168,11 @@ h1:focus { outline: 0; }
 .mrow .fr { display: inline-flex; align-items: center; gap: 5px; }
 .mrow.now { min-height: 70px; font-size: 20px; font-weight: 700; margin-block: 4px; } .mrow.now small { font-weight: 400; font-size: 15px; } .mrow.now .kc b { font-size: 20px; }
 .mrow.now .kc { position: relative; top: 2px; }
-.up { align-self: center; color: var(--tx); }
+/* a meal past its share: a soft red light behind its numbers, stronger the further past (the owner's choice, 2026-12-27) */
+.much { position: relative; isolation: isolate; } .much::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: calc(.24 + var(--k) * .34); background: radial-gradient(ellipse 62% 98px at 0 34px, var(--red), transparent); }
+[data-theme=light] .much::before { opacity: calc(.2 + var(--k) * .24); } [data-theme=light] .much .kc small { color: var(--tx); }
+/* in the meal's own sheet it falls from the top edge */
+.sheet:has(small.much) { isolation: isolate; } small.much { position: static; isolation: auto; } small.much::before { inset: 0 0 auto; height: 104px; border-radius: 30px 30px 0 0; background: radial-gradient(ellipse 58% 100% at 50% 0, var(--red), transparent); }
 .mrow.day { margin-top: 6px; }
 /* pressed: the surface goes in */
 /* a strip on its own sinks as one piece, whichever of its buttons is pressed. In a list nothing sinks: only the small round part of that row answers */
@@ -561,7 +565,6 @@ i[data-fin=shab], .poster[data-fin=shab] { background: radial-gradient(circle at
 .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .f > span > span { font: inherit; color: inherit; padding: 0; }
 .busy { gap: 12px; min-height: 52px; justify-content: center; } .busy .dots { padding: 0; }
-.share .up { display: inline-block; }
 .labf .wide2 { grid-column: 2 / -1; min-height: 44px; } .labf > div > small { text-align: center; }
 .fullp.alarm { z-index: 50; } .alarm .at { font-size: 54px; font-weight: 400; line-height: 1.1; } .alarm .list { width: 100%; text-align: start; }
 

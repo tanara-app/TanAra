@@ -77,7 +77,12 @@ export function dayState(day) {
     // the meal of this hour
     now: fast ? (day === today() ? fastNow() : 'dinner') : at,
     itemsOf: m => shown.filter(e => e.meal === m).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)),
-    standing: m => mealStanding(all, day, m, t.kcal, sh, at),
+    // `much`: how strong the red light of a meal past its share is, from just over 0 to 1 at half as much again. Never with a possible
+    // eating disorder: a red alarm on food can do harm
+    standing: m => {
+      const s = mealStanding(all, day, m, t.kcal, sh, at);
+      return s.over && !['yes', 'unsure'].includes(p.edHistory) ? { ...s, much: Math.max(.05, Math.min(1, (s.eaten - s.share) / s.share / .5)).toFixed(2) } : s;
+    },
     // «ثبت کامل / ناقص»: what they said of the day (undefined: nothing yet), and what the app takes it for
     said: marks.get(day), full: fullDay(day, new Set(list.map(e => baseMeal(e.meal))).size, marks),
   };

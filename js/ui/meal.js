@@ -8,7 +8,7 @@ import { TAG_SAYS } from '../domain/health.js';
 import { planAvoid } from '../ai/foodTags.js';
 import { fa, esc } from '../lib/fa.js';
 import { sheet, toast, frame, choose } from './dom.js';
-import { ic, act, acts, cta, rk, check, sick, err, up } from './kit.js';
+import { ic, act, acts, cta, rk, check, sick, err, overSaid } from './kit.js';
 import { dayState } from './day.js';
 import { amountLabel, unitFields, bindUnitFields, mountAmount } from './units.js';
 import { openEat } from './eat.js';
@@ -26,7 +26,7 @@ export function openMeal(day, meal) {
       const html = frame(D.meals[meal] || '', `<div class="list">${xs.map(e => {
         const bad = e.food_id && avoid?.(e.food_id);
         return `<button class="lrow" ${act('entry', { id: e.id })}><span class="grow">${esc(shortName(e.name))}${bad ? sick(TAG_SAYS[bad]) : ''}<small>${amountLabel(Number(e.qty), e.unit)}</small></span><span class="val"><b>${fa(Math.round(e.kcal))}</b></span><span class="go">${ic.l}</span></button>`;
-      }).join('')}</div>`, cta(`${ic.plus}غذا`, act('add')), { sub: `<small>${fa(st.eaten)} از ${fa(st.share)} کالری${st.over ? ` ${up}` : ''}</small>` });
+      }).join('')}</div>`, cta(`${ic.plus}غذا`, act('add')), { sub: `<small ${st.much ? `class="much" style="--k:${st.much}"` : ''}>${fa(st.eaten)} از ${fa(st.share)} کالری${st.much ? overSaid : ''}</small>` });
       if (el.innerHTML !== html) el.innerHTML = html;
     };
     acts(el, {

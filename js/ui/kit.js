@@ -202,7 +202,8 @@ export const btn = (t, a = '', cls = '') => `<button class="btn ${cls}"${attr(a)
 export const safe = (title, text) => `<section class="warn" role="note">${ic.warn}<div>${title ? `<strong>${title}</strong>` : ''}<p>${text}</p></div></section>`;
 export const empty = (icon, text = '', button = '') => `<div class="empty"><span class="mark">${icon}</span>${text ? `<p>${text}</p>` : ''}${button}</div>`;
 export const sick = says => `<i class="sick" role="img" aria-label="${esc(says)}">${ic.warn2}</i>`;
-export const up = '<svg class="up" width="11" height="10" viewBox="0 0 11 10" role="img" aria-label="بیشتر از سهم"><path d="M5.5 1 10 9H1z" fill="currentColor"/></svg>';
+// past the share: the eye gets it from the red light or the striped end of the line, a screen reader from this
+export const overSaid = '<i class="sr">، بیشتر از سهم</i>';
 
 export const brand = '<div class="mark plate"><b style="font-size:26px">تن‌آرا</b></div>';
 export const dots = '<div class="dots" role="status" aria-label="در حال بارگذاری"><i></i><i></i><i></i></div>';

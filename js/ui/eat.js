@@ -19,7 +19,7 @@ import { GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, frame, say } from './dom.js';
-import { ic, act, acts, cta, btn, paint, sick, up, kv, chip } from './kit.js';
+import { ic, act, acts, cta, btn, paint, sick, overSaid, kv, chip } from './kit.js';
 import { amountLabel, amountText, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet } from '../domain/portion.js';
 import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
@@ -231,7 +231,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
           ${opened ? `${amountEditor({ k: i, text: typed ?? (v ? (v.unit === GRAM ? fa(Math.round(v.q)) : fa(v.q, 2)) : ''), at: v?.q ?? null, modes: ms, mode: em, bad: nonsense(f) && parseNum(typed) > 0 })}<button class="rm" ${act('rm', { i })}>${ic.trash}برداشتن</button>` : ''}</div>`;
       }).join('')}</div>
       <div class="chips"><button class="chip" ${act('back')}>${ic.plus}غذا</button>${more.map(f => `<button class="chip" ${act('addp', { f: f.id })}>${ic.plus}${esc(shortName(f.name))}</button>`).join('')}</div>`,
-    `${kcal || share > 0 ? `<div class="share">${kv('<b>سهم وعده</b>', `<b>${fa(kcal + hadK)}</b>${share > 0 ? ` از ${fa(share)}` : ''} کالری ${over ? up : ''}`)}<div class="track fat">${over
+    `${kcal || share > 0 ? `<div class="share">${kv('<b>سهم وعده</b>', `<b>${fa(kcal + hadK)}</b>${share > 0 ? ` از ${fa(share)}` : ''} کالری${over ? overSaid : ''}`)}<div class="track fat">${over
         ? `<i class="lit" style="width:${share / (kcal + hadK) * 100}%"></i><i class="over" style="width:${100 - share / (kcal + hadK) * 100}%"></i>` : `<i class="lit" style="width:${share ? Math.min(100, (kcal + hadK) / share * 100) : 0}%"></i>`}</div>
         ${kv(`<span class="${pOver ? 'amb' : ''}">پروتئین <b>${fa(Math.round(p))}</b>${pGoal != null ? ` از ${fa(Math.round(pGoal + hadP))}` : ''} گرم${pOver ? ' ▲' : ''}</span>`, cTop != null ? `<span class="${cOver ? 'amb' : ''}">کربوهیدرات <b>${fa(Math.round(c))}</b> از ${fa(Math.round(cTop))}${cOver ? ' ▲' : ''}</span>` : '')}</div>` : ''}
       ${drop != null ? `<button class="chip" ${act('rm', { i: drop })}>بدون «${esc(shortName(picked[drop].name))}» جا می‌شود</button>` : ''}

@@ -13,7 +13,7 @@ import { fa, esc, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { mealToLog, mealHoursOf } from '../domain/meals.js';
 import { sheet, toast, confirmBox, frame } from './dom.js';
-import { ic, act, acts, paint, head, rk, row, go, cta, btn, fld, kv, check, err, empty, up } from './kit.js';
+import { ic, act, acts, paint, head, rk, row, go, cta, btn, fld, kv, check, err, empty, overSaid } from './kit.js';
 import { back } from './nav.js';
 import { cheer } from './mascot.js';
 import { mountAmount } from './units.js';
@@ -100,7 +100,7 @@ function openCooked(r) {
     // what the meal has with this in it, of its share
     const share = a => {
       const st = D.standing(meal), all = Math.round(st.eaten + a.kcal), over = st.share > 0 && all > st.share;
-      el.querySelector('[data-share]').innerHTML = `${kv('<b>سهم وعده</b>', `<b>${fa(all)}</b>${st.share > 0 ? ` از ${fa(st.share)}` : ''} کالری ${over ? up : ''}`)}<div class="track fat">${over
+      el.querySelector('[data-share]').innerHTML = `${kv('<b>سهم وعده</b>', `<b>${fa(all)}</b>${st.share > 0 ? ` از ${fa(st.share)}` : ''} کالری${over ? overSaid : ''}`)}<div class="track fat">${over
         ? `<i class="lit" style="width:${st.share / all * 100}%"></i><i class="over" style="width:${100 - st.share / all * 100}%"></i>` : `<i class="lit" style="width:${st.share > 0 ? all / st.share * 100 : 0}%"></i>`}</div>`;
       el.querySelector('[data-act=save]').disabled = !a.qty;
     };
