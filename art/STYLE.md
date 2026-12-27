@@ -8,5 +8,5 @@
 
 ## آیکن اپ — ۲۰۲۶-۱۲-۲۷
 
-عکس صاحب اپ: بالاتنه‌ی تیره‌ی چندوجهی. اصل `art/icon.jpg`؛ فایل‌های اپ در ریشه (`icon-*-v3.png`، `apple-touch-icon-v3.png`، `favicon-32-v3.png`، نشان اعلان `badge-96-v3.png`).
+عکس صاحب اپ: بالاتنه‌ی تیره‌ی چندوجهی. اصل `art/icon.jpg`؛ فایل‌های اپ در ریشه (`icon-*-v3.png`، `apple-touch-icon-v3.png`، `favicon-32-v3.png`، اعلان‌ها نه خود عکس، که نشان ساده‌اش را دارند (`mark.svg`، `mark-tile.svg` ← `badge-96-v3.png`، `notify-192-v3.png`)).
 عکس تازه = نسخه‌ی تازه در اسم فایل‌ها، در `index.html`، `oauth.html`، `manifest.json` (با `?v=` تازه) و `sw.js`.

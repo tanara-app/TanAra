@@ -35,7 +35,7 @@ const SHELL = [
   './js/ui/units.js', './js/ui/usage.js',
   './img/land/base-land.webp', './games/tangatang/index.html', './games/tangatang/game.js',
   './favicon-32-v3.png', './icon-192-v3.png', './icon-512-v3.png', './icon-maskable-192-v3.png', './icon-maskable-512-v3.png',
-  './apple-touch-icon-v3.png', './badge-96-v3.png',
+  './apple-touch-icon-v3.png', './badge-96-v3.png', './notify-192-v3.png',
   './img/mascot/happy.webp', './img/mascot/surprised.webp', './img/mascot/proud.webp', './img/mascot/wink.webp', './img/mascot/calm.webp',
   './img/mascot/thinking.webp', './img/mascot/caring.webp', './img/mascot/excited.webp', './img/mascot/wave.webp', './img/mascot/hello.webp',
   './img/mascot/sleepy.webp', './img/mascot/party.webp', './img/mascot/wave-blink.webp', './img/mascot/happy-blink.webp',
@@ -145,10 +145,11 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch { /* an empty push still has to show something */ }
   if (d.ring) { e.waitUntil(ring(d)); return; }
-  // badge is the small status-bar icon: Android keeps only its alpha channel, so it has to be
-  // a transparent white silhouette (an opaque icon shows up as a plain white square)
+  // both pictures are the simplified mark of the app icon (art/mark.svg), not the icon itself: the owner's choice, 2026-12-27.
+  // badge is the small status-bar one: Android keeps only its alpha channel, so it has to be a transparent white
+  // silhouette (an opaque picture shows up as a plain white square). An iPhone always shows the app icon.
   e.waitUntil(self.registration.showNotification(d.title || 'تن‌آرا', {
-    body: d.body || '', tag: d.tag || 'tanara', icon: './icon-192-v3.png', badge: './badge-96-v3.png',
+    body: d.body || '', tag: d.tag || 'tanara', icon: './notify-192-v3.png', badge: './badge-96-v3.png',
     dir: 'rtl', lang: 'fa', data: { url: d.url || './' },
   }));
 });
@@ -161,7 +162,7 @@ self.addEventListener('push', e => {
 const RING_TIMES = 8, RING_GAP = 3500;
 async function ring(d) {
   const opts = {
-    body: d.body || '', tag: 'dose', icon: './icon-192-v3.png', badge: './badge-96-v3.png', dir: 'rtl', lang: 'fa',
+    body: d.body || '', tag: 'dose', icon: './notify-192-v3.png', badge: './badge-96-v3.png', dir: 'rtl', lang: 'fa',
     requireInteraction: true, actions: [{ action: 'took', title: 'خوردم' }], data: { url: './#/doses', took: d.took || [] },
   };
   const title = d.title || 'تن‌آرا';
