@@ -248,8 +248,8 @@ export const ACCOUNT = [
   },
   {
     name: 'update_settings',
-    title: 'Change reminders, meal hours and the tip of the day',
-    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», the hours of their meals («ساعت وعده‌ها»: when they usually eat breakfast, lunch and dinner; from an hour before a meal the empty ones before it keep nothing back, so its calories grow; change them when the member says their meals have moved), and «فقط وزن» (weigh_only: instead of logging food, one weigh-in a week on a weekday they pick: «امروز» shows only the weight and the only reminder is on that day; `off` goes back to logging food). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
+    title: 'Change reminders, meal hours, the tip of the day and who sees them',
+    description: 'Changes the member\'s settings: the evening reminder to log food (on or off, its time, or `auto` to follow the hour they usually finish eating), the weigh-in reminder (on or off, its time, every 1, 3, 7 or 14 days), the tip of the day on «امروز», the hours of their meals («ساعت وعده‌ها»: when they usually eat breakfast, lunch and dinner; from an hour before a meal the empty ones before it keep nothing back, so its calories grow; change them when the member says their meals have moved), and «فقط وزن» (weigh_only: instead of logging food, one weigh-in a week on a weekday they pick: «امروز» shows only the weight and the only reminder is on that day; `off` goes back to logging food), and whether the rest of the family sees this member in «وضعیت خانواده» (family_sees_me; only on their own word). Reminders need the app\'s permission on the phone: if they were never turned on, they are turned on in the app, not here.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -263,6 +263,7 @@ export const ACCOUNT = [
           description: 'HH:MM for the meals that change; the others stay. In the order of the app\'s day, which starts at 05:00 (a dinner at 01:00 is after a lunch at 19:00).',
         },
         weigh_only: { type: 'string', enum: [...WEEK, 'off'], description: 'The weekday of the weekly weigh-in, or off.' },
+        family_sees_me: { type: 'boolean', description: 'Whether the family sees on which days this member was active.' },
       },
       additionalProperties: false,
     },
@@ -285,6 +286,8 @@ export const ACCOUNT = [
           next.reminders = { ...q.reminders, log, weigh };
         }
         if (a.tip_of_the_day !== undefined) next.tipOff = !a.tip_of_the_day;
+        if (a.family_sees_me === true) delete next.statusHidden;
+        if (a.family_sees_me === false) next.statusHidden = true;
         if (a.meal_hours) {
           if (!Object.keys(a.meal_hours).length) fail('meal_hours is empty: give breakfast, lunch or dinner.');
           next.mealHours = { ...(mealHoursOf(q) || DEFAULT_MEAL_HOURS), ...a.meal_hours };
@@ -302,6 +305,7 @@ export const ACCOUNT = [
         weigh_only: weighOnlyChosen(p) ? WEEK[p.weighOnly.dow] : 'off',
         tip_of_the_day: !p.tipOff,
         meal_hours: mealHoursOf(p) || 'not set (the app\'s usual hours)',
+        family_sees_me: !p.statusHidden,
       };
     },
   },

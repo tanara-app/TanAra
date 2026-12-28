@@ -586,6 +586,25 @@ suite('mcp account', () => {
     eq((await call('change_phase', { action: 'loss' }, ctx)).result.after.phase, 'loss');
   });
 
+  test('get_family_status: days only, this member first; and who sees them', async () => {
+    let asked;
+    const row = o => ({ user_id: 'x', me: false, state: null, food: [], move: [], seen: [], last: null, ...o });
+    const { ctx, tables } = member({}, { family_status: a => { asked = a; return [
+      row({ name: 'الف', state: 'pause' }),
+      row({ name: 'ی', me: true, food: ['2026-11-30', '2026-12-01'], move: ['2026-11-30'], seen: ['2026-11-30', '2026-12-01'], last: '2026-12-01' }),
+    ]; } });
+    const f = (await call('get_family_status', {}, ctx)).result;
+    eq(asked, { since: '2026-11-07', day: '2026-12-01' });
+    eq(f.members, [
+      { name: 'ی', me: true, active_today: true, last_active_day: '2026-12-01', paused: false, active_days: 2, days_in_a_row: 2, food_days: ['2026-11-30', '2026-12-01'], activity_days: ['2026-11-30'] },
+      { name: 'الف', me: false, active_today: false, last_active_day: null, paused: true, active_days: 0, days_in_a_row: 0, food_days: [], activity_days: [] },
+    ]);
+    eq((await call('update_settings', { family_sees_me: false }, ctx)).result.family_sees_me, false);
+    eq(tables.profile[0].data.statusHidden, true);
+    eq((await call('update_settings', { family_sees_me: true }, ctx)).result.family_sees_me, true);
+    eq(tables.profile[0].data.statusHidden, undefined);
+  });
+
   test('set_pause, update_settings and the tip', async () => {
     const { ctx, tables } = member();
     const p = (await call('set_pause', { days: 3 }, ctx)).result;

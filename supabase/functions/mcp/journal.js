@@ -1,7 +1,8 @@
 /*
-  The member's own words in TanAra's MCP server (MCP.md): motivations («انگیزه‌ها»), and the reports they send the app's owner («گزارش و انتقاد»).
-  The same rows the app writes (js/ui/motivation.js, feedback.js).
+  The member's own words in TanAra's MCP server (MCP.md): motivations («انگیزه‌ها»), how the family is doing («وضعیت خانواده»), and the reports they send the app's owner («گزارش و انتقاد»).
+  The same rows the app writes (js/ui/motivation.js, family.js, feedback.js).
 */
+import { sinceDay, view, order } from '../../../js/domain/family.js';
 import { faFull } from '../../../js/lib/dates.js';
 import { uid, nowIso, fail, dayArg, READ, WRITE, DELETE, DAY, ID } from './common.js';
 
@@ -117,6 +118,25 @@ export const JOURNAL = [
     async run(r, a, ctx) {
       const rows = await ctx.db.select('feedback', { cols: 'id,kind,body,status,answer,created_at', order: ['created_at', false], limit: 30 });
       return { reports: rows.map(x => ({ id: x.id, kind: FEEDBACK_KIND[x.kind] || x.kind, body: x.body, status: STATUS_FA[x.status] || x.status, ...(x.answer ? { answer: x.answer } : {}), sent: String(x.created_at || '').slice(0, 10) })) };
+    },
+  },
+  {
+    name: 'get_family_status',
+    title: 'How the family is doing (وضعیت خانواده)',
+    description: 'The app\'s «وضعیت خانواده»: on which days each family member was active in the app, over about the last four weeks: days with food logged, days with activity, days in a row, the last active day, and whether they are on a pause. Only days: what anyone ate, their calories, minutes and weight are not in it and cannot be asked for. Members who chose not to be seen are left out. It is not a contest: never rank or compare members, and never scold someone for quiet days.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ,
+    async run(r, a, ctx) {
+      const { day } = await r.today();
+      const since = sinceDay(day);
+      const rows = (await ctx.db.rpc('family_status', { since, day })) || [];
+      return {
+        from: since, to: day,
+        members: order(rows).map(x => view(x, day)).map(v => ({
+          name: v.name, me: !!v.me, active_today: v.gap === 0, last_active_day: v.last || null, paused: v.state === 'pause',
+          active_days: v.count, days_in_a_row: v.run, food_days: v.cells.filter(c => c.food).map(c => c.day), activity_days: v.cells.filter(c => c.move).map(c => c.day),
+        })),
+      };
     },
   },
 ];

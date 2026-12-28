@@ -1,7 +1,8 @@
 -- «وضعیت خانواده» (js/ui/family.js): on which days each member was active, read straight from what they logged. Only days leave
 -- a member's rows: that food was logged, that there was activity, and that anything at all was. No food, calories, minutes or
 -- weight, and a weigh-in is not told apart (`seen` is every active day). `day` is the caller's today, held to a day around the
--- server's, so nobody can ask about the past. A pause is told («در استراحت»). Whoever turned «من را نشان بده» off (profile.data.statusHidden) is in nobody's list but their own.
+-- server's, so nobody can ask about the past. A pause is told («در استراحت»). Whoever turned
+-- «خانواده وضعیت من را ببیند» off (profile.data.statusHidden) is in nobody's list but their own.
 -- Only for the family: an account that is not in usage_members gets nothing.
 create function public.family_status(since date, day date) returns table (
   user_id uuid, name text, me boolean, state text, food date[], move date[], seen date[], last date
