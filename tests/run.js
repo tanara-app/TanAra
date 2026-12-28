@@ -32,6 +32,7 @@ import './golden.test.js';
 import './fit.test.js';
 import './clinical.test.js';
 import './store.test.js';
+import './family.test.js';
 import './mcp.test.js';
 import './mcpProxy.test.js';
 import './shell.test.js';

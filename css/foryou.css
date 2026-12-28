@@ -1,5 +1,5 @@
 /*
-  «برای تو» in «من» (rewards, motivations, the magazine) and what lies outside the bar (the first questions, signing
+  «برای تو» in «من» (rewards, the family's days, motivations, the magazine) and what lies outside the bar (the first questions, signing
   in, letting an app in, the goal reached): only what app.css does not have.
 */
 
@@ -10,6 +10,23 @@
 .fullp.game { padding: calc(8px + var(--st)) 0 0; gap: 8px; overflow: hidden; } .gamebar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; padding-inline: 14px; text-align: center; } .gamebar h1 { font-size: 20px; } .gamebar b { font-size: 19px; font-variant-numeric: tabular-nums; }
 .fullp.game iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #ffea7e; }
 @media (prefers-reduced-motion: reduce) { .poster .talk { animation: none; } }
+
+/* ---------- how the family is doing ---------- */
+.fams { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 34px 10px; justify-items: center; max-width: 420px; margin: 10px auto 26px; }
+.fam { position: relative; display: block; width: 100%; max-width: 172px; text-align: center; transition: transform .12s ease-out; } .fam:active { transform: scale(.97); }
+.fam .dial { display: block; --d: 100%; height: auto; aspect-ratio: 1; padding: 15%; } .fam .dial svg { overflow: visible; }
+.fam .dial path { fill: none; stroke: var(--tick); stroke-width: 7; stroke-linecap: round; } .fam .dial .on { stroke: var(--stripe); } .fam .dial .last { stroke: var(--glow1); filter: drop-shadow(0 0 5px rgba(var(--shade), .9)); }
+.fams:not(.four) .fam:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.fam .knob { grid-template-columns: minmax(0, 1fr); } .fam .knob b { font-size: 21px; font-weight: 700; line-height: 1.4; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam .knob .long { font-size: 16px; line-height: 1.8; } .fam .knob > span { font-size: 14px; } .fam.now .knob > span { color: var(--tx); font-weight: 700; } .tile .lamps { justify-content: center; margin-top: 7px; }
+.did { position: absolute; inset: auto 0 -9px; display: flex; justify-content: center; gap: 6px; }
+.did i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--mu); background: var(--well); box-shadow: inset 2px 3px 5px var(--well-in), 1px 1px 0 var(--edge); } .did svg { width: 18px; height: 18px; opacity: .45; }
+.did .on { background: var(--ck); color: var(--ck-ink); box-shadow: 2px 3px 7px var(--deep); } .did .on svg { opacity: 1; }
+.hub { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: 66px; height: 66px; border-radius: 50%; display: grid; place-content: center; text-align: center; line-height: 1.2; background: var(--plate); box-shadow: inset 1px 1px 0 var(--edge), 0 0 0 5px var(--p2), 4px 6px 14px var(--drop); }
+.hub b { font-size: 20px; } .hub small, .hub span { font-size: 13px; font-weight: 400; color: var(--mu); }
+.fcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px 0; justify-items: center; } .fcal > span { font-size: 14px; color: var(--mu); }
+.fcal i { width: 34px; height: 34px; padding: 5px; border-radius: 50%; display: grid; position: relative; place-items: center; background: var(--well); box-shadow: inset 1px 2px 4px var(--well-in), 1px 1px 0 var(--edge); }
+.fcal .on::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(155deg, #eef1f3, #858c95); box-shadow: 0 1px 3px var(--deep); } .fcal svg { position: relative; width: 17px; height: 17px; stroke-width: 2.2; color: #17181b; }
+.fcal .now { outline: 2px solid var(--ico); outline-offset: 2px; } .fcal .fut { visibility: hidden; }
 
 /* ---------- motivations ---------- */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

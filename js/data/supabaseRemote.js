@@ -177,6 +177,10 @@ export function createSupabaseRemote(sb) {
     shareUndo(food, members) {
       return sb.rpc('food_share_undo', { food, members });
     },
+    // «وضعیت خانواده» (20261228_family_status.sql): the days each member was active, never what they logged
+    familyStatus(since, day) {
+      return sb.rpc('family_status', { since, day });
+    },
     // «لیست خرید» of the whole family (20261109_family_shop.sql), with who wants each item
     familyShop() {
       return sb.rpc('family_shop_list');

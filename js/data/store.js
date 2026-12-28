@@ -542,6 +542,14 @@ export async function familyShop() {
     return res && !res.error ? res.data : null;
   } catch { return null; }
 }
+// «وضعیت خانواده»: every member's active days between two days (domain/family.js), or null when they can't be read.
+export async function familyStatus(since, day) {
+  if (!remote) return null;
+  try {
+    const res = await remote.familyStatus(since, day);
+    return res && !res.error ? res.data : null;
+  } catch { return null; }
+}
 export const sendFeedback = (report, blobs) => (remote ? remote.sendFeedback(report, blobs) : Promise.resolve({ error: { message: 'local' } }));
 // a Supabase query is awaitable but not a real Promise (no .catch), so it is awaited here
 export async function myFeedback() {

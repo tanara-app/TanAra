@@ -15,7 +15,7 @@ const UP = {
   meds: 'body', medreport: 'meds', labs: 'body', lab: 'labs', labfiles: 'labs', history: 'body',
   recipe: 'recipes', packs: 'bank', newfoods: 'bank',
   info: 'me', settings: 'me', remind: 'settings', hours: 'settings', look: 'settings', buddy: 'settings', account: 'settings', usage: 'account',
-  feedback: 'me', reports: 'feedback', rewards: 'me', reward: 'rewards', motives: 'me', mag: 'me', article: 'mag',
+  feedback: 'me', reports: 'feedback', family: 'me', rewards: 'me', reward: 'rewards', motives: 'me', mag: 'me', article: 'mag',
 };
 const TAB = { today: 'today', body: 'body', shop: 'kitchen', recipes: 'kitchen', bank: 'kitchen', me: 'me' };
 // addresses of the old design, still in notifications and shortcuts
