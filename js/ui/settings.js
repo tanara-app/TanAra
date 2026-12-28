@@ -30,10 +30,12 @@ function settingsPage(root) {
 
 /* ---------------- «ظاهر»: colour, light or dark, and the finishes earned in «جوایز» ---------------- */
 
+const MODE_ICON = { auto: ic.half, light: ic.sun2, dark: ic.moon }, FIN_ICON = { parniyan: ic.cloth, shab: ic.stars };
 function lookPage(root) {
   const fins = earnedFinishes(store.profile()?.rewards), fin = getFinish() || '', pal = getPalette();
-  paint(root, `${head('ظاهر')}<div class="one-col stack"><div class="swatches" role="radiogroup" aria-label="رنگ">${PALETTES.map(x => `<button class="swc" role="radio" aria-checked="${x.value === pal}" ${act('pal', { v: x.value })}><i class="sw ${x.value}"></i>${x.label}</button>`).join('')}</div>
-    ${seg('mode', THEMES.map(t => [t.value, modeName(t)]), getTheme(), 'روشن یا تیره')}${fins.length ? `<h2 class="h">پوسته</h2><div class="fins" role="radiogroup" aria-label="پوسته">${[{ key: '', name: 'ساده' }, ...fins].map(f => `<button class="fin ${f.key || 'plain'}" role="radio" aria-checked="${f.key === fin}" ${act('fin', { v: f.key })}><i data-fin="${f.key || 'plain'}"></i>${f.name}</button>`).join('')}</div>` : ''}</div>`);
+  // one strip a choice: its name, what is chosen, and a key of three; the icons carry their names for a screen reader
+  const strip = (name, title, xs, on) => `<div class="plate look"><span class="grow">${title}<small>${xs.find(x => x[0] === on)[1]}</small></span>${seg(name, xs.map(([v, t, icon]) => [v, `${icon}<span class="sr">${t}</span>`]), on, title)}</div>`;
+  paint(root, `${head('ظاهر')}<div class="one-col stack">${strip('pal', 'رنگ', PALETTES.map(x => [x.value, x.label, `<i class="hue sw ${x.value}"></i>`]), pal)}${strip('mode', 'روشنایی', THEMES.map(t => [t.value, modeName(t), MODE_ICON[t.value]]), getTheme())}${fins.length ? strip('fin', 'پوسته', [['', 'ساده', ic.square], ...fins.map(f => [f.key, f.name, FIN_ICON[f.key]])], fins.some(f => f.key === fin) ? fin : '') : ''}</div>`);
   const set = fn => d => { fn(d.v); lookPage(root); };
   acts(root, { pal: set(setPalette), mode: set(setTheme), fin: set(v => setFinish(v || null)) });
 }

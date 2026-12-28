@@ -10,6 +10,9 @@ export const I = (d, size = 22) => `<svg width="${size}" height="${size}" viewBo
 export const ic = {
   clock2: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 15),
   sun2: I('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+  half: I('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'),
+  square: I('<rect x="5" y="5" width="14" height="14" rx="4"/>'),
+  stars: I('<path d="M10 5.5c.7 4 2 5.3 6 6-4 .7-5.3 2-6 6-.7-4-2-5.3-6-6 4-.7 5.3-2 6-6zM18 4v4M16 6h4M18.5 16v3M17 17.5h3"/>'),
   smile: I('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 9.5v.1M15 9.5v.1"/>'),
   hist: I('<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/>'),
   bowl: I('<path d="M3 11h18a9 9 0 0 1-5 8H8a9 9 0 0 1-5-8zM8 7c0-1.5 1.5-1.5 1.5-3M13 7c0-1.5 1.5-1.5 1.5-3"/>'),
