@@ -25,7 +25,7 @@ import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, is
 import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
 import { mealCombos, shortName, libKey, freeFoods } from '../domain/combos.js';
 import { COMBOS } from '../data/combos.js';
-import { packs, savePack, askPackName, deletePack, hideKey, hidden } from './packs.js';
+import { packs, savePack, askPack, keepPack, deletePack, hideKey, hidden } from './packs.js';
 import { planAvoid, foodNutr, foodTags } from '../ai/foodTags.js';
 import { TAG_SAYS } from '../domain/health.js';
 import { dayState, fastNow } from './day.js';
@@ -46,7 +46,7 @@ export function packsFor(day, meal) {
   const s = store.get();
   const byId = new Map(s.foods.map(f => [f.id, f]));
   const avoid = planAvoid();
-  const own = packs().filter(p => baseMeal(p.meal) === baseMeal(meal))
+  const own = packs().filter(p => p.meals.includes(baseMeal(meal)))
     .map(p => ({ key: `p:${p.id}`, name: p.name, foods: p.ids.map(id => byId.get(id)).filter(Boolean), pack: p, own: true }))
     .filter(p => p.foods.length);
   if (own.length >= 2) return own;
@@ -282,10 +282,9 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       toast('بسته به‌روز شد');
       return draw();
     }
-    const name = await askPackName(from?.name || '');
-    if (!name) return;
-    const p = savePack({ name, meal: cur, ids, from: from?.kind === 'starter' ? from.lib.id : null });
-    from = { key: `p:${p.id}`, name, pack: p, own: true }; edited = false; kept = true;
+    const p = await keepPack({ name: from?.name, meal: cur, ids, from: from?.kind === 'starter' ? from.lib.id : null });
+    if (!p) return;
+    from = { key: `p:${p.id}`, name: p.name, pack: p, own: true }; edited = false; kept = true;
     toast('بسته ذخیره شد');
     draw();
   }
@@ -315,8 +314,8 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const c = packsFor(day, cur).find(x => x.key === key);
     if (!c) return;
     const v = await choose(c.name, c.own ? [{ value: 'rename', label: 'تغییر اسم' }, { value: 'del', label: 'حذف بسته' }] : [{ value: 'hide', label: 'پیشنهاد نکن' }], null);
-    if (v === 'rename') { const name = await askPackName(c.name); if (name) savePack({ ...c.pack, name }); }
-    if (v === 'del' && await confirmBox(`بسته‌ی «${esc(c.name)}» حذف شود؟`, 'حذف')) deletePack(c.pack.id);
+    if (v === 'rename') { const r = await askPack(c.name); if (r) savePack({ ...c.pack, name: r.name }); }
+    if (v === 'del' && await confirmBox(`بسته‌ی «${esc(c.name)}» حذف شود؟`, 'حذف')) deletePack(c.pack);
     if (v === 'hide') hidePack(c);
   }
 
@@ -356,12 +355,11 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       custom: () => openCustom(custom()),
       plate: toPlate,
       make: async () => {
-        const ids = packable(), name = ids.length > 1 && await askPackName('');
-        if (!name) return;
-        savePack({ name, meal: cur, ids });
+        const ids = packable(), p = ids.length > 1 && await keepPack({ meal: cur, ids });
+        if (!p) return;
         saved = true;
         sheet.close();
-        toast('بسته ساخته شد');
+        toast(p.was ? 'بسته به‌روز شد' : 'بسته ساخته شد');
       },
       back: () => { view_ = 'pick'; open = null; draw(); },
       exp: d => { const f = picked[Number(d.i)]; open = open === f ? null : f; typed = null; draw(); },

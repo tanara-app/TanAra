@@ -16,12 +16,13 @@ import { mealLimits, nutrTotals } from '../../../js/domain/nutrients.js';
 import { eatingPattern } from '../../../js/domain/pattern.js';
 import { fastOn } from '../../../js/domain/plan.js';
 import { isRamadan } from '../../../js/domain/occasions.js';
+import { PACK_MEALS, packMeals, mergePacks, samePack } from '../../../js/domain/combos.js';
 import { recipeFrom, recipeFood, perUnit } from '../../../js/domain/recipe.js';
 import { CATEGORIES, GRAM } from '../../../js/data/seedFoods.js';
 import { addDays, faFull } from '../../../js/lib/dates.js';
 import { norm } from '../../../js/lib/fa.js';
 import {
-  MEAL_KEYS, r1, num, uid, nowIso, fail, meal5, mealAt, dayArg, foodOut, recipeOut, foodHealth, healthOut,
+  r1, num, uid, nowIso, fail, meal5, mealAt, dayArg, foodOut, recipeOut, foodHealth, healthOut,
   READ, WRITE, SET, DELETE, DAY, MEAL, ID,
 } from './common.js';
 
@@ -78,8 +79,9 @@ function mealOf(d, v, now) {
   return shown;
 }
 
-// The pack notes (`pack:<id>`, js/ui/packs.js): foods eaten together in a meal, no amounts.
-const packsOf = async r => (await r.notesOf('pack')).filter(n => n.data?.ids?.length).map(n => n.data);
+// The pack notes (`pack:<id>`, js/ui/packs.js): foods eaten together, for one or more meals, no amounts.
+const packsOf = async r => mergePacks((await r.notesOf('pack')).filter(n => n.data?.ids?.length).map(n => n.data));
+const packById = (packs, id) => packs.find(x => x.id === id || x.also?.includes(id)) || fail(`No pack with id ${id}; use get_packs.`);
 
 export const KITCHEN = [
   {
@@ -286,13 +288,13 @@ export const KITCHEN = [
   {
     name: 'get_packs',
     title: 'Foods eaten together (بسته‌ها)',
-    description: 'The member\'s «بسته‌ها»: groups of foods they eat together in a meal (e.g. a usual breakfast), saved to pick at once. Each with its id, name, meal and foods (no amounts: suggest_portions gives the amounts that fit now).',
+    description: 'The member\'s «بسته‌ها»: groups of foods they eat together (e.g. a usual breakfast), saved to pick at once. Each with its id, name, meals (one pack can serve several; snack is both snacks) and foods (no amounts: suggest_portions gives the amounts that fit now).',
     inputSchema: { type: 'object', properties: { meal: { ...MEAL, description: 'Only the packs of this meal.' } }, additionalProperties: false },
     annotations: READ,
     async run(r, a) {
       const byId = new Map((await r.foods()).map(f => [f.id, f]));
-      const out = (await packsOf(r)).filter(x => !a.meal || baseMeal(x.meal) === baseMeal(a.meal)).map(x => ({
-        id: x.id, name: x.name, meal: x.meal,
+      const out = (await packsOf(r)).filter(x => !a.meal || x.meals.includes(baseMeal(a.meal))).map(x => ({
+        id: x.id, name: x.name, meals: x.meals,
         foods: x.ids.map(id => byId.get(id)).filter(Boolean).map(f => ({ food_id: f.id, name: f.name, unit: f.unit })),
       }));
       return { count: out.length, packs: out };
@@ -301,14 +303,15 @@ export const KITCHEN = [
   {
     name: 'save_pack',
     title: 'Save foods eaten together',
-    description: 'Saves a «بسته»: foods from the bank the member eats together in one meal, under a short name. With `id`: changes that pack.',
+    description: 'Saves a «بسته»: foods from the bank the member eats together, under a short name, for one or more meals. With `id`: changes that pack (its meals become exactly `meals`). Without `id`, foods that are already a pack make no second one: the meals are added to that pack.',
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string' }, name: { type: 'string', minLength: 1, maxLength: 40 }, meal: { type: 'string', enum: MEAL_KEYS },
+        id: { type: 'string' }, name: { type: 'string', minLength: 1, maxLength: 40 },
+        meals: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string', enum: PACK_MEALS }, description: 'The meals it is offered in; snack is both snacks.' },
         food_ids: { type: 'array', minItems: 2, maxItems: 10, items: { type: 'string' } },
       },
-      required: ['name', 'meal', 'food_ids'], additionalProperties: false,
+      required: ['name', 'meals', 'food_ids'], additionalProperties: false,
     },
     annotations: SET,
     async run(r, a, ctx) {
@@ -316,11 +319,12 @@ export const KITCHEN = [
       const bad = a.food_ids.find(id => !byId.has(id));
       if (bad) fail(`No food with id ${bad} in the bank.`);
       const packs = await packsOf(r);
-      if (a.id && !packs.some(x => x.id === a.id)) fail(`No pack with id ${a.id}; use get_packs.`);
-      const old = packs.find(x => x.id === a.id);
-      const data = { id: a.id || uid(), name: a.name.trim(), meal: a.meal, ids: [...new Set(a.food_ids)], ...(old?.from ? { from: old.from } : {}) };
+      const ids = [...new Set(a.food_ids)], same = a.id ? null : samePack(packs, ids), old = a.id ? packById(packs, a.id) : same;
+      const meals = packMeals({ meals: [...(same?.meals || []), ...a.meals] });
+      const data = { id: old?.id || uid(), name: same?.name || a.name.trim(), meal: meals[0], meals, ids, ...(old?.from ? { from: old.from } : {}) };
       await ctx.db.upsert('ai_notes', [{ key: `pack:${data.id}`, kind: 'pack', text: data.name, data, created_at: nowIso(ctx) }], 'user_id,key');
-      return { saved: { id: data.id, name: data.name, meal: data.meal, foods: data.ids.map(id => byId.get(id).name) } };
+      for (const id of old?.also || []) await ctx.db.remove('ai_notes', { key: `pack:${id}` });
+      return { saved: { id: data.id, name: data.name, meals, foods: data.ids.map(id => byId.get(id).name) } };
     },
   },
   {
@@ -330,9 +334,8 @@ export const KITCHEN = [
     inputSchema: { type: 'object', properties: { id: ID }, required: ['id'], additionalProperties: false },
     annotations: DELETE,
     async run(r, a, ctx) {
-      const x = (await packsOf(r)).find(p => p.id === a.id);
-      if (!x) fail(`No pack with id ${a.id}; use get_packs.`);
-      await ctx.db.remove('ai_notes', { key: `pack:${a.id}` });
+      const x = packById(await packsOf(r), a.id);
+      for (const id of [x.id, ...(x.also || [])]) await ctx.db.remove('ai_notes', { key: `pack:${id}` });
       return { deleted: { id: x.id, name: x.name } };
     },
   },

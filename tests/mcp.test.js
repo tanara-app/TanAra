@@ -411,11 +411,16 @@ suite('mcp kitchen', () => {
 
   test('packs: save, list by meal and delete', async () => {
     const { ctx } = member();
-    const s = (await call('save_pack', { name: 'صبحانه‌ی همیشگی', meal: 'breakfast', food_ids: ['bread', 'cheese', 'bread'] }, ctx)).result;
+    const s = (await call('save_pack', { name: 'صبحانه‌ی همیشگی', meals: ['breakfast'], food_ids: ['bread', 'cheese', 'bread'] }, ctx)).result;
     eq(s.saved.foods, ['نان سنگک', 'پنیر']);
     eq((await call('get_packs', { meal: 'breakfast' }, ctx)).result.packs[0].foods.map(f => f.food_id), ['bread', 'cheese']);
     eq((await call('get_packs', { meal: 'dinner' }, ctx)).result.count, 0);
-    ok(/No food with id/.test((await call('save_pack', { name: 'x', meal: 'lunch', food_ids: ['rice', 'nope'] }, ctx)).error));
+    ok(/No food with id/.test((await call('save_pack', { name: 'x', meals: ['lunch'], food_ids: ['rice', 'nope'] }, ctx)).error));
+    // the same foods for another meal: the one pack gets it
+    const again = (await call('save_pack', { name: 'عصرانه', meals: ['snack'], food_ids: ['cheese', 'bread'] }, ctx)).result.saved;
+    eq([again.id, again.name, again.meals], [s.saved.id, 'صبحانه‌ی همیشگی', ['breakfast', 'snack']]);
+    eq((await call('get_packs', { meal: 'snack2' }, ctx)).result.count, 1);
+    eq((await call('save_pack', { id: again.id, name: again.name, meals: ['dinner'], food_ids: ['bread', 'cheese'] }, ctx)).result.saved.meals, ['dinner']);
     await call('delete_pack', { id: s.saved.id }, ctx);
     eq((await call('get_packs', {}, ctx)).result.count, 0);
   });

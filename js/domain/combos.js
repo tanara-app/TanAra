@@ -3,7 +3,7 @@
   no DOM, no storage, no AI.
 
   Three sources, in this order:
-  - own: their saved combos for this meal (the «بسته‌ها» packs: { id, name, meal, ids, from? });
+  - own: their saved combos for this meal (the «بسته‌ها» packs: { id, name, meals, ids, from? }, packMeals);
   - usual: the same foods eaten together in this meal on two days or more (usualCombos);
   - starter: the app's combos (data/combos.js), with foods matched to their bank by name.
   A starter combo they changed and saved is replaced by their own (`from`: its id); one they
@@ -13,10 +13,38 @@
 */
 import { norm } from '../lib/fa.js';
 import { packKey, roleOf } from './portion.js';
+import { MEALS, baseMeal } from './meals.js';
 import { isFree } from './plan.js';
 import { frequentFoods } from './stats.js';
 
 export const libKey = id => `lib:${id}`;
+
+/*
+  The meals of a pack (2026-12-28: one pack serves as many as they like), in the order of the day; the two snacks are one.
+  A pack from before has only `meal`; savePack still writes the first one there, for an app copy not yet updated.
+*/
+export const PACK_MEALS = ['breakfast', 'lunch', 'snack', 'dinner'];
+export const packMeals = p => {
+  const on = new Set((p.meals?.length ? p.meals : [p.meal]).map(baseMeal));
+  return PACK_MEALS.filter(m => on.has(m));
+};
+export const packMealsText = meals => (meals.length === PACK_MEALS.length ? 'همه‌ی وعده‌ها' : meals.map(m => MEALS[m]).join('، '));
+
+// Packs with one name and the same foods are one pack, for all their meals (before, each meal needed its own). `also`: the ids
+// of the others, which go when the pack is saved or deleted.
+export function mergePacks(list) {
+  const out = new Map();
+  for (const p of [...list].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const k = `${norm(p.name)}|${packKey(p.ids)}`, x = out.get(k);
+    if (!x) { out.set(k, { ...p, meals: packMeals(p) }); continue; }
+    x.meals = packMeals({ meals: [...x.meals, ...packMeals(p)] });
+    x.also = [...(x.also || []), p.id];
+    if (!x.from && p.from) x.from = p.from;
+  }
+  return [...out.values()];
+}
+// the pack that already holds just these foods, whatever its name
+export const samePack = (packs, ids) => packs.find(p => packKey(p.ids) === packKey(ids)) || null;
 
 // A short name for a food in a one-line list: without the bracketed note («قیمه (بدون روغن رو)» → «قیمه»)
 // or the second name after a slash («روغن خورش / غذا» → «روغن خورش»).
@@ -68,7 +96,7 @@ export function mealCombos({ meal, foods, packs = [], usual = [], starters = [],
   };
 
   for (const p of packs) {
-    if (p.meal !== meal) continue;
+    if (!packMeals(p).includes(meal)) continue;
     const list = p.ids.map(id => byId.get(id)).filter(Boolean);
     if (list.length) add({ key: `p:${p.id}`, name: p.name, foods: list, ids: list.map(f => f.id), kind: 'own', pack: p });
   }

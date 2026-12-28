@@ -1,5 +1,5 @@
 import { suite, test, eq, ok } from './harness.js';
-import { comboFoods, dislikeTest, mealCombos, shortName, libKey, freeFoods } from '../js/domain/combos.js';
+import { comboFoods, dislikeTest, mealCombos, shortName, libKey, freeFoods, packMeals, packMealsText, mergePacks, samePack } from '../js/domain/combos.js';
 import { fitMeal, packKey } from '../js/domain/portion.js';
 import { COMBOS } from '../js/data/combos.js';
 import { SEED_FOODS } from '../js/data/seedFoods.js';
@@ -63,6 +63,27 @@ suite('combos', () => {
     const list = mealCombos({ meal: 'lunch', foods: BANK, packs: [pack], starters: COMBOS, hidden: [libKey('l-ghormeh')] });
     eq(list.filter(c => c.name === 'چلو قیمه').map(c => c.kind), ['own']);
     ok(!list.some(c => c.lib?.id === 'l-ghormeh'));
+  });
+
+  test('a pack serves several meals; one from before has its one meal', () => {
+    eq(packMeals({ meal: 'snack2' }), ['snack']);
+    eq(packMeals({ meal: 'lunch', meals: ['dinner', 'snack1', 'breakfast', 'snack2'] }), ['breakfast', 'snack', 'dinner']);
+    eq(packMealsText(['breakfast', 'lunch']), 'صبحانه، ناهار');
+    eq(packMealsText(['breakfast', 'lunch', 'snack', 'dinner']), 'همه‌ی وعده‌ها');
+    const pack = { id: 'p', name: 'x', meals: ['breakfast', 'dinner'], ids: [id('نان سنگک'), id('پنیر سفید')] };
+    eq(['breakfast', 'lunch', 'dinner'].map(meal => mealCombos({ meal, foods: BANK, packs: [pack] }).length), [1, 0, 1]);
+  });
+
+  test('packs with one name and the same foods are one; another food or another name keeps them apart', () => {
+    const list = [
+      { id: 'c', name: 'ارده و شیره', meal: 'lunch', ids: ['a', 'b'] }, { id: 'b', name: 'ارده و شیره', meal: 'breakfast', ids: ['b', 'a'] },
+      { id: 'd', name: 'ارده و شیره', meal: 'snack2', ids: ['a', 'x'] }, { id: 'e', name: 'دیگر', meal: 'dinner', ids: ['a', 'b'] },
+    ];
+    const out = mergePacks(list);
+    eq(out.map(p => [p.id, p.meals, p.also || []]), [['b', ['breakfast', 'lunch'], ['c']], ['d', ['snack'], []], ['e', ['dinner'], []]]);
+    eq(list[1].meals, undefined);
+    eq(samePack(out, ['a', 'b']).id, 'b');
+    eq(samePack(out, ['a']), null);
   });
 
   test('a turned-down usual combo stays hidden', () => {
