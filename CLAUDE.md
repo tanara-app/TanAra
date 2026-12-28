@@ -137,4 +137,4 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `PFEFFERDINGER.md`: the second mascot. `VOICE.md` / `ELEVENLABS.md`: the mascots' lines and recording brief (lines are in
   `js/ui/buddies.js`; when one changes, update these docs).
 - `FEEDBACK.md`: reading members' reports. `art/STYLE.md`: the line icons (`ic` in `js/ui/kit.js`) and the app icon.
-- `research/`: the clinical review of «سهم وعده», the energy review, the teen-mode report.
+- `research/`: the clinical review of «سهم وعده», the energy review, the teen-mode report, the evidence for the eating-disorder care mode.
