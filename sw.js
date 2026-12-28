@@ -15,7 +15,7 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v165';
+const CACHE = 'tanara-shell-v166';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
   './js/app.js', './js/config.js',
@@ -36,7 +36,7 @@ const SHELL = [
   './js/ui/measure.js', './js/ui/motivation.js', './js/ui/nav.js', './js/ui/notices.js', './js/ui/onboarding.js', './js/ui/packs.js',
   './js/ui/phase.js', './js/ui/pickTime.js', './js/ui/recipes.js', './js/ui/reminders.js', './js/ui/rest.js', './js/ui/rewards.js',
   './js/ui/settings.js', './js/ui/shopping.js', './js/ui/targets.js', './js/ui/theme.js', './js/ui/tip.js', './js/ui/today.js', './js/ui/ttArt.js',
-  './js/ui/units.js', './js/ui/usage.js',
+  './js/ui/units.js', './js/ui/usage.js', './js/ui/week7.js',
   './img/land/base-land.webp', './games/tangatang/index.html', './games/tangatang/game.js',
   './favicon-32-v5.png', './icon-192-v5.png', './icon-512-v5.png', './icon-maskable-192-v5.png', './icon-maskable-512-v5.png',
   './apple-touch-icon-v5.png', './badge-96-v3.png', './notify-192-v3.png',

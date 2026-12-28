@@ -139,6 +139,23 @@ h1:focus { outline: 0; }
 .cells div { min-width: 0; font-size: 13px; line-height: 1.45; } .cells span { color: var(--mu); }
 .cells b { display: block; font-size: 15px; margin-bottom: 4px; white-space: nowrap; } .cells small { font-size: 13px; font-weight: 400; color: var(--mu); }
 
+/* ---------- the last seven days: a line of small wells, lit like the dial; 44px to the finger, 20 on the page ---------- */
+.week7 { width: 100%; min-height: 44px; margin-block: -12px; padding: 0 2px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.4; color: var(--mu); white-space: nowrap; }
+.week7 b { color: var(--tx); font-size: 15px; } .week7:active { opacity: .7; }
+.lamps { display: flex; gap: 5px; }
+.lamps i { width: 15px; height: 15px; padding: 3px; border-radius: 50%; background: var(--well); box-shadow: inset 1px 2px 3px var(--well-in), 1px 1px 0 var(--edge); }
+.lamps .on::before { content: ''; display: block; height: 100%; border-radius: 50%; background: linear-gradient(155deg, #eef1f3, #858c95); box-shadow: 0 1px 2px var(--deep); }
+[data-theme=light] .lamps .on::before { background: linear-gradient(155deg, #7b8593, #3c4551); }
+:root .lamps .over::before { background: linear-gradient(155deg, #ff5a70, var(--red)); box-shadow: 0 0 6px var(--red); }
+.week7cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-block: 6px 8px; text-align: center; line-height: 1.4; }
+.week7cols small { display: block; margin-top: 6px; font-size: 14px; color: var(--mu); } .week7cols b { font-size: 13px; }
+.bar7 { position: relative; height: 150px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.bar7::after { content: ''; position: absolute; inset-inline: 0; bottom: var(--t); border-top: 1.5px dashed var(--mu); opacity: .8; }
+.bar7 i { width: 20px; border-radius: 3px; background: linear-gradient(#dfe3e6, #767d86); } [data-theme=light] .bar7 i { background: linear-gradient(#444d59, #7b8593); }
+:root .bar7 .over { background: var(--red); }
+
+@media (max-width: 359px) { .week7 { gap: 4px; font-size: 13px; } .week7 b { font-size: 14px; } .lamps { gap: 2px; } .lamps i { width: 13px; height: 13px; } }
+
 /* ---------- warnings: their own colour, shape and icon ---------- */
 .warn { position: relative; padding: 12px 14px; border-radius: 18px; border: 1.5px solid var(--warn); background: var(--warn-bg); display: grid; grid-template-columns: 26px 1fr; gap: 2px 10px; box-shadow: 5px 8px 16px var(--drop); }
 .warn > svg { color: var(--warn); stroke-width: 2.1; }

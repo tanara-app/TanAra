@@ -1,5 +1,5 @@
 import { suite, test, eq, near } from './harness.js';
-import { totals, vegServings, daysLoggedInWeek, rollingAvg, weekAvg, rate4w, projectWeight, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, logMarks, fullDay, LOGDAY_KEY } from '../js/domain/stats.js';
+import { totals, vegServings, daysLoggedInWeek, rollingAvg, weekAvg, rate4w, projectWeight, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, logMarks, fullDay, LOGDAY_KEY, lastWeek } from '../js/domain/stats.js';
 import { weekStart, addDays, diffDays } from '../js/lib/dates.js';
 
 const w = (day, kg) => ({ day, kg });
@@ -11,6 +11,22 @@ suite('stats', () => {
     eq(streak(e, '2026-10-28'), 1);
     eq(streak(e, '2026-11-02'), 0);
     eq(streak([], '2026-11-01'), 0);
+  });
+
+  test('the last seven days: today and days not logged in full stay out; over, good and the average', () => {
+    const at = (day, meal, kcal) => ({ day, meal, kcal, protein: 0, qty: 1 });
+    const two = (day, kcal) => [at(day, 'breakfast', kcal / 2), at(day, 'dinner', kcal / 2)];
+    const t = () => ({ kcal: 2000, floor: 1500 });
+    const e = [...two('2026-12-20', 5000), ...two('2026-12-21', 1900), ...two('2026-12-22', 2400), at('2026-12-23', 'lunch', 600), ...two('2026-12-25', 1000), ...two('2026-12-26', 2020), ...two('2026-12-28', 300)];
+    const r = lastWeek(e, new Map(), t, '2026-12-28');
+    eq(r.days.map(d => d.day), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
+    eq(r.days.map(d => d.full), [true, true, false, false, true, true, false]);
+    eq(r.days.map(d => d.over), [false, true, false, false, false, false, false], '20 over is on target');
+    eq([r.full, r.good, r.kcal, r.diff], [4, 2, 1850, -150], 'a day under the floor is not a good one');
+    // what they said about a day wins over the guess
+    eq(lastWeek(e, new Map([['2026-12-23', true]]), t, '2026-12-28').full, 5);
+    eq(lastWeek(e, new Map([['2026-12-21', false], ['2026-12-22', false]]), t, '2026-12-28'), null, 'two full days are too few');
+    eq(lastWeek([], new Map([['2026-12-23', true], ['2026-12-24', true], ['2026-12-25', true]]), t, '2026-12-28'), null, 'an empty day marked full is not 0 calories');
   });
 
   test('weeks start on Saturday', () => {

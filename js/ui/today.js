@@ -1,5 +1,5 @@
 /*
-  «امروز»: what is left of the day, and the meals. In order: the calories with their dial, warnings, today's medicines, the weigh-in on its day, the
+  «امروز»: what is left of the day, and the meals. In order: the calories with their dial, the last seven days in a line, warnings, today's medicines, the weigh-in on its day, the
   meals, and one card (REDESIGN-2.md, sections 4, 11 and 12). The meal of this hour always shows without scrolling: on a small phone, or
   under warnings, the rest folds step by step to make room (fit).
 */
@@ -29,6 +29,7 @@ import { magLine } from './magazine.js';
 import { greetFace, tellLine, bindGreet } from './mascot.js';
 import { dosesNow, mark } from './doses.js';
 import { due, openMeasure } from './measure.js';
+import { weekLine, openWeek } from './week7.js';
 import { weighOnlyNow, weighOnlyPicked, restLine, backAsk, riseAsk } from './rest.js';
 
 let day = today();
@@ -173,7 +174,8 @@ function oneCard() {
 
 /* ---------------- the page ---------------- */
 
-const LEVELS = 5;
+// how much is folded: the line of the last seven days goes (1.5) before anything of today's shrinks
+const LEVELS = [0, 1, 1.5, 2, 3, 4, 5];
 let level = 0, levelFor = '', past = false, sub = ['', ''], tagging = false;
 
 function head(D, wo) {
@@ -197,7 +199,7 @@ function normal(D, P, lv) {
     + (!fold || past ? before.map(k => mealRow(D, k, P.avoid)).join('') : '');
   const late = after.map(k => mealRow(D, k, P.avoid)).join('') + fullRow(D);
   const list = lv >= 5 && P.weigh ? `<div class="meals">${cur}</div>${P.weigh}<div class="meals">${early}${late}</div>` : `<div class="meals">${lv >= 4 ? cur + early : early + cur}${late}</div>`;
-  return `<div class="cols"><div class="stack">${lv >= 2 ? sumLine(D, lv < 3) : sumDial(D)}${P.warns}${P.meds}${lv >= 5 ? '' : P.weigh}</div><div class="stack">${list}${lv >= 3 ? `<section aria-label="مواد غذایی">${cells(D.nutrients)}</section>` : ''}${P.card}</div></div>`;
+  return `<div class="cols"><div class="stack">${lv >= 2 ? sumLine(D, lv < 3) : sumDial(D)}${lv < 1.5 ? P.week : ''}${P.warns}${P.meds}${lv >= 5 ? '' : P.weigh}</div><div class="stack">${list}${lv >= 3 ? `<section aria-label="مواد غذایی">${cells(D.nutrients)}</section>` : ''}${P.card}</div></div>`;
 }
 
 const signed = n => { const r = Math.round(n * 10) / 10; return `<bdi dir="ltr">${r > 0 ? '+' : r < 0 ? '−' : ''}${fa(Math.abs(r), 1)}</bdi>`; };
@@ -213,12 +215,12 @@ function weightOnly(D, P) {
 // the smallest fold at which the meal of this hour ends above the bar. Worked out when the page opens or its room changes, not at every
 // redraw: nothing jumps under a finger
 function fit(root, draw, key, fresh) {
-  if (!fresh && key === levelFor) { draw(level); return; }
+  if (!fresh && key === levelFor) { draw(LEVELS[level]); return; }
   levelFor = key;
   for (level = 0; ; level++) {
-    draw(level);
+    draw(LEVELS[level]);
     const now = root.querySelector('.mrow.now'), bar = document.querySelector('#nav');
-    if (!now || level === LEVELS || now.getBoundingClientRect().bottom + scrollY <= bar.getBoundingClientRect().top - 4) return;
+    if (!now || level === LEVELS.length - 1 || now.getBoundingClientRect().bottom + scrollY <= bar.getBoundingClientRect().top - 4) return;
   }
 }
 
@@ -239,11 +241,12 @@ function render(root, _, fresh) {
     warns: notices.map(warnHtml).join(''),
     meds: D.isToday ? meds() : '',
     weigh: d?.weigh ? weighRow(d) : '',
+    week: D.isToday && !wo ? weekLine() : '',
     card: D.isToday ? oneCard() : '',
     avoid: planAvoid(),
   };
   const draw = lv => { root.dataset.lv = lv; paint(root, head(D, wo) + (wo ? weightOnly(D, P) : normal(D, P, lv))); };
-  if (wo || !D.isToday) { levelFor = ''; draw(0); } else fit(root, draw, [innerWidth, innerHeight, D.now, notices.length, !!P.meds, !!P.weigh].join('|'), fresh);
+  if (wo || !D.isToday) { levelFor = ''; draw(0); } else fit(root, draw, [innerWidth, innerHeight, D.now, notices.length, !!P.meds, !!P.weigh, !!P.week].join('|'), fresh);
 
   acts(root, {
     day: b => { day = addDays(day, Number(b.by)); if (day > today()) day = today(); render(root, '', true); scrollTo(0, 0); },
@@ -274,6 +277,7 @@ function render(root, _, fresh) {
     dose: b => takeDose(b.k),
     dopen: () => { dopen = !dopen; render(root, '', false); },
     weigh: () => openMeasure(),
+    week7: () => openWeek(),
     past: () => { past = !past; render(root, '', false); },
     meal: b => { if (D.itemsOf(b.m).length) openMeal(day, b.m); else logFood(day, b.m); },
     // the app guesses from the meals whether the day is fully logged (dashed) until they say

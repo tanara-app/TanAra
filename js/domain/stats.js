@@ -2,6 +2,7 @@
 import { addDays, weekStart, diffDays, range, parse } from '../lib/dates.js';
 
 import { baseMeal } from './meals.js';
+import { round50 } from '../lib/fa.js';
 export { MEALS, MEALS5, mealLabel, baseMeal, meal5 } from './meals.js';
 
 /*
@@ -32,6 +33,24 @@ export function totals(list) {
 // One vegetable serving is ~80 g (the WHO / «5 a day» portion), so weighed entries count by weight.
 export const VEG_SERVING_G = 80;
 export const vegServings = e => (e.unit === 'گرم' ? (Number(e.qty) || 0) / VEG_SERVING_G : Number(e.qty) || 1);
+
+/*
+  «۷ روز اخیر»: the seven days before `day` (the running one is not over, so it would pull the average down), oldest first, each beside
+  the target `targetOf(day)` gives ({ kcal, floor }). A day not logged in full tells nothing about what was eaten: it stays empty and out
+  of the average. `diff`: calories a day over (+) or under (−) the target, to the nearest 50 like the day's own number. `good`: days
+  within the target and not below the safe floor. Null under WEEK_MIN full days: an average of one or two says little.
+*/
+export const WEEK_MIN = 3;
+export function lastWeek(entries, marks, targetOf, day) {
+  const days = range(addDays(day, -7), addDays(day, -1)).map(d => {
+    const es = entriesOn(entries, d), t = targetOf(d), kcal = totals(es).kcal;
+    const full = es.length > 0 && fullDay(d, new Set(es.map(e => baseMeal(e.meal))).size, marks), over = full && round50(kcal) > round50(t.kcal);
+    return { day: d, kcal, target: t.kcal, full, over, good: full && !over && kcal >= t.floor };
+  });
+  const xs = days.filter(d => d.full), avg = k => xs.reduce((s, d) => s + d[k], 0) / xs.length;
+  if (xs.length < WEEK_MIN) return null;
+  return { days, full: xs.length, good: xs.filter(d => d.good).length, kcal: round50(avg('kcal')), target: round50(avg('target')), diff: round50(avg('kcal') - avg('target')) };
+}
 
 // Days in a row with something logged, ending on `day` (0 when nothing is logged that day).
 export function streak(entries, day) {

@@ -105,6 +105,7 @@
 | وزن، دور کمر، «بدن» | بله | `get_body`، `log_weight`، `log_waist`، `delete_measurement` |
 | تحرک | بله | `log_activity`، در `get_body` و `get_overview` |
 | ثبت کامل / ناقص | بله | `set_day_complete`، در `get_day` |
+| «۷ روز اخیر» (۲۰۲۶-۱۲-۲۸) | خواندن | ابزار تازه نمی‌خواهد: `get_days` کالری، هدف و کامل بودن هر روز و میانگین روزهای کامل را می‌دهد |
 | کیفیت بشقاب (سبزی و میوه) | خواندن | در `get_day` و `get_days`؛ `food_tags` در `search_foods` و `save_food` |
 | رسپی‌ها | بله | `get_recipes`، `save_recipe`، `delete_recipe`، `recipe_id` در `log_food` |
 | بسته‌ها | بله | `get_packs`، `save_pack`، `delete_pack` |
