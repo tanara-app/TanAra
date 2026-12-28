@@ -97,7 +97,7 @@ function openMember(id) {
 
 function openShow() {
   sheet.open(el => {
-    const draw = () => paint(el, frame('چه کسی من را ببیند؟', `<div class="list">${tog(!store.profile()?.statusHidden, 'خانواده وضعیت من را ببیند', act('hide'))}</div><p class="sub2">فقط روزهایی دیده می‌شود که چیزی ثبت کرده‌ای، و این‌که غذا بوده یا تحرک. چه خورده‌ای، کالری و وزن دیده نمی‌شود.</p>`));
+    const draw = () => paint(el, frame('چه کسی من را ببیند؟', `<div class="list">${tog(!store.profile()?.statusHidden, 'خانواده وضعیت من را ببیند', act('hide'))}</div><p class="sub2">فقط روزهایی دیده می‌شود که چیزی ثبت کرده‌ای، این‌که غذا بوده یا تحرک، و این‌که در «مکث» هستی. چه خورده‌ای، کالری و وزن دیده نمی‌شود.</p>`));
     acts(el, { hide: () => {
       const { statusHidden, ...p } = store.profile();
       store.saveProfile(statusHidden ? p : { ...p, statusHidden: true });

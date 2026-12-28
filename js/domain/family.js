@@ -3,12 +3,11 @@
   anything was logged on it (food, activity, a weigh-in). Never what was eaten, calories, minutes or weight, and no score or
   rank: the order never follows who does more.
 
-  A member's row, as family_status() gives it: { user_id, name, me, state: 'pause' | 'weekly' | null, food: [day], move: [day],
-  seen: [day], last: day | null }.
+  A member's row, as family_status() gives it: { user_id, name, me, state: 'pause' | null, food: [day], move: [day],
+  seen: [day] (any active day), last: day | null }.
 */
 import { addDays, diffDays, range, weekStart } from '../lib/dates.js';
 import { pauseOn } from './pause.js';
-import { weighOnlyChosen } from './weighOnly.js';
 
 export const WEEKS = 4;
 export const sinceDay = day => addDays(weekStart(day), -7 * (WEEKS - 1));
@@ -20,7 +19,7 @@ export function ownRow({ entries, activity, weights, waists }, p, day) {
   const from = sinceDay(day), inside = d => d >= from && d <= day;
   const food = days(entries), move = days(activity, a => Number(a.minutes) > 0), seen = days([...(weights || []), ...(waists || [])]);
   return {
-    me: true, state: pauseOn(p?.pauses, day) ? 'pause' : weighOnlyChosen(p) ? 'weekly' : null,
+    me: true, state: pauseOn(p?.pauses, day) ? 'pause' : null,
     food: food.filter(inside), move: move.filter(inside), seen: seen.filter(inside),
     last: [...food, ...move, ...seen].filter(d => d <= day).sort().pop() || null,
   };
@@ -47,7 +46,6 @@ export function word(v, fa) {
   if (v.gap === null) return 'هنوز شروع نکرده';
   if (v.gap === 1) return 'دیروز';
   if (v.gap < 7) return `${fa(v.gap)} روز پیش`;
-  if (v.state === 'weekly' && v.gap < 14) return 'هفتگی';
   return v.gap < 30 ? `${fa(Math.floor(v.gap / 7))} هفته پیش` : `${fa(Math.floor(v.gap / 30))} ماه پیش`;
 }
 
