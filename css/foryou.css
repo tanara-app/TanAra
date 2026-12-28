@@ -12,21 +12,14 @@
 @media (prefers-reduced-motion: reduce) { .poster .talk { animation: none; } }
 
 /* ---------- how the family is doing ---------- */
-.fams { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 34px 10px; justify-items: center; max-width: 420px; margin: 10px auto 26px; }
-.fam { position: relative; display: block; width: 100%; max-width: 172px; text-align: center; transition: transform .12s ease-out; } .fam:active { transform: scale(.97); }
-.fam .dial { display: block; --d: 100%; height: auto; aspect-ratio: 1; padding: 15%; } .fam .dial svg { overflow: visible; }
-.fam .dial path { fill: none; stroke: var(--tick); stroke-width: 7; stroke-linecap: round; } .fam .dial .on { stroke: var(--stripe); } .fam .dial .last { stroke: var(--glow1); filter: drop-shadow(0 0 5px rgba(var(--shade), .9)); }
-.fams:not(.four) .fam:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.fam .knob { grid-template-columns: minmax(0, 1fr); } .fam .knob b { font-size: 21px; font-weight: 700; line-height: 1.4; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam .knob .long { font-size: 16px; line-height: 1.8; } .fam .knob > span { font-size: 14px; } .fam.now .knob > span { color: var(--tx); font-weight: 700; } .tile .lamps { justify-content: center; margin-top: 7px; }
-.did { position: absolute; inset: auto 0 -9px; display: flex; justify-content: center; gap: 6px; }
-.did i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--mu); background: var(--well); box-shadow: inset 2px 3px 5px var(--well-in), 1px 1px 0 var(--edge); } .did svg { width: 18px; height: 18px; opacity: .45; }
-.did .on { background: var(--ck); color: var(--ck-ink); box-shadow: 2px 3px 7px var(--deep); } .did .on svg { opacity: 1; }
-.hub { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: 66px; height: 66px; border-radius: 50%; display: grid; place-content: center; text-align: center; line-height: 1.2; background: var(--plate); box-shadow: inset 1px 1px 0 var(--edge), 0 0 0 5px var(--p2), 4px 6px 14px var(--drop); }
-.hub b { font-size: 20px; } .hub small, .hub span { font-size: 13px; font-weight: 400; color: var(--mu); }
-.fcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px 0; justify-items: center; } .fcal > span { font-size: 14px; color: var(--mu); }
-.fcal i { width: 34px; height: 34px; padding: 5px; border-radius: 50%; display: grid; position: relative; place-items: center; background: var(--well); box-shadow: inset 1px 2px 4px var(--well-in), 1px 1px 0 var(--edge); }
-.fcal .on::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(155deg, #eef1f3, #858c95); box-shadow: 0 1px 3px var(--deep); } .fcal svg { position: relative; width: 17px; height: 17px; stroke-width: 2.2; color: #17181b; }
-.fcal .now { outline: 2px solid var(--ico); outline-offset: 2px; } .fcal .fut { visibility: hidden; }
+.fams { display: grid; gap: 14px; } .tile .lamps { justify-content: center; margin-top: 7px; }
+.fam { display: block; width: 100%; min-width: 0; border-radius: 22px; padding: 14px 16px 10px; text-align: start; }
+.famtop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .famtop b { min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .famtop span { flex: none; font-size: 14px; color: var(--mu); } .famtop .now { color: var(--tx); font-weight: 700; }
+.ecg { display: block; width: 100%; height: 58px; margin-top: 6px; overflow: visible; } .ecg path { fill: none; stroke: var(--tick); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ecg .on { stroke: var(--stripe); } .ecg .last { stroke: var(--glow1); stroke-width: 3.2; filter: drop-shadow(0 0 5px rgba(var(--shade), 1)); }
+.ecgdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; font-size: 14px; color: var(--mu); } .ecgdays b { color: var(--tx); } .fams > .ecgdays { padding: 0 16px; margin-bottom: -6px; }
+.ecg4 .ecg { height: 50px; }
+@media (prefers-reduced-motion: no-preference) { .fam .last { animation: ecgbeat 1.1s ease-in-out 2; } @keyframes ecgbeat { 50% { opacity: .35; } } }
 
 /* ---------- motivations ---------- */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

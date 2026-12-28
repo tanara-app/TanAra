@@ -33,7 +33,7 @@ export function view(r, day) {
   let run = 0;
   for (let d = on.has(day) ? day : addDays(day, -1); on.has(d); d = addDays(d, -1)) run++;
   return {
-    ...r, cells, week: range(addDays(day, -6), day).map(d => ({ day: d, on: on.has(d) })), today: cells.at(-1),
+    ...r, cells, week: cells.slice(-7), today: cells.at(-1),
     count: cells.filter(c => c.on).length, moves: cells.filter(c => c.move).length, run,
     gap: r.last ? Math.max(0, diffDays(day, r.last)) : null,
   };
