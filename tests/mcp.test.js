@@ -687,19 +687,6 @@ suite('mcp journal', () => {
     eq(tables.motivations.length, 2);
   });
 
-  test('get_family: the last weeks and the land', async () => {
-    const board = [
-      { user_id: 'me', name: 'من', me: true, week: '2026-11-28', log_days: 3, move_min: 40, move_goal: 150, score: 43 },
-      { user_id: 'mom', name: 'مامان', me: false, week: '2026-11-28', log_days: 5, move_min: 150, move_goal: 150, score: 100 },
-      { user_id: 'me', name: 'من', me: true, week: '2026-10-03', log_days: 5, move_min: 150, move_goal: 150, score: 100 },
-    ];
-    const { ctx } = member({}, { family_board: () => board, family_plots: () => [{ user_id: 'me', name: 'من', me: true, plot: 'garden' }] });
-    const f = (await call('get_family', {}, ctx)).result;
-    eq(f.weeks.map(w => w.week_starts), ['2026-11-28']);
-    eq(f.weeks[0].members.map(m => m.name), ['مامان', 'من']);
-    eq(f.land, [{ name: 'من', me: true, plot: 'باغ', pieces_open: 2, of: 20 }]);
-  });
-
   test('feedback: at most five a day from an assistant, with the app it came from', async () => {
     const recent = [1, 2, 3, 4].map(i => ({ id: `f${i}`, kind: 'idea', body: 'x', created_at: `2026-12-01T0${i}:00:00Z` }));
     const { ctx, tables } = member({ feedback: [{ id: 'old', kind: 'idea', body: 'x', created_at: '2026-11-20T00:00:00Z' }, ...recent] });

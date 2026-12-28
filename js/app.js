@@ -20,7 +20,6 @@ import { applyTheme } from './ui/theme.js';
 import { guardFinish } from './ui/rewards.js';
 import { maybeCelebrate } from './ui/celebrate.js';
 import { startDoses, syncDoseZone, takeFromPush } from './ui/doses.js';
-import { startFamily } from './ui/family.js';
 import * as shop from './data/shop.js';
 
 applyTheme();
@@ -110,7 +109,7 @@ function render(fresh = false) {
   guardFinish();
   const { name, arg } = route(), on = tabOf(name);
   nav.querySelectorAll('[data-tab]').forEach(b => (b.dataset.tab === on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-  // a new reward or piece of the land, or a run that can still come back: a dot on «من», where they are
+  // a new reward, or a run that can still come back: a dot on «من», where they are
   const me = nav.querySelector('[data-tab=me] .ni'), news = meNews();
   if (news !== !!me.querySelector('.dot')) {
     me.innerHTML = `${ic.me}${news ? '<i class="dot"></i>' : ''}`;
@@ -165,7 +164,6 @@ async function start(ns, remote) {
   startDoses();
   if (remote) {
     store.pull().then(() => { syncDoseZone(); return resyncPush(); }).catch(() => {});
-    startFamily();
     shop.refresh();
     window.addEventListener('online', () => { store.pull(); shop.refresh(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.pull(); shop.refresh(); } });

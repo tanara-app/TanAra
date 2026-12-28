@@ -15,12 +15,12 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v168';
+const CACHE = 'tanara-shell-v169';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
   './js/app.js', './js/config.js',
   './js/lib/dates.js', './js/lib/fa.js',
-  './js/domain/barcode.js', './js/domain/combos.js', './js/domain/doses.js', './js/domain/energy.js', './js/domain/family.js', './js/domain/fit.js',
+  './js/domain/barcode.js', './js/domain/combos.js', './js/domain/doses.js', './js/domain/energy.js', './js/domain/fit.js',
   './js/domain/foodMatch.js', './js/domain/health.js', './js/domain/labs.js', './js/domain/lapse.js', './js/domain/meals.js',
   './js/domain/nutrients.js', './js/domain/occasions.js', './js/domain/pattern.js', './js/domain/pause.js', './js/domain/phase.js',
   './js/domain/plan.js', './js/domain/portion.js', './js/domain/quality.js', './js/domain/recipe.js', './js/domain/rewards.js',
@@ -30,14 +30,14 @@ const SHELL = [
   './js/data/supabaseRemote.js', './js/data/tips.js', './js/data/usual.js',
   './js/ai/foodTags.js', './js/ai/hooshvareh.js',
   './js/ui/account.js', './js/ui/activity.js', './js/ui/barcode.js', './js/ui/body.js', './js/ui/buddies.js', './js/ui/celebrate.js',
-  './js/ui/day.js', './js/ui/dom.js', './js/ui/doses.js', './js/ui/eat.js', './js/ui/family.js', './js/ui/feedback.js', './js/ui/foodBank.js',
-  './js/ui/foodShare.js', './js/ui/foryou.js', './js/ui/goal.js', './js/ui/kit.js', './js/ui/kitchen.js', './js/ui/labs.js', './js/ui/landArt.js',
+  './js/ui/day.js', './js/ui/dom.js', './js/ui/doses.js', './js/ui/eat.js', './js/ui/feedback.js', './js/ui/foodBank.js',
+  './js/ui/foodShare.js', './js/ui/foryou.js', './js/ui/goal.js', './js/ui/kit.js', './js/ui/kitchen.js', './js/ui/labs.js',
   './js/ui/logFood.js', './js/ui/login.js', './js/ui/magazine.js', './js/ui/mascot.js', './js/ui/me.js', './js/ui/meal.js', './js/ui/mealHours.js',
   './js/ui/measure.js', './js/ui/motivation.js', './js/ui/nav.js', './js/ui/notices.js', './js/ui/onboarding.js', './js/ui/packs.js',
   './js/ui/phase.js', './js/ui/pickTime.js', './js/ui/recipes.js', './js/ui/reminders.js', './js/ui/rest.js', './js/ui/rewards.js',
   './js/ui/settings.js', './js/ui/shopping.js', './js/ui/targets.js', './js/ui/theme.js', './js/ui/tip.js', './js/ui/today.js', './js/ui/ttArt.js',
   './js/ui/units.js', './js/ui/usage.js', './js/ui/week7.js',
-  './img/land/base-land.webp', './games/tangatang/index.html', './games/tangatang/game.js',
+  './games/tangatang/index.html', './games/tangatang/game.js',
   './favicon-32-v5.png', './icon-192-v5.png', './icon-512-v5.png', './icon-maskable-192-v5.png', './icon-maskable-512-v5.png',
   './apple-touch-icon-v5.png', './badge-96-v3.png', './notify-192-v3.png',
   './img/mascot/happy.webp', './img/mascot/surprised.webp', './img/mascot/proud.webp', './img/mascot/wink.webp', './img/mascot/calm.webp',

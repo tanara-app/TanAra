@@ -1,13 +1,11 @@
 /*
-  The member's own words in TanAra's MCP server (MCP.md): motivations («انگیزه‌ها»), the family's week («خانواده»), and the reports they send the app's owner («گزارش و انتقاد»).
-  The same rows the app writes (js/ui/motivation.js, family.js, feedback.js).
+  The member's own words in TanAra's MCP server (MCP.md): motivations («انگیزه‌ها»), and the reports they send the app's owner («گزارش و انتقاد»).
+  The same rows the app writes (js/ui/motivation.js, feedback.js).
 */
-import { PLOTS, totals as plotTotals, pieces, PIECES, board } from '../../../js/domain/family.js';
-import { addDays, weekStart, faFull } from '../../../js/lib/dates.js';
+import { faFull } from '../../../js/lib/dates.js';
 import { uid, nowIso, fail, dayArg, READ, WRITE, DELETE, DAY, ID } from './common.js';
 
 const KINDS = { event: 'رویداد پیش رو', image: 'عکس الهام‌بخش', before: 'عکس قبل از خودم', quote: 'جمله‌ی انگیزشی' };
-const PLOT_FA = { garden: 'باغ', farm: 'مزرعه', forest: 'جنگل', lake: 'دریاچه' };
 const FEEDBACK_KIND = { bug: 'خرابی', gripe: 'انتقاد', idea: 'پیشنهاد' };
 const FEEDBACK_A_DAY = 5;
 const STATUS_FA = { new: 'تازه', seen: 'دیده شد', planned: 'در برنامه', done: 'انجام شد', declined: 'انجام نمی‌شود' };
@@ -88,33 +86,6 @@ export const JOURNAL = [
       await ctx.db.remove('motivations', { id: a.id });
       if (m.image_path && !String(m.image_path).startsWith('data:') && ctx.db.removeFile) await ctx.db.removeFile('motivation', m.image_path).catch(() => {});
       return { deleted: { id: m.id, kind: m.kind, title: m.title || '' } };
-    },
-  },
-  {
-    name: 'get_family',
-    title: 'The family\'s week (خانواده)',
-    description: 'The app\'s «خانواده»: the family members who joined it, each week\'s score (days of logging out of 5, minutes of activity against the goal) for the last four weeks, and their plots of the family land («سرزمین خانواده»), which grow with the scores. Each member\'s row is sent by the app on their phone, so this week\'s may be behind.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: READ,
-    async run(r, a, ctx) {
-      const { day } = await r.today();
-      const since = addDays(weekStart(day), -21);
-      // every week, as the app's family land counts them all (js/ui/family.js SINCE)
-      const [all, plots] = await Promise.all([
-        ctx.db.rpc('family_board', { since: '2026-01-01' }).then(x => x || []),
-        ctx.db.rpc('family_plots').then(x => x || []).catch(() => []),
-      ]);
-      const rows = all.filter(x => x.week >= since);
-      const weeks = [...new Set(rows.map(x => x.week))].sort().reverse();
-      const sum = plotTotals(all);
-      return {
-        weeks: weeks.map(w => ({
-          week_starts: w,
-          members: board(rows, w).map(x => ({ name: x.name, me: !!x.me, score: x.score, log_days: x.log_days, activity_minutes: x.move_min, activity_goal: x.move_goal })),
-        })),
-        land: plots.map(x => ({ name: x.name, me: !!x.me, plot: PLOT_FA[x.plot] || x.plot, pieces_open: pieces(sum[x.user_id]).open, of: PIECES })),
-        ...(plots.some(x => x.me) ? {} : { my_plot: `not chosen yet (in the app: ${PLOTS.map(k => PLOT_FA[k]).join('، ')})` }),
-      };
     },
   },
   {

@@ -385,14 +385,11 @@ h1:focus { outline: 0; }
 #view > .head + .stack > .empty:only-child, #view > .head + .empty:last-child { min-height: calc(100dvh - 210px - var(--st) - var(--sb)); } #view > .rooms + .stack > .empty:only-child { min-height: calc(100dvh - 300px - var(--st) - var(--sb)); }
 .dots { display: flex; gap: 9px; justify-content: center; padding: 30px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--fill); animation: seen .7s alternate infinite ease-in-out; } .dots i:nth-child(2) { animation-delay: .18s; } .dots i:nth-child(3) { animation-delay: .36s; }
 
-/* ---------- rewards, land, stories, reading ---------- */
+/* ---------- rewards, stories, reading ---------- */
 .rew { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 14px; }
 .dial.tiny { --d: 74px; padding: 10px; } .dial.tiny .knob svg { position: static; width: 26px; height: 26px; overflow: visible; border-radius: 0; } .dial.tiny .knob { box-shadow: inset 1px 1px 1px var(--edge), 2px 4px 7px var(--deep); }
 .dial.mid2 { --d: 188px; margin-inline: auto; padding: 23px; } .dial.mid2 .knob b { font-size: 42px; }
 .show { border-radius: 24px; overflow: hidden; }
-.landv { position: relative; overflow: hidden; margin-inline: -18px; aspect-ratio: 4 / 3; } .landv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.22, 1, .36, 1); transform-origin: 0 0; }
-.plot { position: absolute; width: 44%; height: 29%; } .plot span { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 12px; border-radius: 13px; font-size: 14px; line-height: 1.6; color: #f0f2f4; background: rgba(16, 17, 20, .86); } .plot.me span { background: linear-gradient(155deg, var(--ball1), var(--ball2)); color: var(--ball-ink); font-weight: 700; }
-.zoomout { position: absolute; top: 10px; inset-inline-start: 18px; }
 .memo { position: relative; min-height: 172px; border-radius: 24px; padding: 18px; display: grid; align-content: end; gap: 2px; text-align: start; width: 100%; overflow: hidden; } .memo b { font-size: 20px; line-height: 1.45; } .memo .days { font-size: 40px; font-weight: 400; line-height: 1.1; } .memo svg.k { position: absolute; top: 16px; inset-inline-end: 16px; color: var(--mu); }
 .photo { background: linear-gradient(200deg, #5e6d78 0, #39434c 42%, #20262b 100%); color: #f0f2f4; } .photo::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 50% at 72% 26%, rgba(230, 236, 240, .5), transparent 70%), linear-gradient(0deg, rgba(10, 11, 13, .82), transparent 62%); } .photo > * { position: relative; } .photo > svg.k { position: absolute; color: #f0f2f4; } .photo small { color: #d7dce0; }
 .read { font-size: 17px; line-height: 1.95; } .read h2 { font-size: 22px; line-height: 1.55; margin-bottom: 8px; } .read h3 { font-size: 18px; margin: 20px 0 4px; } .read p + p { margin-top: 12px; } .read ul { margin: 0; padding-inline-start: 20px; } .read li + li { margin-top: 6px; } .read .lede { color: var(--mu); }
@@ -424,11 +421,11 @@ h1:focus { outline: 0; }
 
 /* ================= sizes ================= */
 @media (min-width: 600px) {
-  .sheet { inset-inline: calc(50% - 270px); } .landv { margin-inline: 0; } .fullp { padding-inline: calc(50% - 210px); }
+  .sheet { inset-inline: calc(50% - 270px); } .fullp { padding-inline: calc(50% - 210px); }
   .kitchen { grid-template-columns: repeat(4, 1fr); } .one-col { max-width: 520px; margin-inline: auto; width: 100%; }
 }
 @media (max-width: 350px) {
-  .tiles.t3 { gap: 9px; } .t3 .tile { font-size: 14px; } .sb, .sf { padding-inline: 14px; } .landv { margin-inline: -14px; } .sidel { margin-inline: -14px; padding-inline: 14px; }
+  .tiles.t3 { gap: 9px; } .t3 .tile { font-size: 14px; } .sb, .sf { padding-inline: 14px; } .sidel { margin-inline: -14px; padding-inline: 14px; }
   .qed { grid-template-columns: 44px minmax(48px, 1fr) 44px 1.5fr; gap: 6px; } .qed .step { width: 44px; height: 44px; } .qed .seg { font-size: 13px; }
   .fullp { padding-inline: 18px; } .two3 { gap: 8px; } .rew { gap: 10px; } .chips { gap: 9px; } .chip { padding-inline: 11px; } .chips.eq { gap: 6px; }
 }
@@ -470,7 +467,7 @@ h1:focus { outline: 0; }
 .conf { position: absolute; inset: 0 0 auto; width: 100%; max-width: 420px; margin-inline: auto; height: 420px; z-index: 0; } .party > .fill > :not(.conf), .party > .stack { position: relative; } .pt .knob { overflow: hidden; } .pt .knob img { width: 118px; height: 118px; object-fit: contain; }
 .link2 { display: flex; align-items: center; gap: 9px; } .link2 span { width: 78px; height: 78px; border-radius: 24px; display: grid; place-items: center; font-size: 16px; } .link2 i { width: 6px; height: 6px; border-radius: 50%; background: var(--mu); }
 .scanh { position: relative; z-index: 2; } .scanf { position: relative; z-index: 2; margin-top: auto; } .fullp.scan { color: #f0f2f4; --tx: #f0f2f4; --mu: #c5cad0; --warn: #f6c251; background: #101114; --well: #17181b; --well-in: rgba(0, 0, 0, .7); --edge: rgba(255, 255, 255, .14); --plate: #2a2d32; --lit: transparent; --drop: rgba(0, 0, 0, .6); }
-@media (min-width: 600px) { .one-col { max-width: 520px; margin-inline: auto; width: 100%; } .lab2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .landv { align-self: start; } }
+@media (min-width: 600px) { .one-col { max-width: 520px; margin-inline: auto; width: 100%; } .lab2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 350px) { .labf > div { grid-template-columns: 1fr 74px 68px; gap: 8px; } .rewr { padding-inline: 8px; } }
 
 .glass > .facts { margin-top: 10px; } .facts { grid-auto-columns: auto; justify-content: space-around; } .facts b { white-space: nowrap; }
@@ -479,7 +476,7 @@ h1:focus { outline: 0; }
 @media (min-width: 600px) { .calg { margin-inline: -6px; } }
 @media (max-width: 350px) { .calg { margin-inline: -12px; } .calg button { width: min(44px, 100%); } .lrow { gap: 10px; } .lrow .val { font-size: 14px; } }
 
-@media (min-width: 600px) { #view > .stack > .cta { width: 100%; max-width: 420px; margin-inline: auto; } .landv:only-child { grid-column: 1 / -1; width: 100%; max-width: 560px; margin-inline: auto; } }
+@media (min-width: 600px) { #view > .stack > .cta { width: 100%; max-width: 420px; margin-inline: auto; } }
 @media (max-width: 350px) { .addrow { grid-template-columns: 1fr 52px; } .addrow > :first-child { grid-column: 1 / -1; } }
 .set ::placeholder { color: color-mix(in srgb, var(--mu) 80%, transparent); opacity: 1; }
 /* the silk is lighter in green and blue, so its quiet text is lighter too */

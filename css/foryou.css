@@ -1,5 +1,5 @@
 /*
-  «برای تو» in «من» (rewards, the family's land, motivations, the magazine) and what lies outside the bar (the first questions, signing
+  «برای تو» in «من» (rewards, motivations, the magazine) and what lies outside the bar (the first questions, signing
   in, letting an app in, the goal reached): only what app.css does not have.
 */
 
@@ -10,14 +10,6 @@
 .fullp.game { padding: calc(8px + var(--st)) 0 0; gap: 8px; overflow: hidden; } .gamebar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; padding-inline: 14px; text-align: center; } .gamebar h1 { font-size: 20px; } .gamebar b { font-size: 19px; font-variant-numeric: tabular-nums; }
 .fullp.game iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #ffea7e; }
 @media (prefers-reduced-motion: reduce) { .poster .talk { animation: none; } }
-
-/* ---------- the family's land ---------- */
-.land { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .55s cubic-bezier(.22, 1, .36, 1); }
-.landv .piece { inset: auto; height: auto; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .16)); }
-.landv .piece.new { animation: piece-in .6s .3s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes piece-in { from { transform: translate(-50%, -100%) scale(0); } }
-.under-piece { position: absolute; transform: translate(-50%, -62%); border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 10, .3), transparent); pointer-events: none; }
-.landv .plot { z-index: 2000; } .whose { font-size: 18px; }
-@media (prefers-reduced-motion: reduce) { .land { transition: none; } .landv .piece.new { animation: none; } }
 
 /* ---------- motivations ---------- */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

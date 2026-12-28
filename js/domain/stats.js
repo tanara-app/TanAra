@@ -60,11 +60,6 @@ export function streak(entries, day) {
   return n;
 }
 
-export function daysLoggedInWeek(entries, ws) {
-  const end = addDays(ws, 6);
-  return new Set(entries.filter(e => e.day >= ws && e.day <= end).map(e => e.day)).size;
-}
-
 export const sortedWeights = weights => [...weights].sort((a, b) => (a.day < b.day ? -1 : 1));
 
 // Trailing 7-day mean of whatever weigh-ins exist in [day-6, day].

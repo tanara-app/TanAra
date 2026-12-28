@@ -1,5 +1,5 @@
 import { suite, test, eq, near } from './harness.js';
-import { totals, vegServings, daysLoggedInWeek, rollingAvg, weekAvg, rate4w, projectWeight, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, logMarks, fullDay, LOGDAY_KEY, lastWeek } from '../js/domain/stats.js';
+import { totals, vegServings, rollingAvg, weekAvg, rate4w, projectWeight, waistSeries, waistToHeight, measureDue, frequentFoods, lastAmountFor, activityWeek, streak, trendLine, logMarks, fullDay, LOGDAY_KEY, lastWeek } from '../js/domain/stats.js';
 import { weekStart, addDays, diffDays } from '../js/lib/dates.js';
 
 const w = (day, kg) => ({ day, kg });
@@ -44,11 +44,6 @@ suite('stats', () => {
     ];
     eq(totals(list), { kcal: 370, protein: 22, veg: 3.5 });
     eq(vegServings({ qty: 40, unit: 'گرم' }), 0.5);
-  });
-
-  test('days logged in a week', () => {
-    const e = [{ day: '2026-10-10' }, { day: '2026-10-10' }, { day: '2026-10-16' }, { day: '2026-10-17' }];
-    eq(daysLoggedInWeek(e, '2026-10-10'), 2);
   });
 
   test('7-day rolling average and week average', () => {

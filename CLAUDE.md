@@ -20,6 +20,9 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 6. From 2027-01-06: drop the empty table `public.reviews` («مرور هفته», removed 2026-12-23). It waits only because an app copy
    not yet updated still reads it when it syncs. Then remove this line.
 7. From 2027-01-07: drop the empty table `public.chat` (the chat, removed 2026-12-24), for the same reason as 6. Then remove this line.
+8. From 2027-01-11: drop the tables `public.family_week` and `public.family_plot` with the functions `family_board` and
+   `family_plots` («سرزمین خانواده», removed 2026-12-28), for the same reason as 6. Not `family_shop`: that is the shopping list.
+   Then remove this line.
 
 ## Working rules (the owner's)
 
@@ -53,13 +56,12 @@ A Persian weight-loss and food-logging PWA for the owner's family. Plain JS, no 
 - **Betas** (`profile.beta`) carry «آزمایشی» next to their name where they are opened, until released to all.
 - **No game of our own** (all removed 2026-11-18). The one exception is «تنگاتنگ» (PACKABUNCHAS, js13kGames 2021, MIT, keep its
   `LICENSE`), a downloaded game earned in «جوایز»; a downloaded game must not be on Google Play and must be new to members.
-  «سرزمین خانواده» in «من» is not a game.
 - **Removed, don't bring back unasked:** the «تازه‌ها» page (2026-11-12), the diet plan «رژیم» (unreachable from 2026-11-17,
   code removed 2026-12-20), «حرکت» (home workouts, dropped 2026-12-20 with its Meshy files), the «یکی» meal screen (beta `one`,
   removed 2026-12-20), «برگشت به مسیر», «چه شد؟», «شروع دوباره» and «به یادتم» (2026-12-22, BAZGASHT.md),
   «مرور هفته», «تحلیل روند», «مرور ماهانه‌ی نگهداری» and the occasion plans (2026-12-23, HOOSHVAREH.md),
   the chat with Hooshvareh and its reading of photos, labels and lab PDFs (2026-12-24, HOOSHVAREH.md; the member's own assistant does it
-  through the MCP).
+  through the MCP), «سرزمین خانواده» with its weekly family score (2026-12-28, HOOSHVAREH.md).
 - **«مجله»:** fixed articles in `js/data/articles.js`, never written through the API (2026-12-22). A new set only when the owner
   asks; how, in HOOSHVAREH.md («مجله»).
 - **Rewards** (`js/domain/rewards.js`): every reward has `since` and counts only days from then (2026-11-19). One reward at a
@@ -100,7 +102,8 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
   diet plans (kind `plan`) and the tips Hooshvareh wrote (kind `tip`), removed from `ai_notes` on 2026-12-21;
   `ai_notes_mag_20261222` and `magazine_20261222` hold the magazine articles the API wrote;
   `ai_notes_bazgasht_20261222` the «برگشت به مسیر» check-ins; `reviews_20261223` and `ai_notes_review_20261223` the weekly
-  reviews and the AI's analyses of the week, the trend and maintenance. The conversations
+  reviews and the AI's analyses of the week, the trend and maintenance; `family_week_20261228` and `family_plot_20261228` the
+  scores and plots of «سرزمین خانواده». The conversations
   with Hooshvareh are not kept: the owner had their copy deleted too (2026-12-24).
 - **Supabase** project `whmzjvmeyxdoqjtkukix`. Edge Functions deploy from this folder with the CLI (logged in; it may ask for
   Keychain access):
