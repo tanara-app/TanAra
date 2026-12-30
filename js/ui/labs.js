@@ -18,6 +18,8 @@ import { back } from './nav.js';
 const MAX_PDF = 5 * 1024 * 1024;
 const sexOf = () => store.profile()?.sex;
 const sheets = () => sheetsOf(store.get().ai_notes);
+// the tests out of their range, then the rest, and the day of the newest sheet: for a computer (desk.js)
+export const labList = () => { const l = latest(sheets(), sexOf()), out = x => x.status && x.status !== 'ok'; return { day: sheets()[0]?.day, all: l, out: l.filter(out) }; };
 const redraw = () => window.dispatchEvent(new Event('tanara:redraw'));
 // up to the test's decimals, or 2 (a lab prints 88.32 or 0.95; whole numbers stay whole)
 const dec = k => TESTS[k]?.dec ?? 2;
@@ -29,7 +31,7 @@ export function shown(k, x) {
 }
 const unitOf = (k, u) => (TESTS[k]?.text ? '' : `<bdi dir="ltr">${esc(TESTS[k]?.u || u || '')}</bdi>`);
 const rangeText = ([lo, hi]) => (lo != null && hi != null ? `${fa(lo, 2)} تا ${fa(hi, 2)}` : lo != null ? `بالای ${fa(lo, 2)}` : hi != null ? `زیر ${fa(hi, 2)}` : '');
-const OUT = { high: '▲ بالا', low: '▼ پایین' };
+export const OUT = { high: '▲ بالا', low: '▼ پایین' };
 const rangeFor = l => rangeOf(l.k, sexOf(), l.last.row.lo != null || l.last.row.hi != null ? [l.last.row.lo, l.last.row.hi] : null)?.r;
 // from where to where a value's own scale runs: the healthy part in the middle, with room on the open side
 function scale([lo, hi], v) {

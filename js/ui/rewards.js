@@ -70,7 +70,7 @@ export function guardFinish() {
   if (f && !store.profile()?.rewards?.[f]) setFinish(null);
 }
 
-const listNow = () => {
+export const listNow = () => {
   const s = store.get();
   const p = store.profile();
   return progress({ entries: s.entries, notes: s.ai_notes, foods: s.foods, earned: p?.rewards, plan: p?.rewardPlan, paused: pausedDays(p?.pauses, today()) }, today());
@@ -109,7 +109,7 @@ function markSeen(keys) {
 }
 
 // what each reward shows: its icon in the list, a line under its picture, and where it is once earned
-const LOOK = {
+export const LOOK = {
   parniyan: { icon: ic.cloth, line: 'یک لباس تازه برای همه‌ی رنگ‌های اپ.' },
   shab: { icon: ic.wing, line: 'آسمان شب و ماه و ستاره، روی هر رنگی.' },
   tangatang: { icon: ic.cubes, line: 'بلوکی‌ها توی کهکشان گم شده‌اند. جایشان بده، ببرشان خانه.', feats: '۵ حالت بازی · بی‌پایان · بدون عجله', credit: 'Mattia Fortunati · js13kGames 2021' },

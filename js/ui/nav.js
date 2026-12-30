@@ -9,6 +9,7 @@
   does the same as the phone's. A sheet has its own entry on top (dom.js), so back closes it first.
 */
 import { sheet } from './dom.js';
+import { wide } from './kit.js';
 
 const UP = {
   goal: 'me', energy: 'goal',
@@ -17,7 +18,8 @@ const UP = {
   info: 'me', settings: 'me', remind: 'settings', hours: 'settings', look: 'settings', buddy: 'settings', account: 'settings', usage: 'account',
   feedback: 'me', reports: 'feedback', family: 'me', rewards: 'me', reward: 'rewards', motives: 'me', mag: 'me', article: 'mag',
 };
-const TAB = { today: 'today', body: 'body', shop: 'kitchen', recipes: 'kitchen', bank: 'kitchen', me: 'me' };
+// `kitchen` itself is a page only on a computer, where its rooms stand side by side (desk.js)
+const TAB = { today: 'today', body: 'body', kitchen: 'kitchen', shop: 'kitchen', recipes: 'kitchen', bank: 'kitchen', me: 'me' };
 // addresses of the old design, still in notifications and shortcuts
 const OLD = { progress: 'body', review: 'body', tools: 'me', profile: 'me', doses: 'meds' };
 
@@ -38,7 +40,7 @@ export const route = () => coming || parse();
 
 let draw = () => {};
 let room = 'shop'; // the kitchen opens where it was left
-const seen = r => { if (TAB[r.name] === 'kitchen') room = r.name; return r; };
+const seen = r => { if (TAB[r.name] === 'kitchen' && r.name !== 'kitchen') room = r.name; return r; };
 const keepY = () => history.replaceState({ ...history.state, y: Math.round(scrollY) }, '');
 
 // Opens a page over this one. From a sheet: the sheets close first.
@@ -50,10 +52,17 @@ export function go(path) {
   draw(seen(parse()), 0);
 }
 
-// Goes to a room of the bar.
+// Another thing on the same page of a computer (a recipe beside the list): no step of its own for the back button.
+export function swap(path) {
+  if (sheet.isOpen) { sheet.closeThen(() => swap(path)); return; }
+  put(path, depth(), true);
+  draw(seen(parse()), 0, true);
+}
+
+// Goes to a room of the bar; on a computer, to any page of the menu.
 export function tab(to) {
   if (sheet.isOpen) { sheet.closeThen(() => tab(to)); return; }
-  if (to === 'kitchen') to = room;
+  if (to === 'kitchen' && !wide.matches) to = room;
   const d = depth(), now = route();
   if (now.name === to) { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   const target = to === 'today' ? 0 : 1;
@@ -74,7 +83,7 @@ export function back() {
   draw(seen(parse()), 0);
 }
 
-// `fn(route, y)` draws a page and puts it at the height it was left at.
+// `fn(route, y, same)` draws a page and puts it at the height it was left at; same: only a part of it is new (swap).
 export function startNav(fn) {
   draw = fn;
   history.scrollRestoration = 'manual';
@@ -90,7 +99,7 @@ export function startNav(fn) {
   seen(at);
   let shown = JSON.stringify(parse()), deep = depth();
   const drawn = draw;
-  draw = (r, y) => { shown = JSON.stringify(r); drawn(r, y); };
+  draw = (r, y, same) => { shown = JSON.stringify(r); drawn(r, y, same); };
   addEventListener('popstate', () => {
     if (coming) {
       const to = coming;

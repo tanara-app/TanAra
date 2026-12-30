@@ -11,7 +11,7 @@ import { toast, confirmBox, sheet, frame, say } from './dom.js';
 import { ic, act, acts, cta, chip, err, wrongFor, rk, paint, onLeave } from './kit.js';
 import { cheer } from './mascot.js';
 
-const KG = [35, 350], CM = [40, 250];
+export const KG = [35, 350], CM = [40, 250];
 
 // Opens the check-in on today's form, from anywhere.
 export const goMeasure = () => openMeasure(today());
@@ -90,9 +90,23 @@ function dragRuler(el, ev, at, onMove, onEnd) {
   requestAnimationFrame(step);
 }
 
-const how = () => sheet.open(el => {
+export const how = () => sheet.open(el => {
   el.innerHTML = frame('چطور اندازه بگیرم؟', '<p class="txt"><b>وزن:</b> صبح، ناشتا و بعد از دستشویی، تا عددها با هم قابل‌مقایسه باشند.</p><p class="txt"><b>دور کمر:</b> با متر نواری روی ناف و بدون تو دادن شکم. وقتی وزن چند هفته ثابت می‌ماند، دور کمر نشان می‌دهد بدنت هنوز دارد عوض می‌شود.</p>');
 });
+
+// Writes the two numbers of a day as they were typed; one that was emptied takes its value away. `close`: a sheet goes before the word.
+export function keepMeasure(day, k, c, close = () => {}) {
+  const s = store.get(), t = today(), exW = s.weights.find(w => w.day === day), exC = s.waists.find(w => w.day === day);
+  const waistLeft = day === t && !c && !exC && due(t).waist, before = [exW, exC].map(x => x && { ...x });
+  if (k) store.setWeight(day, parseNum(k)); else if (exW) store.deleteWeight(day);
+  if (c) store.setWaist(day, parseNum(c)); else if (exC) store.deleteWaist(day);
+  if (k || c) cheer('measure');
+  close();
+  toast(!k && !c ? 'ثبت این روز حذف شد' : waistLeft ? 'وزن ثبت شد؛ دور کمر هنوز مانده' : 'ثبت شد', () => {
+    if (before[0]) store.setWeight(day, Number(before[0].kg)); else store.deleteWeight(day);
+    if (before[1]) store.setWaist(day, Number(before[1].cm)); else store.deleteWaist(day);
+  });
+}
 
 export function openMeasure(on = today()) {
   let day = on, kg = '', cm = '', at = null, exW = null, exC = null, last = null, lastCm = null, was = '';
@@ -142,17 +156,7 @@ export function openMeasure(on = today()) {
     };
     const save = () => {
       if (!ready()) return;
-      const t = today(), k = kg.trim(), c = cm.trim(), waistLeft = day === t && !c && !exC && due(t).waist;
-      const before = [exW, exC].map(x => x && { ...x }), at0 = day;
-      // a field that was emptied takes its value away
-      if (k) store.setWeight(day, parseNum(k)); else if (exW) store.deleteWeight(day);
-      if (c) store.setWaist(day, parseNum(c)); else if (exC) store.deleteWaist(day);
-      if (k || c) cheer('measure');
-      sheet.close();
-      toast(!k && !c ? 'ثبت این روز حذف شد' : waistLeft ? 'وزن ثبت شد؛ دور کمر هنوز مانده' : 'ثبت شد', () => {
-        if (before[0]) store.setWeight(at0, Number(before[0].kg)); else store.deleteWeight(at0);
-        if (before[1]) store.setWaist(at0, Number(before[1].cm)); else store.deleteWaist(at0);
-      });
+      keepMeasure(day, kg.trim(), cm.trim(), () => sheet.close());
     };
     acts(el, {
       by: d => {

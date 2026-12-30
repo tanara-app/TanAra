@@ -15,7 +15,7 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v171';
+const CACHE = 'tanara-shell-v172';
 const SHELL = [
   './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css', './css/wide.css',
   './js/app.js', './js/config.js',
@@ -30,7 +30,7 @@ const SHELL = [
   './js/data/supabaseRemote.js', './js/data/tips.js', './js/data/usual.js',
   './js/ai/foodTags.js', './js/ai/hooshvareh.js',
   './js/ui/account.js', './js/ui/activity.js', './js/ui/barcode.js', './js/ui/body.js', './js/ui/buddies.js', './js/ui/celebrate.js',
-  './js/ui/day.js', './js/ui/dom.js', './js/ui/doses.js', './js/ui/eat.js', './js/ui/family.js', './js/ui/feedback.js', './js/ui/foodBank.js',
+  './js/ui/day.js', './js/ui/desk.js', './js/ui/deskBody.js', './js/ui/deskToday.js', './js/ui/dom.js', './js/ui/doses.js', './js/ui/eat.js', './js/ui/family.js', './js/ui/feedback.js', './js/ui/foodBank.js',
   './js/ui/foodShare.js', './js/ui/foryou.js', './js/ui/goal.js', './js/ui/kit.js', './js/ui/kitchen.js', './js/ui/labs.js',
   './js/ui/logFood.js', './js/ui/login.js', './js/ui/magazine.js', './js/ui/mascot.js', './js/ui/me.js', './js/ui/meal.js', './js/ui/mealHours.js',
   './js/ui/measure.js', './js/ui/motivation.js', './js/ui/nav.js', './js/ui/notices.js', './js/ui/onboarding.js', './js/ui/packs.js',

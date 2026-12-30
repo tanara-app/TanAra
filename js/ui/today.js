@@ -106,7 +106,9 @@ function meds() {
   if (open) D.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   return `<section class="plate meds ${open ? 'open' : ''}" aria-label="داروهای امروز"><div class="row">${open ? '<b class="grow ttl">داروهای امروز</b>' : `<div class="grow">${first}</div>`}${D.length > 1 ? `<button class="cnt" ${act('dopen')} aria-expanded="${open}" aria-label="همه‌ی داروهای امروز، ${fa(n)} از ${fa(D.length)} خورده">${fa(n)} از ${fa(D.length)}<span class="cv">${ic.d}</span></button>` : ''}</div>${open ? D.map(doseBtn).join('') : ''}</section>`;
 }
-function takeDose(key) {
+// all of them at once, for a computer
+const dosesOf = () => { const D = dosesNow(); return D.length ? { n: D.filter(d => d.state === 'took').length, of: D.length, html: D.map(doseBtn).join('') } : null; };
+export function takeDose(key) {
   if (popped === key && Date.now() - poppedAt < 700) return; // a second tap of the same finger
   poppedAt = Date.now(); popped = key;
   const d = dosesNow().find(x => x.key === key);
@@ -175,7 +177,7 @@ function oneCard() {
 /* ---------------- the page ---------------- */
 
 // how much is folded: the line of the last seven days goes (1.5) before anything of today's shrinks
-const LEVELS = [0, 1, 1.5, 2, 3, 4, 5], WIDE = matchMedia('(min-width: 1000px)'); // the width of css/wide.css
+const LEVELS = [0, 1, 1.5, 2, 3, 4, 5];
 let level = 0, levelFor = '', past = false, sub = ['', ''], tagging = false;
 
 function head(D, wo) {
@@ -217,7 +219,6 @@ function weightOnly(D, P) {
 function fit(root, draw, key, fresh) {
   if (!fresh && key === levelFor) { draw(LEVELS[level]); return; }
   levelFor = key;
-  if (WIDE.matches) { level = 0; draw(0); return; } // the meals have a column of their own there
   for (level = 0; ; level++) {
     draw(LEVELS[level]);
     const now = root.querySelector('.mrow.now'), bar = document.querySelector('#nav');
@@ -225,7 +226,8 @@ function fit(root, draw, key, fresh) {
   }
 }
 
-function render(root, _, fresh) {
+// The targets had to be worked out again: the store draws the page once more.
+export function holdChanged() {
   const p = store.profile();
   /*
     The underweight hold goes by the weight the targets were set at: when the latest weight crosses the line either way (with half a
@@ -234,23 +236,45 @@ function render(root, _, fresh) {
   const lastKg = sortedWeights(store.get().weights).at(-1)?.kg;
   if (lastKg && p.targets?.baseWeight && Number(p.heightCm) > 0) {
     const was = bmiOf(Number(p.targets.baseWeight), Number(p.heightCm)), now = bmiOf(Number(lastKg), Number(p.heightCm));
-    if ((was >= UNDERWEIGHT_BMI && now < UNDERWEIGHT_BMI) || (was < UNDERWEIGHT_BMI && now >= UNDERWEIGHT_BMI + 0.5)) { recalcTargets(); return; }
+    if ((was >= UNDERWEIGHT_BMI && now < UNDERWEIGHT_BMI) || (was < UNDERWEIGHT_BMI && now >= UNDERWEIGHT_BMI + 0.5)) { recalcTargets(); return true; }
   }
-  if (fresh) { past = false; dopen = false; }
+  return false;
+}
+// everything «امروز» says of its day; deskToday.js lays the same out for a computer
+export function parts() {
   const D = dayState(day), wo = D.isToday && weighOnlyNow(), notices = noticesOf(D, wo), d = D.isToday && !wo ? due() : null;
-  const P = {
+  return { D, wo, notices, P: {
     warns: notices.map(warnHtml).join(''),
     meds: D.isToday ? meds() : '',
     weigh: d?.weigh ? weighRow(d) : '',
     week: D.isToday && !wo ? weekLine() : '',
     card: D.isToday ? oneCard() : '',
     avoid: planAvoid(),
-  };
+  } };
+}
+export function dayDrawn(root) {
+  if (viewedDay() === today()) bindGreet(root);
+  // a food of their own not tagged yet (or changed): its health tags come in the background; saving them redraws the page through the
+  // store. Quiet when no condition of theirs needs tags, offline, or failing.
+  if (!tagging) { tagging = true; ensureTags().finally(() => { tagging = false; }); }
+}
+export { bars, leftOf, weightOnly, fastRow, fullRow, dosesOf };
+
+function render(root, _, fresh) {
+  if (holdChanged()) return;
+  if (fresh) { past = false; dopen = false; }
+  const { D, wo, notices, P } = parts();
   const draw = lv => { root.dataset.lv = lv; paint(root, head(D, wo) + (wo ? weightOnly(D, P) : normal(D, P, lv))); };
   if (wo || !D.isToday) { levelFor = ''; draw(0); } else fit(root, draw, [innerWidth, innerHeight, D.now, notices.length, !!P.meds, !!P.weigh, !!P.week].join('|'), fresh);
 
-  acts(root, {
-    day: b => { day = addDays(day, Number(b.by)); if (day > today()) day = today(); render(root, '', true); scrollTo(0, 0); },
+  acts(root, clicks(D, again => { render(root, '', !!again); if (again) scrollTo(0, 0); }));
+  dayDrawn(root);
+}
+
+// what every key of the page does; redraw(true): as if just opened
+export function clicks(D, redraw) {
+  return {
+    day: b => { day = addDays(day, Number(b.by)); if (day > today()) day = today(); redraw(true); },
     // with a high-risk condition (IDF-DAR) the fast waits for their doctor's OK, asked once a Ramadan (safety.js)
     fast: async () => {
       const pr = store.profile(), risks = fastRisks(pr);
@@ -276,19 +300,15 @@ function render(root, _, fresh) {
       store.saveProfile(next);
     },
     dose: b => takeDose(b.k),
-    dopen: () => { dopen = !dopen; render(root, '', false); },
+    dopen: () => { dopen = !dopen; redraw(); },
     weigh: () => openMeasure(),
     week7: () => openWeek(),
-    past: () => { past = !past; render(root, '', false); },
+    past: () => { past = !past; redraw(); },
     meal: b => { if (D.itemsOf(b.m).length) openMeal(day, b.m); else logFood(day, b.m); },
     // the app guesses from the meals whether the day is fully logged (dashed) until they say
     full: b => { const v = b.v === 'true'; if (D.said !== v) store.saveNote({ key: LOGDAY_KEY(day), kind: 'logday', data: { full: v } }); },
     ask: () => asked?.open(),
-  });
-  if (D.isToday) bindGreet(root);
-  // a food of their own not tagged yet (or changed): its health tags come in the background; saving them redraws the page through the
-  // store. Quiet when no condition of theirs needs tags, offline, or failing.
-  if (!tagging) { tagging = true; ensureTags().finally(() => { tagging = false; }); }
+  };
 }
 
 export const pages = { today: render };

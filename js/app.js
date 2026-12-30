@@ -3,8 +3,9 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import * as store from './data/store.js';
 import { createSupabaseRemote } from './data/supabaseRemote.js';
 import { $, sheet } from './ui/dom.js';
-import { ic, brand, dots, full, cta, act, toTop } from './ui/kit.js';
-import { startNav, route, tabOf, tab, go, back } from './ui/nav.js';
+import { ic, brand, dots, full, cta, act, toTop, wide } from './ui/kit.js';
+import { startNav, route, tabOf, tab, go, back, swap } from './ui/nav.js';
+import { DESK, drawMenu, markMenu, menu } from './ui/desk.js';
 import { today, setFastingDay } from './lib/dates.js';
 import { dayFromMidnight } from './domain/plan.js';
 import { renderOnboarding } from './ui/onboarding.js';
@@ -28,15 +29,17 @@ const view = $('#view');
 const nav = $('#nav');
 
 // every page by its name in the address (nav.js): (root, what, fresh) draws it; fresh = just opened, not a redraw
-const PAGES = { ...todayPages, ...bodyPages, ...kitchenPages, ...mePages };
+const PAGES = { ...todayPages, ...bodyPages, ...kitchenPages, ...mePages, kitchen: kitchenPages.shop }; // on a computer DESK's (desk.js)
 
 const PLUS = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-nav.innerHTML = [['today', 'امروز', ic.home], ['body', 'بدن', ic.line], null, ['kitchen', 'آشپزخانه', ic.pot], ['me', 'من', ic.me]]
-  .map(n => (n ? `<button data-tab="${n[0]}"><span class="ni">${n[2]}</span>${n[1]}</button>` : `<button class="plus" data-plus aria-label="ثبت غذا"><span>${PLUS}</span></button>`)).join('');
+const drawNav = () => { nav.innerHTML = [['today', 'امروز', ic.home], ['body', 'بدن', ic.line], null, ['kitchen', 'آشپزخانه', ic.pot], ['me', 'من', ic.me]]
+  .map(n => (n ? `<button data-tab="${n[0]}"><span class="ni">${n[2]}</span>${n[1]}</button>` : `<button class="plus" data-plus aria-label="ثبت غذا"><span>${PLUS}</span></button>`)).join(''); if (wide.matches) drawMenu(nav); };
+drawNav();
 nav.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if ('plus' in b.dataset) { logFood(route().name === 'today' ? viewedDay() : today()); return; }
+  if (b.dataset.menu) { menu(b.dataset.menu); return; }
   // on «امروز» already, looking at another day: back to today
   if (b.dataset.tab === 'today' && route().name === 'today' && viewedDay() !== today()) { setDay(today()); render(true); scrollTo(0, 0); return; }
   if (b.dataset.tab === 'today') setDay(today());
@@ -46,7 +49,7 @@ nav.addEventListener('click', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go], [data-up]');
   if (!b || b.disabled) return;
-  if ('up' in b.dataset) back(); else go(b.dataset.go);
+  if ('up' in b.dataset) back(); else if (wide.matches && b.closest('.d-list')) swap(b.dataset.go); else go(b.dataset.go);
 });
 document.addEventListener('touchstart', () => {}, { passive: true }); // without a touch listener iPhones show no pressed state
 // the header gets its ground, and «امروز» what is left of the day, once the page is scrolled
@@ -96,15 +99,18 @@ function wake() {
 
 let started = false;
 let entered = false; // past the first questions
+let relaid = false; // the window grew into the layout of a computer, or out of it
 function render(fresh = false) {
   if (!started) return;
   if (!store.profile()?.onboarded) {
     entered = false;
     nav.hidden = true;
+    view.classList.remove('desk');
     renderOnboarding(view, () => { render(true); scrollTo(0, 0); });
     return;
   }
   if (!entered) { entered = true; fresh = true; view.innerHTML = ''; }
+  if (relaid) { relaid = false; fresh = true; view.innerHTML = ''; drawNav(); }
   nav.hidden = false;
   guardFinish();
   const { name, arg } = route(), on = tabOf(name);
@@ -116,8 +122,9 @@ function render(fresh = false) {
     if (news) me.parentNode.setAttribute('aria-label', 'من، چیز تازه‌ای هست'); else me.parentNode.removeAttribute('aria-label');
   }
   if (fresh) { view.onclick = view.oninput = null; wake(); }
-  view.dataset.page = name; // for css/wide.css
-  PAGES[name](view, arg, fresh);
+  if (wide.matches) markMenu(nav, on);
+  view.classList.toggle('desk', wide.matches);
+  (wide.matches ? DESK : PAGES)[name](view, arg, fresh);
   if (taken) { const keys = taken; taken = null; takeFromPush(keys); }
   maybeCelebrate();
 }
@@ -135,20 +142,20 @@ view.addEventListener('focusout', e => {
   if (pending && !isField(e.relatedTarget)) { pending = false; setTimeout(render, 0); }
 });
 
-startNav((r, y) => {
+startNav((r, y, same) => {
   if (!started) return;
   sheet.closeAll({ history: false });
   render(true);
   scrollTo(0, y);
   // a screen reader starts at the name of the new page
-  toTop(view);
+  if (!same) toTop(view);
   document.title = [view.querySelector('h1')?.textContent, 'تن‌آرا'].filter(Boolean).join(' · ');
   document.body.classList.toggle('moved', scrollY > 4);
 });
 // the notification of an open app only changes the address
 addEventListener('hashchange', () => { const keys = takeDoses(); if (keys && started) { taken = keys; render(); } });
 store.subscribe(requestRender);
-matchMedia('(min-width: 1000px)').addEventListener('change', requestRender); // the window grew into css/wide.css, or out of it
+wide.addEventListener('change', () => { relaid = true; requestRender(); });
 addEventListener('tanara:redraw', requestRender);
 shop.onChange(requestRender);
 
@@ -251,7 +258,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const touch = () => { touched = true; };
   addEventListener('pointerdown', touch, { capture: true, once: true });
   addEventListener('keydown', touch, { capture: true, once: true });
-  const busy = () => document.querySelector('.sheet-wrap, .party, .scan, .alarm')
+  const busy = () => document.querySelector('.sheet-wrap, .party, .scan, .alarm, [data-unsaved]')
     || document.activeElement?.matches?.('input, textarea, select')
     || [...view.querySelectorAll('input, textarea')].some(x => x.value && (x.matches('textarea') || x.value !== x.defaultValue));
   const putOn = () => { if (updated && !busy()) location.reload(); };

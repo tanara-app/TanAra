@@ -5,6 +5,9 @@
 */
 import { esc, fa } from '../lib/fa.js';
 
+// a computer: the width css/wide.css starts at (index.html). There a page is laid out by desk.js
+export const wide = typeof matchMedia === 'undefined' ? { matches: false } : matchMedia('(min-width: 1000px)');
+
 export const I = (d, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 export const ic = {
@@ -150,6 +153,14 @@ export function toTop(root) {
   to?.focus({ preventScroll: true });
 }
 
+// on a computer the part of a page under its header scrolls by itself (desk.js): it comes back to where it was
+export function keepScroll(el, draw) {
+  if (!el.matches('.d-pg')) { draw(); return; }
+  const at = [...el.children].map(c => c.scrollTop);
+  draw();
+  at.forEach((y, i) => { if (y && el.children[i]) el.children[i].scrollTop = y; });
+}
+
 // Draws again without taking the finger's place away: the scroll of a sheet, the focused button or field and its cursor.
 export function paint(el, html) {
   const live = el !== document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
@@ -157,7 +168,7 @@ export function paint(el, html) {
   const at = live && { data: { ...live.dataset }, sel: live.matches('input:not([type=time]):not([type=date]), textarea') ? [live.selectionStart, live.selectionEnd] : null };
   const y = el.querySelector('.sb')?.scrollTop || 0;
   painting = true;
-  el.innerHTML = html;
+  keepScroll(el, () => { el.innerHTML = html; });
   painting = false;
   const sb = el.querySelector('.sb');
   if (sb && y) sb.scrollTop = y;

@@ -11,6 +11,9 @@
   takes the plate down to what the meal has left (fitUsual), as few foods as it can, with the amount before it struck through; the
   others are fitted again around one that is typed. Entries saved without it are marked `fit.plain`, so they stay out of how often the app's
   amounts are taken (SAHM.md). The carton key keeps the foods as a pack, or updates the pack they came from.
+
+  On a computer both steps stand on «امروز» side by side (eatIn; deskToday.js, REDESIGN-2.md section 20): the foods in one place, the
+  plate in another with what is already logged above it. Same state, same amounts, only drawn differently.
 */
 import * as store from '../data/store.js';
 import { baseMeal, frequentFoods, lastAmountFor } from '../domain/stats.js';
@@ -19,7 +22,7 @@ import { GRAM } from '../data/seedFoods.js';
 import { norm, esc, fa, qtyLabel, parseNum } from '../lib/fa.js';
 import { today } from '../lib/dates.js';
 import { sheet, toast, confirmBox, choose, frame, say } from './dom.js';
-import { ic, act, acts, cta, btn, paint, sick, overSaid, kv, chip } from './kit.js';
+import { ic, act, acts, cta, btn, paint, sick, overSaid, kv, empty } from './kit.js';
 import { amountLabel, amountText, hasGrams, hasUnit2, amountEditor, stepped } from './units.js';
 import { fitMark, usualCombos, roleOf, packKey, usualAmounts, learnedAmounts, isSweet, shareWith } from '../domain/portion.js';
 import { fitUsual, SANJEH_VERSION } from '../domain/fit.js';
@@ -29,7 +32,7 @@ import { packs, savePack, askPack, keepPack, deletePack, hideKey, hidden } from 
 import { planAvoid, foodNutr, foodTags } from '../ai/foodTags.js';
 import { TAG_SAYS } from '../domain/health.js';
 import { dayState, fastNow } from './day.js';
-import { mealChip, pickMeal } from './meal.js';
+import { mealChip, pickMeal, openEntrySheet } from './meal.js';
 import { openCustom, scanFood } from './logFood.js';
 import { cheer } from './mascot.js';
 
@@ -65,7 +68,13 @@ export const hidePack = c => hideKey(c.kind === 'starter' ? libKey(c.lib.id) : p
   start: foods to begin with; the sheet opens on their amounts.
   making: true — the foods ticked become a pack instead of a meal (from the page of packs).
 */
-export function openEat({ day = today(), meal = null, start = null, making = false }) {
+let desk = null; // on a computer «امروز» takes the logging over, when it can (deskToday.js)
+export const setDesk = fn => { desk = fn; };
+export function openEat(o = {}) { if (o.making || !desk?.(o)) eating(o); }
+// places: { plate, pick }, two elements of the page in place of a sheet
+export const eatIn = (places, day, meal) => eating({ day, meal }, places);
+
+function eating({ day = today(), meal = null, start = null, making = false }, places = null) {
   const D = () => dayState(day);
   let cur = meal || (D().fast ? fastNow() : day === today() ? mealToLog(mealHoursOf(store.profile())) : 'lunch');
   if (!D().meals[cur]) cur = fastNow(); // a pack's meal on a fasting day
@@ -87,10 +96,11 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
   const avoidOf = () => planAvoid() || (() => null);
   const isPicked = f => picked.some(p => p === f || (p.id && p.id === f.id));
   const foodOf = id => store.get().foods.find(x => x.id === id);
-  const listen = () => { off ||= store.subscribe(() => { if (body.isConnected) draw(); }); };
+  const listen = () => { off ||= store.subscribe(() => { if ((places?.plate || body).isConnected) draw(); }); };
   let body = null;
 
-  const draw = () => { listen(); if (view_ === 'plate') drawPlate(); else drawPick(); };
+  const draw = () => { listen(); if (places) drawBoth(); else if (view_ === 'plate') drawPlate(); else drawPick(); };
+  const find = q => (places ? places.pick.querySelector(q) || places.plate.querySelector(q) : body.querySelector(q));
   const tick = (f, on = !isPicked(f)) => {
     if (!f) return;
     if (on && !isPicked(f)) picked.push(f);
@@ -135,11 +145,12 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
   // one line of small keys that slides sideways: the packs, and the foods free to eat
   const sidel = (label, keys) => (keys.length ? `<div class="sidel" role="group" aria-label="${label}">${keys.join('')}</div>` : '');
   // what they usually have comes first, two to a line (the owner, 2026-12-27)
+  // «هر وقت گرسنه شدی»: free to eat, once the share of the meal is used up
+  const freeNow = st => (st.eaten < st.share ? [] : freeFoods(store.get().foods, store.get().entries, day, cur, { avoid: planAvoid() }).filter(f => !isPicked(f)));
   function drawPick() {
     view_ = 'pick';
-    const q = query.trim(), s = store.get(), avoid = avoidOf(), found = q ? hits() : null, st = D().standing(cur);
-    // «هر وقت گرسنه شدی»: free to eat, once the share of the meal is used up
-    const free = q || making || st.eaten < st.share ? [] : freeFoods(s.foods, s.entries, day, cur, { avoid: planAvoid() }).filter(f => !isPicked(f));
+    const q = query.trim(), avoid = avoidOf(), found = q ? hits() : null, st = D().standing(cur);
+    const free = q || making ? [] : freeNow(st);
     const list = q || making ? [] : packsFor(day, cur), us = q ? [] : usuals();
     const rows = found || [...picked.filter(p => !us.some(f => f === p || f.id === p.id)), ...us].filter(f => !free.includes(f));
     const n = picked.length, slid = [...body.querySelectorAll('.sidel')].map(x => x.scrollLeft);
@@ -207,9 +218,8 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     return { state, b, budget, opts, app, r, now, views: picked.map((f, i) => (now[i] == null ? null : view(f, now[i]))) };
   }
 
-  function drawPlate() {
-    view_ = 'plate';
-    if (!picked.length) { from = null; fit = false; was = null; return drawPick(); }
+  // the plate with its share, its nutrients and what is wrong with it
+  function facts() {
     const { state, b, budget, app, r, now, views } = plate(), avoid = avoidOf(), had = state.itemsOf(cur), n = picked.length;
     const sum = (xs, k) => xs.reduce((a, x) => a + (Number(x?.[k]) || 0), 0), carbs = f => foodNutr(f)?.c ?? 0;
     const hadK = Math.round(sum(had, 'kcal')), kcal = Math.round(sum(views, 'kcal')), share = shareWith(state.standing(cur), budget), over = kcal + hadK > share + OVER;
@@ -223,6 +233,13 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const ids = packable(), own = from?.own, same = from && !edited && own, canKeep = ids.length >= 2 && !same;
     const drop = fit && r.over && r.drop != null && n > 1 ? r.drop : null;
     const more = ask < 0 ? suggest(b, r, had) : [];
+    return { state, b, budget, app, r, now, views, avoid, had, hadK, kcal, share, over, c, cTop, cOver, hadP, p, pGoal, pOver, ask, less, differs, own, same, canKeep, drop, more };
+  }
+
+  function drawPlate() {
+    view_ = 'plate';
+    if (!picked.length) { from = null; fit = false; was = null; return drawPick(); }
+    const { state, app, views, avoid, hadK, kcal, share, over, c, cTop, cOver, hadP, p, pGoal, pOver, ask, less, differs, own, same, canKeep, drop, more } = facts();
     paint(body, frame('چقدر؟', `<div class="list">${picked.map((f, i) => {
         const v = views[i], bad = f.id && avoid(f.id), name = esc(shortName(f.name)), opened = open === f, w = fit && !locks.has(f) && was?.shown.get(f);
         const hint = w && w !== amt(v) ? `<s>${w}</s>` : !fit && less(i) ? `<small>سهم ${amt(view(f, app.items[i].qty, v?.m, false))}</small>` : '';
@@ -244,7 +261,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     const { now } = plate(), i = now.findIndex(q => q == null);
     if (i >= 0) open = picked[i];
     draw();
-    body.querySelector('.sb').scrollTop = 0;
+    if (!places) body.querySelector('.sb').scrollTop = 0;
   };
   // the unit food i is shown in
   const unitOn = i => plate().views[i]?.m ?? modeOf(picked[i], null);
@@ -305,7 +322,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     cheer('entry');
     const n = rows.length, text = from && !edited ? `${from.name} ثبت شد` : n > 1 ? `${fa(n)} غذا در ${D().meals[cur]} ثبت شد` : `${shortName(picked[0].name)}، ${amountText(views[0].q, views[0].unit)} ثبت شد`;
     saved = true;
-    sheet.closeAll();
+    if (places) { picked = []; from = was = open = typed = null; edited = kept = fit = false; locks.clear(); shown.clear(); draw(); } else sheet.closeAll();
     toast(text, () => rows.forEach(e => store.deleteEntry(e.id)));
   }
 
@@ -323,9 +340,55 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
   const joins = (f, a = null) => { tick(f, true); const x = picked.find(p => p === f || (p.id && p.id === f.id)); if (a) { const m = a.unit === GRAM && f.unit !== GRAM ? 'g' : f.unit2 && a.unit === f.unit2 ? 'u2' : 'u'; shown.set(x, m); locks.set(x, a.qty * unitsIn(f, m)); } toPlate(); };
   const custom = extra => { const b = D().budgetFor(cur); return { day, meal: cur, meals: D().meals, query: query.trim(), onSaved: () => { saved = true; }, done: picked.length || b.proteinMax != null || b.carbMax != null ? joins : null, ...extra }; };
 
-  sheet.open(el => {
-    body = el;
-    let heldAt = 0, timer = null;
+  const entryOf = id => store.get().entries.find(x => x.id === id);
+
+  /* ---------------- both at once, on a computer ---------------- */
+
+  const key = (icon, name, a, label) => `<button class="d-ib" ${act(name, a)} aria-label="${label}">${icon}</button>`;
+  const steps = (name, k, v, inner) => `<span class="d-st"><button ${act(name, { ...k, by: -1 })} aria-label="${v} کمتر">${ic.minus}</button>${inner}<button ${act(name, { ...k, by: 1 })} aria-label="${v} بیشتر">${ic.plus.replace('role="img" aria-label="افزودن"', 'aria-hidden="true"')}</button></span>`;
+  const num = (q, unit) => (unit === GRAM ? fa(Math.round(q)) : qtyLabel(q));
+  function drawBoth() {
+    if (!picked.length) { from = null; fit = false; was = null; }
+    const { state, app, views, avoid, had, hadK, kcal, share: room, over: past, c, cTop, cOver, hadP, p, pGoal, pOver, ask, less, differs, own, same, canKeep, drop, more } = facts(), n = picked.length, st = state.standing(cur), all = kcal + hadK;
+    // nothing on the plate: what is logged stands against the meal's own share, as in the list of the meals
+    const share = n ? room : Math.round(st.share), over = n ? past : st.over;
+    const logged = had.map(e => {
+      const name = esc(shortName(e.name)), bad = e.food_id && avoid(e.food_id);
+      return `<div class="d-ln d-had"><span class="d-in">${ic.check}</span><button class="grow d-nm" ${act('entry', { id: e.id })} aria-label="${name}، ویرایش">${name}${bad ? sick(TAG_SAYS[bad]) : ''}<small>${esc(e.unit)}</small></button>${steps('eq', { id: e.id }, name, `<b>${num(Number(e.qty), e.unit)}</b>`)}<span class="d-kc">${fa(Math.round(e.kcal))}<small> کالری</small></span>${key(ic.x, 'edel', { id: e.id }, `حذف ${name}`)}</div>`;
+    }).join('');
+    const rows = picked.map((f, i) => {
+      const v = views[i], bad = f.id && avoid(f.id), name = esc(shortName(f.name)), opened = open === f, w = fit && !locks.has(f) && was?.shown.get(f);
+      const m = v?.m ?? modeOf(f, null), ms = f.unit === GRAM ? [['g', GRAM]] : [...new Set([...modesOf(f), m])].map(x => [x, x === 'u' ? f.unit : x === 'u2' ? f.unit2 : GRAM]);
+      const hint = w && w !== amt(v) ? ` · <s>${w}</s>` : !fit && less(i) ? ` · سهم ${amt(view(f, app.items[i].qty, v?.m, false))}` : '';
+      return `<div class="d-row"><div class="d-ln"><span class="grow d-nm">${name}${bad ? sick(TAG_SAYS[bad]) : ''}<small>${esc(v?.unit ?? f.unit)}${hint}</small></span>${steps('q', { k: i }, name, `<button class="d-am ${v ? '' : 'ask'}" ${act('exp', { i })} aria-expanded="${opened}" aria-label="مقدار ${name}${v ? `، ${amt(v)}` : ''}">${v ? num(v.q, v.unit) : 'چقدر؟'}</button>`)}<span class="d-kc">${v ? `${fa(Math.round(v.kcal))}<small> کالری</small>` : ''}</span>${key(ic.x, 'rm', { i }, `برداشتن ${name}`)}</div>
+        ${opened ? amountEditor({ k: i, text: typed ?? (v ? (v.unit === GRAM ? fa(Math.round(v.q)) : fa(v.q, 2)) : ''), at: v?.q ?? null, modes: ms, mode: edMode(f, m), bad: nonsense(f) && parseNum(typed) > 0 }) : ''}</div>`;
+    }).join('');
+    const max = Math.max(all, share) || 1, sides = share - all;
+    places.plate.toggleAttribute('data-unsaved', n > 0);
+    paint(places.plate, `<h2 class="d-t">${state.meals[cur] || ''}<span class="v">${!n && st.share > 0 ? `سهم <b>${fa(st.share)}</b>` : ''}</span></h2>
+      <div class="d-sc">${logged}${rows}${!had.length && !n ? empty(ic.bowl) : ''}${n && more.length ? `<div class="chips">${more.map(f => `<button class="chip" ${act('addp', { f: f.id })}>${ic.plus}${esc(shortName(f.name))}</button>`).join('')}</div>` : ''}</div>
+      <div class="d-ft">${all || n ? `<div class="share">${kv(`<b>${fa(all)}</b>${share > 0 ? ` از ${fa(share)}` : ''} کالری${over ? overSaid : ''}`, share > 0 ? (sides >= 0 ? `<b>${fa(sides)}</b> مانده` : `<b>${fa(-sides)}</b> بیشتر`) : '')}<div class="track">${over
+        ? `<i class="lit" style="width:${share / max * 100}%"></i><i class="over" style="width:${100 - share / max * 100}%"></i>` : `<i class="lit" style="width:${share ? Math.min(100, all / share * 100) : 0}%"></i>`}</div>
+        ${kv(`<span class="${pOver ? 'amb' : ''}">پروتئین <b>${fa(Math.round(p))}</b>${pGoal != null ? ` از ${fa(Math.round(pGoal + hadP))}` : ''} گرم${pOver ? ' ▲' : ''}</span>`, cTop != null ? `<span class="${cOver ? 'amb' : ''}">کربوهیدرات <b>${fa(Math.round(c))}</b> از ${fa(Math.round(cTop))}${cOver ? ' ▲' : ''}</span>` : '')}</div>` : ''}
+      ${n && drop != null ? `<button class="chip" ${act('rm', { i: drop })}>بدون «${esc(shortName(picked[drop].name))}» جا می‌شود</button>` : ''}
+      ${n ? `<div class="d-acts">${differs ? `<button class="d-bt" ${act('fit')} aria-pressed="${fit}">${fit ? 'برگردان' : 'به اندازه‌ی سهم'}</button>` : ''}${canKeep || (same && kept) ? `<button class="d-bt" ${same ? 'disabled' : act('keep')} aria-label="${own ? `ذخیره در بسته‌ی ${esc(from.name)}` : 'نگه داشتن به اسم یک بسته'}">${same ? ic.check : ic.carton}بسته</button>` : ''}${ask >= 0
+        ? `<button class="d-bt grow" ${act('ask', { i: ask })}>${esc(shortName(picked[ask].name))} چقدر؟</button>` : `<button class="d-bt p grow" ${act('save')}>ثبت</button>`}</div>` : ''}</div>`);
+
+    const q = query.trim(), found = q ? hits() : null, free = q ? [] : freeNow(st), us = q ? [] : usuals(), list = q ? [] : packsFor(day, cur);
+    const foods = found || [...picked.filter(x => !us.some(f => f === x || f.id === x.id)), ...us].filter(f => !free.includes(f));
+    paint(places.pick, `<div class="srch">${ic.search}<input type="search" data-in="q" autocomplete="off" enterkeyhint="search" aria-label="جست‌وجوی غذا" placeholder="جست‌وجو" value="${esc(query)}">${query
+        ? `<button class="mini" ${act('clearq')} aria-label="پاک کردن">${ic.x}</button>` : `<button class="mini" ${act('scan')} aria-label="بارکد">${ic.bar}</button>`}</div>
+      <div class="d-sc"><div class="list">${foods.map(f => item(f, !!found, avoid)).join('')}${q ? straight(ic.pen, `«${esc(q)}» را خودم می‌نویسم`, act('custom')) : ''}</div>
+      ${list.length ? `<h2>بسته‌ها</h2><div class="list">${list.map(x => { const b = x.foods.map(f => f.id && avoid(f.id)).find(Boolean); return `<button class="pickl" ${act('pack', { k: x.key })}><span class="ico">${ic.carton}</span><span class="grow">${esc(x.name)}${b ? sick(TAG_SAYS[b]) : ''}</span></button>`; }).join('')}</div>` : ''}
+      ${free.length ? `<h2>هر وقت گرسنه شدی</h2><div class="list">${free.map(f => `<button class="pickl" ${act('straight', { f: f.id })}><span class="ico">${ic.leaf}</span><span class="grow">${esc(shortName(f.name))}</span></button>`).join('')}</div>` : ''}</div>`);
+  }
+
+  let heldAt = 0;
+  // everything a tap, a hold or a key does, on the sheet or on each of the two places of a computer
+  const wire = el => {
+    // with a keyboard, Enter takes the first food found
+    if (places) el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.in === 'q' && query.trim()) { e.preventDefault(); e.stopImmediatePropagation(); el.querySelector('.pickl:is([data-act=straight], [data-act=tick])')?.click(); find('[data-in=q]')?.focus({ preventScroll: true }); } });
+    let timer = null;
     el.addEventListener('pointerdown', e => {
       const b = e.target.closest('[data-act=pack]');
       if (b) timer = setTimeout(() => { heldAt = performance.now(); packMenu(b.dataset.k); }, 500);
@@ -337,10 +400,10 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
     acts(el, {
       pickmeal: changeMeal,
-      clearq: () => { query = ''; why = null; draw(); el.querySelector('[data-in=q]').focus({ preventScroll: true }); },
+      clearq: () => { query = ''; why = null; draw(); find('[data-in=q]').focus({ preventScroll: true }); },
       scan: () => scanFood({ known: f => joins(f), ...custom() }),
-      tick: d => { tick(foodOf(d.f) || picked[Number(d.f)]); draw(); },
-      straight: d => { tick(foodOf(d.f), true); toPlate(); },
+      tick: d => { const f = foodOf(d.f) || picked[Number(d.f)]; tick(f); if (places) { typed = null; open = isPicked(f) && plate().now[picked.indexOf(f)] == null ? f : null; } draw(); },
+      straight: d => { tick(foodOf(d.f), true); toPlate(); if (places) find('[data-in=q]')?.focus({ preventScroll: true }); },
       pack: d => {
         if (performance.now() - heldAt < 1200) return;
         const c = packsFor(day, cur).find(x => x.key === d.k);
@@ -363,7 +426,7 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
       },
       back: () => { view_ = 'pick'; open = null; draw(); },
       exp: d => { const f = picked[Number(d.i)]; open = open === f ? null : f; typed = null; draw(); },
-      ask: d => { const f = picked[Number(d.i)]; if (open !== f) { open = f; typed = null; draw(); } el.querySelector('[data-in=qty]')?.focus(); },
+      ask: d => { const f = picked[Number(d.i)]; if (open !== f) { open = f; typed = null; draw(); } find('[data-in=qty]')?.focus(); },
       q: d => { const i = Number(d.k); typed = null; const v = plate().views[i]; setAmount(i, stepped(v?.q ?? null, Number(d.by), edMode(picked[i], unitOn(i)))); draw(); const x = plate().views[i]; if (x?.q) say(amountText(x.q, x.unit)); },
       amt: d => { typed = null; setAmount(Number(d.k), Number(d.v)); draw(); },
       // another unit: only how it is shown (and remembered for this food), never the amount
@@ -382,11 +445,31 @@ export function openEat({ day = today(), meal = null, start = null, making = fal
         draw();
       },
       keep, save,
+      // a computer shows what is logged above the plate, to correct in place
+      entry: d => { const e = entryOf(d.id); if (e) openEntrySheet(e); },
+      eq: d => {
+        const e = entryOf(d.id), q0 = Number(e?.qty);
+        if (!(q0 > 0)) return;
+        const q = stepped(q0, Number(d.by), e.unit === GRAM ? 'g' : 'u');
+        if (q === q0) return;
+        store.saveEntry({ ...e, qty: q, kcal: e.kcal / q0 * q, protein: e.protein / q0 * q });
+        say(amountText(q, e.unit));
+      },
+      edel: d => { const e = entryOf(d.id); if (!e) return; const was_ = { ...e }; store.deleteEntry(e.id); toast(`${shortName(e.name)} حذف شد`, () => store.saveEntry(was_)); },
     }, {
       q: v => { query = v; draw(); if (v.trim()) say(`${fa(el.querySelectorAll('.pickl').length)} غذا`); },
       // any amount, in the unit shown (Persian digits and «٫» are fine)
       qty: (v, input) => { const i = Number(input.dataset.k), m = unitOn(i), f = picked[i]; shown.set(f, m); typed = v; if (v.trim() && !nonsense(f)) locks.set(f, parseNum(v) * unitsIn(f, m)); else locks.delete(f); draw(); },
     });
+  };
+  if (places) {
+    Object.values(places).forEach(wire);
+    draw();
+    return { draw, count: () => picked.length, search: () => find('[data-in=q]')?.focus({ preventScroll: true }), add: xs => { xs.forEach(f => tick(f, true)); toPlate(); } };
+  }
+  sheet.open(el => {
+    body = el;
+    wire(el);
     if (start?.length) { picked = [...start]; toPlate(); } else draw();
   }, { tall: true, onClose: () => { off?.(); off = null; }, lost: () => (saved || !picked.length ? null : picked.length > 1 ? `${fa(picked.length)} غذا ثبت نشد` : `${shortName(picked[0].name)} ثبت نشد`) });
 }

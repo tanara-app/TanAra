@@ -20,13 +20,13 @@ const NEEDS_PHOTO = { image: true, before: true };
 
 // What «امروز» goes through: upcoming events first (nearest first), then everything else, newest first.
 // Events that have passed stay on their page but leave «امروز».
-function visible(list, t) {
+export function visible(list, t) {
   const events = list.filter(m => m.kind === 'event' && m.day && m.day >= t).sort((a, b) => (a.day < b.day ? -1 : 1));
   const rest = list.filter(m => m.kind !== 'event').sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   return [...events, ...rest];
 }
 
-const daysLeft = day => {
+export const daysLeft = day => {
   const n = diffDays(day, today());
   return n < 0 ? 'گذشت' : n === 0 ? 'همین امروز!' : n === 1 ? 'فردا' : `${fa(n)} روز مانده`;
 };
@@ -159,7 +159,7 @@ function dateFields(day, years) {
   return `<div class="two3 date3">${pickOne('روز', 'jd', Array.from({ length: 31 }, (_, i) => [i + 1, fa(i + 1)]), j.d)}${pickOne('ماه', 'jm', J_MONTHS.map((n, i) => [i + 1, n]), j.m)}${pickOne('سال', 'jy', years.map(y => [y, fa(y).replace(/٬/g, '')]), j.y)}</div>`;
 }
 
-function openEditor(old = null) {
+export function openEditor(old = null) {
   const d = old ? { ...old } : { kind: 'event', title: '', note: '', day: null, image_path: null };
   let blob = null, preview = null; // a newly picked photo, not uploaded yet
   let noPhoto = false, bad = '', busy = false;

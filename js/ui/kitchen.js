@@ -13,7 +13,7 @@ import { shortName, PACK_MEALS, packMealsText } from '../domain/combos.js';
 import { TAG_SAYS } from '../domain/health.js';
 import { planAvoid } from '../ai/foodTags.js';
 import { sheet, toast, confirmBox, frame } from './dom.js';
-import { ic, act, acts, paint, head, rk, row, go, cta, btn, safe, empty } from './kit.js';
+import { ic, act, acts, paint, head, rk, row, go, cta, btn, safe, empty, wide } from './kit.js';
 import { amountLabel } from './units.js';
 import { packs, savePack, deletePack, askPack, keepPack, mealChips, flipMeal } from './packs.js';
 import { packsFor, hidePack, openEat } from './eat.js';
@@ -24,7 +24,8 @@ import { bankPage } from './foodBank.js';
 import { newFoodsPage } from './foodShare.js';
 
 const ROOMS = [['shop', 'خرید'], ['recipes', 'رسپی‌ها'], ['bank', 'بانک غذا']];
-const header = on => (end = '') => `${head('آشپزخانه', { back: false, end })}<div class="seg wide rooms" role="group" aria-label="بخش‌های آشپزخانه">${ROOMS.map(([k, t]) => `<button ${go(k)} aria-pressed="${k === on}">${t}</button>`).join('')}</div>`;
+// on a computer the rooms stand side by side, each under its own name (desk.js)
+const header = on => (end = '') => (wide.matches ? head(ROOMS.find(r => r[0] === on)[1], { back: false, end }) : `${head('آشپزخانه', { back: false, end })}<div class="seg wide rooms" role="group" aria-label="بخش‌های آشپزخانه">${ROOMS.map(([k, t]) => `<button ${go(k)} aria-pressed="${k === on}">${t}</button>`).join('')}</div>`);
 
 /* ---------------- «بسته‌ها» ---------------- */
 
