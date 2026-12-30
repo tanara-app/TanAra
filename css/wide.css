@@ -5,7 +5,7 @@
 */
 
 /* ---------- the menu ---------- */
-:root { --side: 208px; scrollbar-width: thin; scrollbar-color: var(--mu) transparent; }
+:root { --side: 208px; scrollbar-color: color-mix(in srgb, var(--mu) 38%, transparent) transparent; } .desk *, .nav, .sb { scrollbar-width: thin; }
 body:has(> .nav:not([hidden])) { padding-inline-start: var(--side); }
 .nav:not([hidden]) { inset: 0 0 0 auto; width: var(--side); height: 100dvh; padding: 20px 14px 16px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; box-shadow: inset 1px 0 0 var(--edge), -8px 0 24px var(--navdrop); }
 .nav::before { content: 'تن‌آرا'; content: 'تن‌آرا' / ''; order: -2; padding: 0 10px 14px; font-size: 21px; font-weight: 700; }
