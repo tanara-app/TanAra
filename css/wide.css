@@ -1,0 +1,69 @@
+/*
+  The app on a computer (REDESIGN-2.md, section 20): the same pages, laid out for a wide window. index.html loads this file only from
+  1000px on, so nothing here can reach a phone. The bar becomes a menu down the side, a sheet a window in the middle.
+  `data-page` on #view is the page's name (app.js).
+*/
+
+/* ---------- the menu ---------- */
+:root { --side: 232px; --gut: 40px; scrollbar-width: thin; }
+body:has(> .nav:not([hidden])) { padding-inline-start: var(--side); }
+.nav:not([hidden]) { inset: 0 0 0 auto; width: var(--side); height: 100dvh; padding: 30px 16px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; overflow-y: auto; box-shadow: inset 1px 0 0 var(--edge), -10px 0 26px var(--navdrop); }
+.nav::before { content: 'تن‌آرا'; content: 'تن‌آرا' / ''; order: -2; padding: 0 16px 22px; font-size: 24px; font-weight: 700; }
+.nav button { display: flex; justify-content: flex-start; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-radius: 18px; font-size: 16px; }
+.nav .ni, .nav [aria-current=page] .ni, .nav button:not(.plus):active .ni { position: relative; width: 26px; padding: 0; background: none; box-shadow: none; }
+.nav .ni .dot { top: -3px; inset-inline: auto -5px; }
+.nav [aria-current=page] { background: var(--well); box-shadow: inset 2px 3px 6px var(--well-in), 1px 1px 0 var(--edge); }
+.nav .plus { order: -1; justify-content: center; margin-bottom: 18px; font-weight: 700; color: var(--ball-ink); background: linear-gradient(155deg, var(--ball1), var(--ball2)); box-shadow: 0 7px 16px rgba(var(--shade), .5); transition: transform .12s ease-out; }
+.nav .plus::after { content: 'ثبت غذا'; }
+.nav .plus span, .nav .plus:active span { width: auto; height: auto; background: none; box-shadow: none; transform: none; } .nav .plus svg { width: 22px; height: 22px; }
+.nav .plus:active { transform: scale(.98); } .nav .plus:focus-visible { outline: 2px solid var(--tx); outline-offset: 3px; } .nav .plus:focus-visible span { outline: 0; }
+
+/* ---------- the page and its header: the name stands at the start ---------- */
+#view { max-width: 1180px; padding: 0 var(--gut) 48px; }
+.head { margin-inline: calc(-1 * var(--gut)); padding: 24px var(--gut) 12px; display: flex; gap: 10px; }
+.head h1 { font-size: 26px; } .head .mid { flex: 1; min-width: 0; text-align: start; } .head .mid > p { place-content: center start; text-align: start; }
+.head > span:empty { display: none; } .head > .key.round:first-child { margin-inline-start: -10px; }
+/* the two arrows of a day stand together */
+.head:has(> [data-act=day]:last-child) .mid { flex: none; min-width: 104px; }
+.cols { gap: 40px; }
+.one-col, #view > .fams { max-width: 680px; margin-inline: 0; } #view > .stack > .cta { margin-inline: 0; }
+/* the key at the end of the header stands over the end of a narrow page */
+#view:has(> :is(.one-col:not([data-bank]), .fams)):not([data-page=recipes]) .head { padding-inline-end: max(var(--gut), calc(100% - 680px + var(--gut))); }
+.rooms { max-width: 520px; }
+.toast, body > .buddy { bottom: 28px; } body:has(> .nav:not([hidden])) > :is(.toast, .buddy) { inset-inline: calc(var(--side) + (100% - var(--side)) / 2 - 250px) calc((100% - var(--side)) / 2 - 250px); }
+body:has(> .nav:not([hidden])):has(> .sheet-wrap) > .toast { inset-inline: calc(50% - 250px); }
+
+/* ---------- a sheet is a window ---------- */
+.sheet { inset: 0; margin: auto; width: 580px; height: fit-content; max-height: min(88%, 800px); border-radius: 28px; opacity: 0; transform: translateY(16px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), opacity .18s ease-out; box-shadow: inset 0 1px 0 var(--edge), 0 30px 90px rgba(0, 0, 0, .6); }
+.sheet.tall { height: min(88%, 680px); } .sheet-wrap.open .sheet { opacity: 1; }
+.sf { border-radius: 0 0 28px 28px; } small.much::before { border-radius: 28px 28px 0 0; }
+/* a wheel does not scroll sideways: the strips fold */
+.sidel { flex-wrap: wrap; overflow: visible; } .sidel .chip { flex: 0 1 auto; max-width: 100%; }
+
+/* ---------- «امروز» ---------- */
+[data-page=today] .cols { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+[data-page=today] .sum { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 30px; } [data-page=today] .sum .bars { width: 100%; gap: 18px; }
+[data-page=today] .sum .dial { --d: 250px; padding: 30px; } [data-page=today] .sum .knob b { font-size: 48px; } [data-page=today] .sum .knob span { font-size: 16px; }
+:root #view[data-page=today] .mrow { min-height: 66px; padding-inline: 22px; } :root #view[data-page=today] .mrow.now { min-height: 84px; }
+
+/* ---------- «بدن» ---------- */
+[data-page=body] .cols { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); } [data-page=body] .now-n b { font-size: 52px; }
+[data-page=body] .glass { padding: 24px 26px; } [data-page=body] .glass .chart { height: clamp(200px, calc(100dvh - 592px), 330px); }
+[data-page=body] .tiles.t3 { grid-template-columns: minmax(0, 1fr); gap: 18px; } [data-page=body] .tile { min-height: 128px; font-size: 17px; }
+[data-page=body] .cta { width: 100%; max-width: 420px; margin-inline: auto; }
+
+/* ---------- long lists in two columns ---------- */
+.one-col[data-bank], [data-page=recipes] .one-col { max-width: none; }
+.one-col[data-bank] { grid-template-columns: minmax(0, 1fr) 200px; } .one-col[data-bank] > * { width: 100%; max-width: none; margin-inline: 0; } .one-col[data-bank] > [data-list] { grid-column: 1 / -1; }
+:root :is([data-bank], [data-page=recipes]) .list.rec { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; } :root :is([data-bank], [data-page=recipes]) .list.rec > :nth-child(2)::before { content: none; }
+[data-page=motives] .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+
+/* ---------- a mouse ---------- */
+@media (hover: hover) { :is(.mrow, .lrow, .tile, .linkrow, .pick, .chip, .fam, .memo, .seg button, .nav button, .cta):not(:disabled):hover { filter: brightness(1.12); } [data-theme=light] :is(.mrow, .lrow, .tile, .linkrow, .pick, .chip, .fam, .seg button, .nav button:not(.plus)):not(:disabled):hover { filter: brightness(.97); } }
+
+/* ---------- a small window, a tablet on its side ---------- */
+@media (max-width: 1199px) {
+  :root { --side: 200px; --gut: 28px; } .cols { gap: 28px; }
+  [data-page=today] .cols { grid-template-columns: 310px minmax(0, 1fr); } [data-page=today] .sum .dial { --d: 220px; padding: 26px; } [data-page=today] .sum .knob b { font-size: 42px; }
+  [data-page=body] .cols { grid-template-columns: minmax(0, 1fr) 210px; }
+}

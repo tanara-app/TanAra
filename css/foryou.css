@@ -34,7 +34,7 @@
 .memo .bg { object-position: 50% 25%; } .memo small b { font-size: inherit; }
 
 /* ---------- outside the bar ---------- */
-.fullp .once { max-width: 280px; } .fullp form.stack { width: 100%; } .says:empty { display: none; } .says { text-align: start; }
+.fullp .once { max-width: 280px; text-wrap: balance; } .fullp form.stack { width: 100%; } .says:empty { display: none; } .says { text-align: start; }
 .fullp input[dir=ltr] { text-align: left; }
 .who { max-width: 100%; overflow-wrap: anywhere; } .list.can { width: 100%; text-align: start; }
 .ask-h { display: grid; gap: 8px; } .sublist.how { gap: 8px; } .fullp.start > .end-row { margin-top: auto; }

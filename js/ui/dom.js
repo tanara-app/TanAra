@@ -12,8 +12,9 @@ let toastTimer;
 export function toast(msg, undo = null) {
   const el = $('#toast');
   el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">برگردان</button>' : ''}`;
-  const foot = stack.at(-1)?.el.querySelector('.sf');
-  el.style.bottom = foot ? `${foot.offsetHeight + 10}px` : '';
+  const top = stack.at(-1), foot = top?.el.querySelector('.sf');
+  // over the foot of the sheet; on a computer the sheet is a window with room under it
+  el.style.bottom = foot ? `${top.wrap.offsetHeight - top.el.offsetTop - top.el.offsetHeight + foot.offsetHeight + 10}px` : '';
   el.classList.add('show');
   clearTimeout(toastTimer);
   const leave = ms => { toastTimer = setTimeout(() => (el.matches(':focus-within') ? leave(1500) : el.classList.remove('show')), ms); };

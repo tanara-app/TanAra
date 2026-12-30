@@ -3,7 +3,7 @@
 import { full, brand, cta, err } from './kit.js';
 
 export function renderLogin(root, sb) {
-  root.innerHTML = full(`<div class="fill">${brand}<p class="mutd once">یک بار وارد شو؛ بعد از آن روی این گوشی وارد می‌مانی.</p>
+  root.innerHTML = full(`<div class="fill">${brand}<p class="mutd once">یک بار وارد شو؛ بعد از آن روی این دستگاه وارد می‌مانی.</p>
     <form class="stack" novalidate>
       <label class="f"><span>ایمیل</span><input name="email" type="email" autocomplete="username" dir="ltr"></label>
       <label class="f"><span>رمز</span><input name="password" type="password" autocomplete="current-password" dir="ltr"></label>

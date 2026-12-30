@@ -164,13 +164,13 @@ function meds(view, arg, fresh) {
   // asked again until known: the first medicine is added after the page has opened
   if ((fresh || here === null) && l.length && store.canPush()) pushHere().then(v => { if (v !== here) { here = v; redraw(); } }).catch(() => {});
   paint(view, `${head('دارو و مکمل', { end: l.length ? rk(ic.cal, 'گزارش', go('medreport')) : '' })}<div class="one-col stack">${!l.length ? empty(ic.pill, '', cta('افزودن دارو یا مکمل', act('edit'))) : `${here === false
-    ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این گوشی خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
+    ? `<section class="plate"><div class="lrow">${ic.bell}<span class="grow">زنگ روی این دستگاه خاموش است</span><button class="chip" ${act('push')}>روشن کن</button></div></section>` : ''}
     ${cta(`${ic.plus}دارو`, act('edit'))}<div class="list">${l.map(d => row(d.on ? ic.pill : ic.pause, esc(d.name), { s: when(d), a: act('edit', { id: d.id }), cls: d.on ? '' : 'off' })).join('')}</div>`}</div>`);
   acts(view, {
     edit: d => openDoseForm(d.id ? list().find(x => x.id === d.id) : null),
     push: async (d, b) => {
       b.disabled = true;
-      try { await enable(); here = true; toast('زنگ روی این گوشی روشن شد'); } catch (e) { toast(e.message); }
+      try { await enable(); here = true; toast('زنگ روی این دستگاه روشن شد'); } catch (e) { toast(e.message); }
       redraw();
     },
   });

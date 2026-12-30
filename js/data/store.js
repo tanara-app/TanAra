@@ -117,7 +117,7 @@ export async function flush() {
           queue.shift(); persist();
           continue;
         }
-        syncStatus.error = 'فعلاً به سرور وصل نیست؛ تغییرها روی گوشی نگه داشته می‌شوند.';
+        syncStatus.error = 'فعلاً به سرور وصل نیست؛ تغییرها روی دستگاه نگه داشته می‌شوند.';
         persist(); emit();
         return false;
       }

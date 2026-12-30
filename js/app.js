@@ -116,6 +116,7 @@ function render(fresh = false) {
     if (news) me.parentNode.setAttribute('aria-label', 'من، چیز تازه‌ای هست'); else me.parentNode.removeAttribute('aria-label');
   }
   if (fresh) { view.onclick = view.oninput = null; wake(); }
+  view.dataset.page = name; // for css/wide.css
   PAGES[name](view, arg, fresh);
   if (taken) { const keys = taken; taken = null; takeFromPush(keys); }
   maybeCelebrate();
@@ -147,6 +148,7 @@ startNav((r, y) => {
 // the notification of an open app only changes the address
 addEventListener('hashchange', () => { const keys = takeDoses(); if (keys && started) { taken = keys; render(); } });
 store.subscribe(requestRender);
+matchMedia('(min-width: 1000px)').addEventListener('change', requestRender); // the window grew into css/wide.css, or out of it
 addEventListener('tanara:redraw', requestRender);
 shop.onChange(requestRender);
 

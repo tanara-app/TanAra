@@ -133,6 +133,7 @@ commit. Private files are in `.claude/private/` (git-ignored, owner-only):
 - `MCP.md`: the MCP server: OAuth, tools, which app features are in it, deploy and tests.
 - `REDESIGN-2.md`: the redesign of the whole app (six stages, live since 2026-12-27) and how to go back to the design before it (tag
   `old-design`, commit `91a363b`). Read it before any work on layout or look.
+- `css/wide.css`: the layout on a computer, from 1000px on (REDESIGN-2.md, section 20). After a change to a page's layout, look at it at 1440×900 too.
 - `REDESIGN.md`: the rules behind «امروز» and the meal sheet (its look is REDESIGN-2.md's). Read it before touching the today screen or «سهم وعده».
 - `SAHM.md`: «سنجه» (Sanjeh, version 8), the «سهم وعده» algorithm (`learnedAmounts`, `fitUsual`, `mealBudget`) and its decisions.
 - `BAZGASHT.md`: members who slacken or leave: states, pushes (`remind`), «فقط وزن», the review.

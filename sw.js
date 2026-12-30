@@ -15,9 +15,9 @@
    Supabase API calls are never touched. Bump CACHE when the shell list changes.
    Every other cache is cleared on activate (including «tanara-vault», from the removed vault).
    Also shows the push reminders sent by the `remind` Edge Function (see ui/reminders.js). */
-const CACHE = 'tanara-shell-v170';
+const CACHE = 'tanara-shell-v171';
 const SHELL = [
-  './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css',
+  './', './index.html', './manifest.json', './css/app.css', './css/foryou.css', './css/kitchen.css', './css/me.css', './css/wide.css',
   './js/app.js', './js/config.js',
   './js/lib/dates.js', './js/lib/fa.js',
   './js/domain/barcode.js', './js/domain/combos.js', './js/domain/doses.js', './js/domain/energy.js', './js/domain/family.js', './js/domain/fit.js',

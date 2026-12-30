@@ -175,7 +175,7 @@ function oneCard() {
 /* ---------------- the page ---------------- */
 
 // how much is folded: the line of the last seven days goes (1.5) before anything of today's shrinks
-const LEVELS = [0, 1, 1.5, 2, 3, 4, 5];
+const LEVELS = [0, 1, 1.5, 2, 3, 4, 5], WIDE = matchMedia('(min-width: 1000px)'); // the width of css/wide.css
 let level = 0, levelFor = '', past = false, sub = ['', ''], tagging = false;
 
 function head(D, wo) {
@@ -217,6 +217,7 @@ function weightOnly(D, P) {
 function fit(root, draw, key, fresh) {
   if (!fresh && key === levelFor) { draw(LEVELS[level]); return; }
   levelFor = key;
+  if (WIDE.matches) { level = 0; draw(0); return; } // the meals have a column of their own there
   for (level = 0; ; level++) {
     draw(LEVELS[level]);
     const now = root.querySelector('.mrow.now'), bar = document.querySelector('#nav');
